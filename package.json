@@ -1,0 +1,21 @@
+{
+  "name": "playwright-automation",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {},
+  "keywords": [],
+  "type": "commonjs",
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.11",
+    "lighthouse": "^13.6.0",
+    "playwright-lighthouse": "^4.0.0",
+    "webdriverio": "^10.1.0"
+  },
+  "allowScripts": {
+    "edgedriver@8.0.0": true,
+    "geckodriver@8.0.0": true
+  }
+}
