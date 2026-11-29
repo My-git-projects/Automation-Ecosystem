@@ -2,7 +2,7 @@
 
 ## Last Updated
 - **Date:** November 29, 2026
-- **Last Active Agent:** Claude (Test Analytics Dashboard build)
+- **Last Active Agent:** ChatGPT (Dashboard changelog and milestone notes)
 
 ## Current Objective
 Build and verify the first cross-platform functional & non-functional test scenario connecting the Web application and Android application inside D:\Automation-Ecosystem.
@@ -17,11 +17,16 @@ Build and verify the first cross-platform functional & non-functional test scena
 - [ ] Live MCP DOM had no h1; smoke-check.spec.ts assertion still needs local execution
 - [x] Checked local devices with Mobile MCP; 0 devices are connected
 - [x] Created tests/web-functional/smoke-check.spec.ts; ready for local execution
-- [x] Built zero-backend Test Analytics Dashboard (filesystem MCP only; no Playwright/Mobile MCP used): dashboard/, scripts/update-dashboard.js, reports/, package.json scripts, JSON reporter in playwright.config.ts
-- [ ] Dashboard not yet run locally; parser and UI untested against real Playwright output on this machine
+- [x] Built the local Test Analytics Dashboard and its JSON reporting adapter
+- [x] Added a live greeting and date/time, project picker, functional/non-functional/both filters, module and iteration filters, and case search
+- [x] Added passed/failed/needs-review summaries, run and retest timelines, raised concerns, and module evidence for methods and data used
+- [x] Added dashboard/data/catalog.json as safe project/module metadata; the reporting adapter normalizes Playwright results into local history JSON
+- [x] Switched the dashboard to dark mode and added a triangular atom mark with the Automation-Ecosystem wordmark
+- [x] Added CHANGELOG.md and MILESTONE-DASHBOARD-UPDATE.md for the dashboard work
+- [ ] Dashboard visual and interaction verification remains pending; no tests were run for this update
 
 ## In Progress / Next Steps
-- [ ] Run `npm run test:run` in PowerShell, then `npm run dashboard` and open http://localhost:3000; confirm KPI cards, both charts, filters and the failure drawer work, and share any errors
+- [ ] Run npm run test:report to ingest reports/latest-run.json, then npm run dashboard and open http://localhost:3000; review dark styling, branding, filters, case details, and raised concerns
 - [ ] Note: seed runs in dashboard/data/history.json are sample data; delete them (reset the file to `[]`) once real runs exist
 - [ ] Run npx playwright test tests/web-functional/smoke-check.spec.ts locally in PowerShell; investigate if the missing live MCP h1 causes an assertion failure, then share logs
 - [ ] Verify an Android device is connected via Mobile MCP when one is available
@@ -32,8 +37,8 @@ Build and verify the first cross-platform functional & non-functional test scena
 - HANDOFF.md (updated)
 - tests/web-functional/smoke-check.spec.ts (created; ready for local execution)
 - shared-state/STATUS.json (updated; added dashboard section, lastRun is added by the script after real runs)
-- dashboard/index.html, dashboard/app.js, dashboard/styles.css, dashboard/data/history.json (created)
-- scripts/update-dashboard.js (created)
+- dashboard/index.html, dashboard/app.js, dashboard/styles.css (updated); dashboard/data/history.json (enriched sample schema); dashboard/data/catalog.json (created)
+- scripts/update-dashboard.js (updated to normalize test attempts, project/module metadata, concerns, and masked error summaries)
 - reports/.gitkeep (created; Playwright JSON output goes to reports/latest-run.json)
 - package.json (added scripts: test:run, test:report, dashboard)
 - playwright.config.ts (CONFIG CHANGE: reporter is now list + html + json to reports/latest-run.json; added projects android-usb and e2e-sync with testMatch; added testIgnore for android-functional and e2e-cross-platform to chromium/firefox/webkit so those folders only run under their own projects)
