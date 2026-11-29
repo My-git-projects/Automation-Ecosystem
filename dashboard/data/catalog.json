@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "projects": [
+    {
+      "id": "bdl-fleet-management",
+      "name": "BDL Fleet Management",
+      "description": "Web application and API checks",
+      "filePatterns": ["bdl-login.spec.ts", "bdl-masters.spec.ts"],
+      "suites": {
+        "bdl-login.spec.ts": {
+          "module": "Sign in and access",
+          "type": "functional",
+          "method": "UI flow checks, login API contract assertions, session and permission checks",
+          "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked."
+        },
+        "bdl-masters.spec.ts": {
+          "module": "Client and vendor records",
+          "type": "functional",
+          "method": "Create-form workflows with POST API response and generated-ID assertions",
+          "dataUsed": "Generated QA client/vendor names and contact fields; generated IDs are not displayed."
+        }
+      }
+    },
+    {
+      "id": "automation-ecosystem",
+      "name": "Automation Ecosystem",
+      "description": "Smoke and cross-platform automation checks",
+      "filePatterns": ["smoke-check.spec.ts", "example.spec.ts", "web-android-sync.spec.ts"],
+      "suites": {
+        "smoke-check.spec.ts": {
+          "module": "Web availability",
+          "type": "functional",
+          "method": "Navigate to the public page and assert its primary heading",
+          "dataUsed": "Public URL: https://example.com. No customer data."
+        },
+        "example.spec.ts": {
+          "module": "Web smoke coverage",
+          "type": "functional",
+          "method": "Playwright page navigation and visible-content assertions",
+          "dataUsed": "Non-sensitive sample page data."
+        },
+        "web-android-sync.spec.ts": {
+          "module": "Web and Android session sync",
+          "type": "functional",
+          "method": "Cross-app state checks using the shared session bridge",
+          "dataUsed": "Dynamic IDs and OTP values from shared-state/session.json; values are not displayed."
+        }
+      }
+    }
+  ]
+}

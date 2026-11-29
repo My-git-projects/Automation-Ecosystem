@@ -1,32 +1,1121 @@
 [
   {
-    "runId": "run-20261127093000-chromium", "timestamp": "2026-11-27T09:30:00.000Z",
-    "projectName": "chromium", "platform": "Web",
-    "total": 4, "passed": 3, "failed": 1, "skipped": 0, "durationMs": 21400,
+    "runId": "run-20261127093000-bdl-fleet-management-chromium",
+    "timestamp": "2026-11-27T09:30:00.000Z",
+    "projectId": "bdl-fleet-management",
+    "projectName": "BDL Fleet Management",
+    "runner": "chromium",
+    "platform": "Web",
+    "iteration": 1,
+    "iterationLabel": "Run 1",
+    "sample": true,
+    "total": 4,
+    "passed": 3,
+    "failed": 1,
+    "skipped": 0,
+    "durationMs": 21400,
     "tests": [
-      {"suite": "bdl-login.spec.ts", "title": "Login > valid credentials open dashboard", "status": "passed", "durationMs": 4200},
-      {"suite": "bdl-login.spec.ts", "title": "Login > invalid password shows error", "status": "passed", "durationMs": 3100},
-      {"suite": "bdl-masters.spec.ts", "title": "Masters > vehicle list loads", "status": "passed", "durationMs": 5600},
-      {"suite": "bdl-masters.spec.ts", "title": "Masters > add vehicle button visible", "status": "failed", "durationMs": 8500,
-       "errorCategory": "Locator / Element Not Found",
-       "errorMessage": "TimeoutError: locator.click: Timeout 8000ms exceeded.\nwaiting for selector \"#add-vehicle\"",
-       "stack": "at bdl-masters.spec.ts:21:38\n at runTest (playwright/lib/worker.js)"}
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "Login > valid credentials open dashboard",
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid login scenario; credential values are masked.",
+        "status": "passed",
+        "durationMs": 4200,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 4200
+          }
+        ]
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "Login > invalid password shows error",
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Invalid password scenario; submitted values are masked.",
+        "status": "passed",
+        "durationMs": 3100,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 3100
+          }
+        ]
+      },
+      {
+        "suite": "bdl-masters.spec.ts",
+        "title": "Masters > vehicle list loads",
+        "module": "Client and vendor records",
+        "testType": "functional",
+        "method": "Page-load and visible-content assertions",
+        "dataUsed": "No customer data; list visibility only.",
+        "status": "passed",
+        "durationMs": 5600,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 5600
+          }
+        ]
+      },
+      {
+        "suite": "bdl-masters.spec.ts",
+        "title": "Masters > add vehicle button visible",
+        "module": "Client and vendor records",
+        "testType": "functional",
+        "method": "User-facing locator visibility assertion",
+        "dataUsed": "No customer data; checks the add-vehicle control.",
+        "status": "failed",
+        "durationMs": 8500,
+        "errorCategory": "Locator / Element Not Found",
+        "errorMessage": "TimeoutError: locator.click: Timeout 8000ms exceeded. Waiting for the add-vehicle control.",
+        "raisedConcerns": [
+          {
+            "title": "Locator / Element Not Found",
+            "detail": "The expected add-vehicle control was not found before timeout.",
+            "kind": "failed"
+          }
+        ],
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "failed",
+            "durationMs": 8500,
+            "errorCategory": "Locator / Element Not Found",
+            "errorMessage": "The expected add-vehicle control was not found before timeout."
+          }
+        ]
+      }
     ]
   },
   {
-    "runId": "run-20261128141500-e2e-sync", "timestamp": "2026-11-28T14:15:00.000Z",
-    "projectName": "e2e-sync", "platform": "E2E-Sync",
-    "total": 3, "passed": 1, "failed": 2, "skipped": 0, "durationMs": 33800,
+    "runId": "run-20261128141500-automation-ecosystem-e2e-sync",
+    "timestamp": "2026-11-28T14:15:00.000Z",
+    "projectId": "automation-ecosystem",
+    "projectName": "Automation Ecosystem",
+    "runner": "e2e-sync",
+    "platform": "E2E-Sync",
+    "iteration": 1,
+    "iterationLabel": "Run 1",
+    "sample": true,
+    "total": 3,
+    "passed": 1,
+    "failed": 2,
+    "skipped": 0,
+    "durationMs": 33800,
     "tests": [
-      {"suite": "web-android-sync.spec.ts", "title": "Sync > android app writes session.json", "status": "passed", "durationMs": 9800},
-      {"suite": "web-android-sync.spec.ts", "title": "Sync > web reads OTP from session", "status": "failed", "durationMs": 12000,
-       "errorCategory": "Cross-App State Sync Error",
-       "errorMessage": "Error: OTP is undefined in session.json",
-       "stack": "at web-android-sync.spec.ts:44:11"},
-      {"suite": "web-android-sync.spec.ts", "title": "Sync > trip status matches on both apps", "status": "failed", "durationMs": 12000,
-       "errorCategory": "Assertion Failure",
-       "errorMessage": "Error: expect(received).toBe(expected)\nExpected: \"Started\"\nReceived: \"Pending\"",
-       "stack": "at web-android-sync.spec.ts:61:35"}
+      {
+        "suite": "web-android-sync.spec.ts",
+        "title": "Sync > android app writes session.json",
+        "module": "Web and Android session sync",
+        "testType": "functional",
+        "method": "Cross-app state checks using the shared session bridge",
+        "dataUsed": "Dynamic session values are read from shared-state/session.json; values are not displayed.",
+        "status": "passed",
+        "durationMs": 9800,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 9800
+          }
+        ]
+      },
+      {
+        "suite": "web-android-sync.spec.ts",
+        "title": "Sync > web reads OTP from session",
+        "module": "Web and Android session sync",
+        "testType": "functional",
+        "method": "Cross-app state checks using the shared session bridge",
+        "dataUsed": "Dynamic OTP value from shared-state/session.json; values are not displayed.",
+        "status": "failed",
+        "durationMs": 12000,
+        "errorCategory": "Cross-App State Sync Error",
+        "errorMessage": "OTP is undefined in session.json",
+        "raisedConcerns": [
+          {
+            "title": "Cross-App State Sync Error",
+            "detail": "OTP is undefined in the shared session file.",
+            "kind": "failed"
+          }
+        ],
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "failed",
+            "durationMs": 12000,
+            "errorCategory": "Cross-App State Sync Error",
+            "errorMessage": "OTP is undefined in session.json"
+          }
+        ]
+      },
+      {
+        "suite": "web-android-sync.spec.ts",
+        "title": "Sync > trip status matches on both apps",
+        "module": "Web and Android session sync",
+        "testType": "functional",
+        "method": "Cross-app state comparison after the shared session handoff",
+        "dataUsed": "Trip status from the Web and Android app state; dynamic IDs are not displayed.",
+        "status": "failed",
+        "durationMs": 12000,
+        "errorCategory": "Assertion Failure",
+        "errorMessage": "Trip status mismatch: expected Started, received Pending.",
+        "raisedConcerns": [
+          {
+            "title": "Assertion Failure",
+            "detail": "The two apps reported different trip statuses.",
+            "kind": "failed"
+          }
+        ],
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "failed",
+            "durationMs": 12000,
+            "errorCategory": "Assertion Failure",
+            "errorMessage": "Trip status mismatch: expected Started, received Pending."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "runId": "run-20261129121552-bdl-fleet-management-chromium",
+    "timestamp": "2026-11-29T12:15:52.698Z",
+    "projectId": "bdl-fleet-management",
+    "projectName": "BDL Fleet Management",
+    "runner": "chromium",
+    "platform": "Web",
+    "iteration": 1,
+    "iterationLabel": "Run 1",
+    "sample": false,
+    "total": 8,
+    "passed": 5,
+    "failed": 0,
+    "skipped": 3,
+    "durationMs": 58619,
+    "tests": [
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > login page renders its form controls",
+        "runner": "chromium",
+        "status": "passed",
+        "durationMs": 23459,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 23459,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > show password toggles the field visibility",
+        "runner": "chromium",
+        "status": "passed",
+        "durationMs": 7114,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 7114,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > empty submit shows validation and does not call the API",
+        "runner": "chromium",
+        "status": "passed",
+        "durationMs": 7540,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 7540,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > invalid credentials -> API 401 INVALID_CREDENTIALS and error shown in UI",
+        "runner": "chromium",
+        "status": "passed",
+        "durationMs": 9865,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 9865,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > valid login -> API responses, dashboard UI, then logout",
+        "runner": "chromium",
+        "status": "review",
+        "durationMs": 5254,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 5254,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > unauthenticated visit to a protected page redirects to login",
+        "runner": "chromium",
+        "status": "passed",
+        "durationMs": 5386,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 5386,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-masters.spec.ts",
+        "title": "create a client with random data",
+        "runner": "chromium",
+        "status": "review",
+        "durationMs": 1,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 1,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Client and vendor records",
+        "testType": "functional",
+        "method": "Create-form workflows with POST API response and generated-ID assertions",
+        "dataUsed": "Generated QA client/vendor names and contact fields; generated IDs are not displayed.",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "bdl-masters.spec.ts",
+        "title": "create a vendor with random data",
+        "runner": "chromium",
+        "status": "review",
+        "durationMs": 0,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 0,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Client and vendor records",
+        "testType": "functional",
+        "method": "Create-form workflows with POST API response and generated-ID assertions",
+        "dataUsed": "Generated QA client/vendor names and contact fields; generated IDs are not displayed.",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      }
+    ]
+  },
+  {
+    "runId": "run-20261129121552-bdl-fleet-management-firefox",
+    "timestamp": "2026-11-29T12:15:52.698Z",
+    "projectId": "bdl-fleet-management",
+    "projectName": "BDL Fleet Management",
+    "runner": "firefox",
+    "platform": "Web",
+    "iteration": 1,
+    "iterationLabel": "Run 1",
+    "sample": false,
+    "total": 8,
+    "passed": 5,
+    "failed": 0,
+    "skipped": 3,
+    "durationMs": 42443,
+    "tests": [
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > login page renders its form controls",
+        "runner": "firefox",
+        "status": "passed",
+        "durationMs": 15361,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 15361,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > show password toggles the field visibility",
+        "runner": "firefox",
+        "status": "passed",
+        "durationMs": 5142,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 5142,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > empty submit shows validation and does not call the API",
+        "runner": "firefox",
+        "status": "passed",
+        "durationMs": 4809,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 4809,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > invalid credentials -> API 401 INVALID_CREDENTIALS and error shown in UI",
+        "runner": "firefox",
+        "status": "passed",
+        "durationMs": 6481,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 6481,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > valid login -> API responses, dashboard UI, then logout",
+        "runner": "firefox",
+        "status": "review",
+        "durationMs": 4212,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 4212,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > unauthenticated visit to a protected page redirects to login",
+        "runner": "firefox",
+        "status": "passed",
+        "durationMs": 6418,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 6418,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-masters.spec.ts",
+        "title": "create a client with random data",
+        "runner": "firefox",
+        "status": "review",
+        "durationMs": 20,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 20,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Client and vendor records",
+        "testType": "functional",
+        "method": "Create-form workflows with POST API response and generated-ID assertions",
+        "dataUsed": "Generated QA client/vendor names and contact fields; generated IDs are not displayed.",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "bdl-masters.spec.ts",
+        "title": "create a vendor with random data",
+        "runner": "firefox",
+        "status": "review",
+        "durationMs": 0,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 0,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Client and vendor records",
+        "testType": "functional",
+        "method": "Create-form workflows with POST API response and generated-ID assertions",
+        "dataUsed": "Generated QA client/vendor names and contact fields; generated IDs are not displayed.",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      }
+    ]
+  },
+  {
+    "runId": "run-20261129121552-bdl-fleet-management-webkit",
+    "timestamp": "2026-11-29T12:15:52.698Z",
+    "projectId": "bdl-fleet-management",
+    "projectName": "BDL Fleet Management",
+    "runner": "webkit",
+    "platform": "Web",
+    "iteration": 1,
+    "iterationLabel": "Run 1",
+    "sample": false,
+    "total": 8,
+    "passed": 5,
+    "failed": 0,
+    "skipped": 3,
+    "durationMs": 19202,
+    "tests": [
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > login page renders its form controls",
+        "runner": "webkit",
+        "status": "passed",
+        "durationMs": 7967,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 7967,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > show password toggles the field visibility",
+        "runner": "webkit",
+        "status": "passed",
+        "durationMs": 2964,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 2964,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > empty submit shows validation and does not call the API",
+        "runner": "webkit",
+        "status": "passed",
+        "durationMs": 2108,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 2108,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > invalid credentials -> API 401 INVALID_CREDENTIALS and error shown in UI",
+        "runner": "webkit",
+        "status": "passed",
+        "durationMs": 2357,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 2357,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > valid login -> API responses, dashboard UI, then logout",
+        "runner": "webkit",
+        "status": "review",
+        "durationMs": 1584,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 1584,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "bdl-login.spec.ts",
+        "title": "BDL login - UI and API > unauthenticated visit to a protected page redirects to login",
+        "runner": "webkit",
+        "status": "passed",
+        "durationMs": 2220,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 2220,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Sign in and access",
+        "testType": "functional",
+        "method": "UI flow checks, login API contract assertions, session and permission checks",
+        "dataUsed": "Valid and invalid login scenarios plus user-profile and permission responses. Credential values are masked.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "bdl-masters.spec.ts",
+        "title": "create a client with random data",
+        "runner": "webkit",
+        "status": "review",
+        "durationMs": 2,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 2,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Client and vendor records",
+        "testType": "functional",
+        "method": "Create-form workflows with POST API response and generated-ID assertions",
+        "dataUsed": "Generated QA client/vendor names and contact fields; generated IDs are not displayed.",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "bdl-masters.spec.ts",
+        "title": "create a vendor with random data",
+        "runner": "webkit",
+        "status": "review",
+        "durationMs": 0,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 0,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Client and vendor records",
+        "testType": "functional",
+        "method": "Create-form workflows with POST API response and generated-ID assertions",
+        "dataUsed": "Generated QA client/vendor names and contact fields; generated IDs are not displayed.",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      }
+    ]
+  },
+  {
+    "runId": "run-20261129121552-automation-ecosystem-chromium",
+    "timestamp": "2026-11-29T12:15:52.698Z",
+    "projectId": "automation-ecosystem",
+    "projectName": "Automation Ecosystem",
+    "runner": "chromium",
+    "platform": "Web",
+    "iteration": 1,
+    "iterationLabel": "Run 1",
+    "sample": false,
+    "total": 3,
+    "passed": 2,
+    "failed": 1,
+    "skipped": 0,
+    "durationMs": 73909,
+    "tests": [
+      {
+        "suite": "example.spec.ts",
+        "title": "has title",
+        "runner": "chromium",
+        "status": "passed",
+        "durationMs": 23462,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 23462,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Web smoke coverage",
+        "testType": "functional",
+        "method": "Playwright page navigation and visible-content assertions",
+        "dataUsed": "Non-sensitive sample page data.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "example.spec.ts",
+        "title": "get started link",
+        "runner": "chromium",
+        "status": "passed",
+        "durationMs": 23829,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 23829,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Web smoke coverage",
+        "testType": "functional",
+        "method": "Playwright page navigation and visible-content assertions",
+        "dataUsed": "Non-sensitive sample page data.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "web-functional/smoke-check.spec.ts",
+        "title": "web-functional\\smoke-check.spec.ts > example.com displays the Example Domain heading",
+        "runner": "chromium",
+        "status": "failed",
+        "durationMs": 26618,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "failed",
+            "durationMs": 26618,
+            "errorCategory": "Assertion Failure",
+            "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Example Domain' })\n"
+          }
+        ],
+        "module": "Web availability",
+        "testType": "functional",
+        "method": "Navigate to the public page and assert its primary heading",
+        "dataUsed": "Public URL: https://example.com. No customer data.",
+        "raisedConcerns": [
+          {
+            "title": "Assertion Failure",
+            "detail": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Example Domain' })\n",
+            "kind": "failed"
+          }
+        ],
+        "errorCategory": "Assertion Failure",
+        "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Example Domain' })\n",
+        "stack": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Example Domain' })\n\n    at D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts:6:71"
+      }
+    ]
+  },
+  {
+    "runId": "run-20261129121552-automation-ecosystem-firefox",
+    "timestamp": "2026-11-29T12:15:52.698Z",
+    "projectId": "automation-ecosystem",
+    "projectName": "Automation Ecosystem",
+    "runner": "firefox",
+    "platform": "Web",
+    "iteration": 1,
+    "iterationLabel": "Run 1",
+    "sample": false,
+    "total": 3,
+    "passed": 2,
+    "failed": 1,
+    "skipped": 0,
+    "durationMs": 35612,
+    "tests": [
+      {
+        "suite": "example.spec.ts",
+        "title": "has title",
+        "runner": "firefox",
+        "status": "passed",
+        "durationMs": 10336,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 10336,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Web smoke coverage",
+        "testType": "functional",
+        "method": "Playwright page navigation and visible-content assertions",
+        "dataUsed": "Non-sensitive sample page data.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "example.spec.ts",
+        "title": "get started link",
+        "runner": "firefox",
+        "status": "passed",
+        "durationMs": 12886,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 12886,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Web smoke coverage",
+        "testType": "functional",
+        "method": "Playwright page navigation and visible-content assertions",
+        "dataUsed": "Non-sensitive sample page data.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "web-functional/smoke-check.spec.ts",
+        "title": "web-functional\\smoke-check.spec.ts > example.com displays the Example Domain heading",
+        "runner": "firefox",
+        "status": "failed",
+        "durationMs": 12390,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "failed",
+            "durationMs": 12390,
+            "errorCategory": "Assertion Failure",
+            "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Example Domain' })\n"
+          }
+        ],
+        "module": "Web availability",
+        "testType": "functional",
+        "method": "Navigate to the public page and assert its primary heading",
+        "dataUsed": "Public URL: https://example.com. No customer data.",
+        "raisedConcerns": [
+          {
+            "title": "Assertion Failure",
+            "detail": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Example Domain' })\n",
+            "kind": "failed"
+          }
+        ],
+        "errorCategory": "Assertion Failure",
+        "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Example Domain' })\n",
+        "stack": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Example Domain' })\n\n    at D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts:6:71"
+      }
+    ]
+  },
+  {
+    "runId": "run-20261129121552-automation-ecosystem-webkit",
+    "timestamp": "2026-11-29T12:15:52.698Z",
+    "projectId": "automation-ecosystem",
+    "projectName": "Automation Ecosystem",
+    "runner": "webkit",
+    "platform": "Web",
+    "iteration": 1,
+    "iterationLabel": "Run 1",
+    "sample": false,
+    "total": 3,
+    "passed": 2,
+    "failed": 1,
+    "skipped": 0,
+    "durationMs": 11064,
+    "tests": [
+      {
+        "suite": "example.spec.ts",
+        "title": "has title",
+        "runner": "webkit",
+        "status": "passed",
+        "durationMs": 5634,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 5634,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Web smoke coverage",
+        "testType": "functional",
+        "method": "Playwright page navigation and visible-content assertions",
+        "dataUsed": "Non-sensitive sample page data.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "example.spec.ts",
+        "title": "get started link",
+        "runner": "webkit",
+        "status": "passed",
+        "durationMs": 3514,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 3514,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Web smoke coverage",
+        "testType": "functional",
+        "method": "Playwright page navigation and visible-content assertions",
+        "dataUsed": "Non-sensitive sample page data.",
+        "raisedConcerns": []
+      },
+      {
+        "suite": "web-functional/smoke-check.spec.ts",
+        "title": "web-functional\\smoke-check.spec.ts > example.com displays the Example Domain heading",
+        "runner": "webkit",
+        "status": "failed",
+        "durationMs": 1916,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "failed",
+            "durationMs": 1916,
+            "errorCategory": "Other Runtime Error",
+            "errorMessage": "Error: page.goto: SSL peer certificate or SSH remote key was not OK\nCall log:\n  - navigating to \"https://example.com/\", waiting until \"load\"\n"
+          }
+        ],
+        "module": "Web availability",
+        "testType": "functional",
+        "method": "Navigate to the public page and assert its primary heading",
+        "dataUsed": "Public URL: https://example.com. No customer data.",
+        "raisedConcerns": [
+          {
+            "title": "Other Runtime Error",
+            "detail": "Error: page.goto: SSL peer certificate or SSH remote key was not OK\nCall log:\n  - navigating to \"https://example.com/\", waiting until \"load\"\n",
+            "kind": "failed"
+          }
+        ],
+        "errorCategory": "Other Runtime Error",
+        "errorMessage": "Error: page.goto: SSL peer certificate or SSH remote key was not OK\nCall log:\n  - navigating to \"https://example.com/\", waiting until \"load\"\n",
+        "stack": "Error: page.goto: SSL peer certificate or SSH remote key was not OK\nCall log:\n  - navigating to \"https://example.com/\", waiting until \"load\"\n\n    at D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts:4:14"
+      }
     ]
   }
 ]

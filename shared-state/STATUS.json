@@ -3,14 +3,16 @@
   "active_agent": "Claude",
   "quota_tracker": {
     "claude_messages_used_this_window": 0,
-    "chatgpt_messages_used_today": 14,
+    "chatgpt_messages_used_today": 40,
     "last_limit_hit": "None"
   },
   "test_execution": {
     "currently_running": "None",
     "planned": [
       "web-android-sync.spec.ts",
-      "tests/web-functional/smoke-check.spec.ts"
+      "tests/web-functional/smoke-check.spec.ts",
+      "Dashboard preview and interaction review",
+      "Dashboard review and changelog preparation"
     ],
     "passed": [
       "Playwright MCP rerun: https://example.com title is Example Domain; screenshot captured",
@@ -19,15 +21,113 @@
     ],
     "failed": [],
     "rerun_needed": [
-      "Run tests/web-functional/smoke-check.spec.ts locally; live MCP DOM returned no h1"
+      "Run tests/web-functional/smoke-check.spec.ts locally; live MCP DOM returned no h1",
+      "Dashboard UI and updated report adapter have not yet been previewed against a fresh report",
+      "Dark theme and Automation-Ecosystem logo update not yet previewed locally",
+      "Dark theme and Automation-Ecosystem atom logo not yet previewed locally"
     ]
   },
   "dashboard": {
-    "status": "files created, not yet run locally",
+    "status": "Dark mode and Automation-Ecosystem branding updated; local preview pending; changelog files prepared",
     "created_by": "Claude (filesystem MCP only)",
     "url": "http://localhost:3000 (npm run dashboard)",
-    "history": "dashboard/data/history.json (2 seed sample runs: chromium, e2e-sync; real runs are appended, capped at 100)",
-    "update_script": "scripts/update-dashboard.js (writes a lastRun summary into this file after npm run test:run)",
-    "next": "Run npm run test:run, then npm run dashboard, and confirm the charts render"
+    "history": "dashboard/data/history.json (enriched sample data; real runs appended, capped at 100)",
+    "update_script": "scripts/update-dashboard.js normalizes Playwright results with project, module, method, data, attempt, concern, and masked error metadata",
+    "next": "Run npm run test:report, then npm run dashboard and review filters, case details, and concerns"
+  },
+  "lastRun": {
+    "updatedAt": "2026-11-29T13:57:30.368Z",
+    "runs": [
+      {
+        "runId": "run-20261129121552-bdl-fleet-management-chromium",
+        "projectId": "bdl-fleet-management",
+        "projectName": "BDL Fleet Management",
+        "runner": "chromium",
+        "platform": "Web",
+        "total": 8,
+        "passed": 5,
+        "failed": 0,
+        "skipped": 3,
+        "failures": []
+      },
+      {
+        "runId": "run-20261129121552-bdl-fleet-management-firefox",
+        "projectId": "bdl-fleet-management",
+        "projectName": "BDL Fleet Management",
+        "runner": "firefox",
+        "platform": "Web",
+        "total": 8,
+        "passed": 5,
+        "failed": 0,
+        "skipped": 3,
+        "failures": []
+      },
+      {
+        "runId": "run-20261129121552-bdl-fleet-management-webkit",
+        "projectId": "bdl-fleet-management",
+        "projectName": "BDL Fleet Management",
+        "runner": "webkit",
+        "platform": "Web",
+        "total": 8,
+        "passed": 5,
+        "failed": 0,
+        "skipped": 3,
+        "failures": []
+      },
+      {
+        "runId": "run-20261129121552-automation-ecosystem-chromium",
+        "projectId": "automation-ecosystem",
+        "projectName": "Automation Ecosystem",
+        "runner": "chromium",
+        "platform": "Web",
+        "total": 3,
+        "passed": 2,
+        "failed": 1,
+        "skipped": 0,
+        "failures": [
+          {
+            "title": "web-functional\\smoke-check.spec.ts > example.com displays the Example Domain heading",
+            "category": "Assertion Failure",
+            "message": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\n  - waiting for getByRole('hea"
+          }
+        ]
+      },
+      {
+        "runId": "run-20261129121552-automation-ecosystem-firefox",
+        "projectId": "automation-ecosystem",
+        "projectName": "Automation Ecosystem",
+        "runner": "firefox",
+        "platform": "Web",
+        "total": 3,
+        "passed": 2,
+        "failed": 1,
+        "skipped": 0,
+        "failures": [
+          {
+            "title": "web-functional\\smoke-check.spec.ts > example.com displays the Example Domain heading",
+            "category": "Assertion Failure",
+            "message": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\n  - waiting for getByRole('hea"
+          }
+        ]
+      },
+      {
+        "runId": "run-20261129121552-automation-ecosystem-webkit",
+        "projectId": "automation-ecosystem",
+        "projectName": "Automation Ecosystem",
+        "runner": "webkit",
+        "platform": "Web",
+        "total": 3,
+        "passed": 2,
+        "failed": 1,
+        "skipped": 0,
+        "failures": [
+          {
+            "title": "web-functional\\smoke-check.spec.ts > example.com displays the Example Domain heading",
+            "category": "Other Runtime Error",
+            "message": "Error: page.goto: SSL peer certificate or SSH remote key was not OK\nCall log:\n  - navigating to \"https://example.com/\", waiting until \"load\"\n"
+          }
+        ]
+      }
+    ]
   }
 }

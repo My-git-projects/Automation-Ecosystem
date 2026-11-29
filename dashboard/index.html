@@ -1,33 +1,98 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Test Analytics</title>
-<link rel="stylesheet" href="styles.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>Automation-Ecosystem · Test analytics</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="bar">
-  <h1>Test analytics</h1>
-  <label>Project <select id="project"></select></label>
-  <label>Platform
-    <select id="platform"><option>All</option><option>Web</option><option>Android-USB</option><option>E2E-Sync</option></select>
-  </label>
-  <button id="refresh" type="button">Refresh data</button>
-</header>
-<main>
-  <section class="kpis" id="kpis" aria-label="Summary"></section>
-  <section class="charts">
-    <div class="panel"><h2>Pass vs fail per run</h2><div class="cv"><canvas id="runs"></canvas></div></div>
-    <div class="panel"><h2>Errors by category</h2><div class="cv"><canvas id="errors"></canvas></div></div>
-  </section>
-  <section class="panel">
-    <h2>Runs and failures</h2>
-    <p class="hint">Select a failed test to see its error and stack trace.</p>
-    <div class="scroll"><table id="table"><thead><tr><th>Project</th><th>Run</th><th>Test</th><th>Status</th><th>Duration</th></tr></thead><tbody></tbody></table></div>
-  </section>
-</main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="app.js"></script>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="Automation-Ecosystem home">
+      <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+        <path class="logo-triangle" d="M24 4.8 44 40H4L24 4.8Z" />
+        <ellipse class="logo-orbit" cx="24" cy="23.5" rx="7.4" ry="17.3" transform="rotate(0 24 23.5)" />
+        <ellipse class="logo-orbit" cx="24" cy="23.5" rx="7.4" ry="17.3" transform="rotate(60 24 23.5)" />
+        <ellipse class="logo-orbit" cx="24" cy="23.5" rx="7.4" ry="17.3" transform="rotate(120 24 23.5)" />
+        <circle class="logo-core" cx="24" cy="23.5" r="3.2" />
+      </svg>
+      <span><strong>Automation-Ecosystem</strong><small>TEST ANALYTICS</small></span>
+    </a>
+    <div class="topbar-right">
+      <div class="today"><span id="greeting">Good morning</span><time id="clock"></time><span id="date"></span></div>
+      <label class="project-picker">Project
+        <select id="project" aria-label="Select project"></select>
+      </label>
+      <button id="refresh" class="refresh" type="button"><span aria-hidden="true">↻</span> Refresh</button>
+    </div>
+  </header>
+
+  <main id="top" class="shell">
+    <section class="welcome">
+      <div>
+        <p class="eyebrow">QUALITY OVERVIEW <span id="sample-badge" class="sample-badge" hidden>Sample history</span></p>
+        <h1 id="welcome-title">Good morning.</h1>
+        <p class="welcome-copy">A clear view of what was tested, what passed, and what needs another look.</p>
+      </div>
+      <div class="welcome-note"><span class="live-dot"></span><span id="updated-at">Waiting for run data</span></div>
+    </section>
+
+    <section class="filter-panel" aria-labelledby="filter-title">
+      <div class="filter-intro">
+        <div><p class="eyebrow">FOCUS YOUR VIEW</p><h2 id="filter-title">What would you like to check?</h2></div>
+        <p>Choose a test area, then narrow to a module or retest.</p>
+      </div>
+      <div class="filters">
+        <fieldset class="type-switch">
+          <legend>Testing type</legend>
+          <div class="segmented" role="group" aria-label="Testing type">
+            <button type="button" data-type="functional" aria-pressed="false">Functional</button>
+            <button type="button" data-type="non-functional" aria-pressed="false">Non-functional</button>
+            <button type="button" data-type="both" aria-pressed="true">Both</button>
+          </div>
+        </fieldset>
+        <label>Module<select id="module"><option value="all">All modules</option></select></label>
+        <label>Test iteration<select id="iteration"><option value="all">All attempts</option></select></label>
+        <label class="search-field">Find a case<input id="search" type="search" placeholder="Search tests or concerns" autocomplete="off"></label>
+      </div>
+    </section>
+
+    <section class="section-block" aria-labelledby="summary-title">
+      <div class="section-heading"><div><p class="eyebrow">AT A GLANCE</p><h2 id="summary-title">Test outcomes</h2></div><span id="case-count" class="subtle"></span></div>
+      <div id="kpis" class="kpis" aria-live="polite"></div>
+    </section>
+
+    <section class="insight-grid">
+      <article class="panel run-panel" aria-labelledby="runs-title">
+        <div class="panel-heading"><div><p class="eyebrow">TEST CYCLES</p><h2 id="runs-title">Runs and retests</h2></div><span class="mini-label">LATEST ACTIVITY</span></div>
+        <div id="run-list" class="run-list"></div>
+      </article>
+      <article class="panel concern-panel" aria-labelledby="concerns-title">
+        <div class="panel-heading"><div><p class="eyebrow">FOLLOW-UP</p><h2 id="concerns-title">Raised concerns</h2></div><span id="concern-count" class="count-badge">0</span></div>
+        <div id="concerns" class="concerns"></div>
+      </article>
+    </section>
+
+    <section class="section-block" aria-labelledby="modules-title">
+      <div class="section-heading"><div><p class="eyebrow">COVERAGE AND EVIDENCE</p><h2 id="modules-title">Module details</h2></div><span class="subtle">What was tested · how · with what data</span></div>
+      <div id="modules" class="module-grid"></div>
+    </section>
+
+    <section class="panel cases-panel" aria-labelledby="cases-title">
+      <div class="panel-heading cases-heading"><div><p class="eyebrow">CASE LEDGER</p><h2 id="cases-title">Test cases</h2></div><span id="visible-count" class="subtle"></span></div>
+      <div class="table-wrap">
+        <table id="table">
+          <thead><tr><th>Test case</th><th>Module</th><th>Type</th><th>Attempts</th><th>Outcome</th><th>Duration</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="empty-state" class="empty" hidden>No cases match these filters. Try a wider view or refresh the run data.</p>
+    </section>
+
+    <footer class="footer"><span>Automation-Ecosystem</span><span>Run data stays in this project workspace.</span></footer>
+  </main>
+
+  <script src="app.js"></script>
 </body>
 </html>
