@@ -3,7 +3,11 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
-  "scripts": {},
+  "scripts": {
+    "test:run": "npx playwright test & node scripts/update-dashboard.js",
+    "test:report": "node scripts/update-dashboard.js",
+    "dashboard": "npx serve dashboard -l 3000"
+  },
   "keywords": [],
   "type": "commonjs",
   "devDependencies": {

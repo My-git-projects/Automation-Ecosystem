@@ -22,7 +22,11 @@ export default defineConfig({
   /* Opt out of parallel tests on CI. */
   workers: process.env.CI ? 1 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'html',
+  reporter: [
+    ['list'],
+    ['html'],
+    ['json', { outputFile: 'reports/latest-run.json' }],
+  ],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('')`. */
@@ -36,17 +40,30 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: ['**/android-functional/**', '**/e2e-cross-platform/**'],
       use: { ...devices['Desktop Chrome'] },
     },
 
     {
       name: 'firefox',
+      testIgnore: ['**/android-functional/**', '**/e2e-cross-platform/**'],
       use: { ...devices['Desktop Firefox'] },
     },
 
     {
       name: 'webkit',
+      testIgnore: ['**/android-functional/**', '**/e2e-cross-platform/**'],
       use: { ...devices['Desktop Safari'] },
+    },
+
+    /* Dashboard projects: Android-USB and E2E-Sync platforms (see AGENTS.md folder structure). */
+    {
+      name: 'android-usb',
+      testMatch: '**/android-functional/**/*.spec.ts',
+    },
+    {
+      name: 'e2e-sync',
+      testMatch: '**/e2e-cross-platform/**/*.spec.ts',
     },
 
     /* Test against mobile viewports. */

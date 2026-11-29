@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test Analytics</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar">
+  <h1>Test analytics</h1>
+  <label>Project <select id="project"></select></label>
+  <label>Platform
+    <select id="platform"><option>All</option><option>Web</option><option>Android-USB</option><option>E2E-Sync</option></select>
+  </label>
+  <button id="refresh" type="button">Refresh data</button>
+</header>
+<main>
+  <section class="kpis" id="kpis" aria-label="Summary"></section>
+  <section class="charts">
+    <div class="panel"><h2>Pass vs fail per run</h2><div class="cv"><canvas id="runs"></canvas></div></div>
+    <div class="panel"><h2>Errors by category</h2><div class="cv"><canvas id="errors"></canvas></div></div>
+  </section>
+  <section class="panel">
+    <h2>Runs and failures</h2>
+    <p class="hint">Select a failed test to see its error and stack trace.</p>
+    <div class="scroll"><table id="table"><thead><tr><th>Project</th><th>Run</th><th>Test</th><th>Status</th><th>Duration</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
