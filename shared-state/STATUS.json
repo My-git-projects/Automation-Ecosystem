@@ -4,7 +4,7 @@
   "phase": "Phase 1 complete; Phase 2A complete; Phase 2B websocket, wake fallback and launcher fixes committed on dev-p2 (2026-11-30)",
   "quota_tracker": {
     "claude_messages_used_this_window": 0,
-    "chatgpt_messages_used_today": 101,
+    "chatgpt_messages_used_today": 110,
     "last_limit_hit": "None"
   },
   "test_execution": {
@@ -40,7 +40,14 @@
       "Chat context checkpoint: /ws/voice sent first voice_status and did not repeat unchanged status",
       "Architecture grounding: direct read tool returned HANDOFF, STATUS, and latest five commits within 1,200-token cap",
       "Architecture grounding: requested /api/chat prompt emitted read_handoff_and_status tool/result events then assistant token",
-      "Port check: WinError 10048 traced to pre-existing assistant Python PID 20504; stopped before test restart"
+      "Port check: WinError 10048 traced to pre-existing assistant Python PID 20504; stopped before test restart",
+      "Local-only audit: no cloud GenAI/API key code in inspected assistant files; chat uses local Ollama",
+      "One-click launcher: fresh server start and health check passed at num_ctx=4096; Desktop shortcut created",
+      "Local chat: typed prompt returned LOCALCHATOK",
+      "Local chat: PDF upload extracted 49 chars and returned ORCHID-7391",
+      "Local chat: recent-development prompt invoked read_handoff_and_status and returned repo-grounded answer",
+      "GPU check: Ollama used GTX 1650 Ti at 66% GPU / 34% CPU at 4096 context; CUDA active without elevation",
+      "Wake listener CPU sample was about 1.1% of the 12-core system; it was off after fresh launcher start"
     ],
     "failed": [
       "Last recorded run: web-functional/smoke-check.spec.ts (example.com heading) failed on chromium, firefox (assertion) and webkit (SSL certificate error)",
@@ -52,7 +59,8 @@
       "Run the local assistant HTTP startup and microphone/Piper round trip; local sockets are blocked in this execution environment",
       "Phase 2A: live dashboard launch UI-idle check and HTTP upload/delete round trip on local machine",
       "smoke-check.spec.ts: heading assertion fails on chromium/firefox; webkit hits SSL cert error on example.com",
-      "Dashboard UI visual/interaction review not yet confirmed"
+      "Dashboard UI visual/interaction review not yet confirmed",
+      "GPU residency: qwen3:4b still offloaded about 34% to CPU/RAM at 4096 context; tune further only if full GPU placement is required"
     ]
   },
   "dashboard": {

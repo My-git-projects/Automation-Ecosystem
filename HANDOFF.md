@@ -118,5 +118,14 @@ BDL credentials are read from `projects/bdl-fleet-management/project-info.csv` (
 - Files changed: `assistant/tools.py`, `assistant/server.py`, `HANDOFF.md`, `shared-state/STATUS.json`.
 - Checkpoint: this entry is included with the scoped source and status updates on `dev-p2`; unrelated working-tree changes remain untouched, and port 8765 is free for the user's launcher.
 
+## Local Chat, GPU, and One-Click Launcher Checkpoint (2026-11-30)
+- Reviewed `AGENTS.md`, this handoff, shared status, the last ten commits, and `assistant/server.py`, `tools.py`, `file_parser.py`, `voice.py`, `static/index.html`, and `projects.json`. The chat path uses only local Ollama at `http://localhost:11434`; no OpenAI/Google/Gemini/GenAI key references or cloud model clients were found in the inspected files. Existing NDJSON token events, PDF `file_ids` injection, error events, and handoff grounding remain in place.
+- Changed the default assistant context from 8192 to 4096; `/api/health` reports `think=false` and `num_ctx=4096`. Whisper uses CPU/int8, ONNX Runtime exposes CPU execution providers only, and the wake listener was off after launcher startup. During a prior active-listener sample it used about 13% of one core (about 1.1% across 12 cores), so it was not pegging CPU.
+- GPU check while prompting: Ollama 0.40.19 and `nvidia-smi` identified the GTX 1650 Ti with 4096 MiB. At 4096 context, `ollama ps` showed `qwen3:4b` at 34% CPU / 66% GPU (API sample: 3.53 GB model allocation, 2.34 GB VRAM). GPU works without extra permissions, but this machine still spills part of the model to CPU/RAM; 100% GPU placement was not achieved.
+- Added `assistant/launch-assistant.bat` and Desktop shortcut `Automation-Ecosystem Assistant.lnk`. The batch checks/reuses a healthy assistant, starts local Ollama if needed, starts the venv server minimized, waits for health, and opens the browser. Fixed the wait loop for Windows redirected-console launches. Fresh-stop/relaunch passed cleanly and returned `dev-p2`, Ollama online, `num_ctx=4096`.
+- Verification through the local HTTP API: typed prompt returned `LOCALCHATOK` (20.2 s), generated PDF upload extracted 49 chars and answered `ORCHID-7391` (25.3 s), and the requested HANDOFF/STATUS prompt invoked `read_handoff_and_status`, returned all sources including current HEAD, and answered (136.7 s). Chat requests were sampled while running; GPU placement remained 66% GPU.
+- Files changed: `assistant/server.py`, `assistant/launch-assistant.bat`, `HANDOFF.md`, `shared-state/STATUS.json`; Desktop shortcut created outside the repository.
+- Checkpoint: implementation and verification are recorded for the scoped `dev-p2` commit; unrelated existing working-tree edits remain untouched.
+
 
 

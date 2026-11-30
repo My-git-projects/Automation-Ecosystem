@@ -37,8 +37,8 @@ OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 DEFAULT_MODEL = os.environ.get("ASSISTANT_MODEL", "qwen3:4b")
 HOST = os.environ.get("ASSISTANT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ASSISTANT_PORT", "8765"))
-# 4 GB VRAM: keep the window small. Clamp to the 4K-8K range the tools are sized for.
-NUM_CTX = max(2048, min(8192, int(os.environ.get("ASSISTANT_NUM_CTX", "8192"))))
+# 4 GB VRAM: default to 4K for lower KV-cache pressure; allow an 8K override.
+NUM_CTX = max(2048, min(8192, int(os.environ.get("ASSISTANT_NUM_CTX", "4096"))))
 # qwen3 "thinking": off by default (faster, no raw reasoning in the reply). ASSISTANT_THINK=1 turns it on;
 # any reasoning the model still returns is shown in a collapsible section instead of the answer.
 THINK = os.environ.get("ASSISTANT_THINK", "0") == "1"
