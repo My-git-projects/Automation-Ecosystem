@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 import sys
@@ -71,6 +72,7 @@ QUICK_ACTIONS: Dict[str, Dict[str, Any]] = {
 }
 
 app = FastAPI(title="Automation-Ecosystem Assistant", docs_url=None, redoc_url=None)
+LOGGER = logging.getLogger("automation_assistant")
 FILES: Dict[str, Dict[str, Any]] = {}  # file_id -> {id, name, kind, size_bytes, text, notes}
 
 
@@ -540,11 +542,13 @@ async def transcribe_voice(request: Request, filename: str = Query("voice.webm",
     try:
         return await asyncio.to_thread(voice.transcribe_bytes, bytes(audio), filename)
     except voice.VoiceUnavailable as exc:
+        LOGGER.exception("Voice transcription unavailable for %s: %s", filename, exc)
         raise HTTPException(503, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(503, f"Speech recognition failed ({type(exc).__name__}).") from exc
+        LOGGER.exception("Voice transcription failed for %s: %s", filename, exc)
+        raise HTTPException(503, f"Speech recognition failed: {type(exc).__name__}: {exc}") from exc
 
 
 @app.post("/voice/speak")
@@ -569,14 +573,15 @@ async def control_wake_word(req: WakeRequest) -> Dict[str, Any]:
 
 @app.websocket("/ws/voice")
 async def voice_status_socket(websocket: WebSocket) -> None:
-    await websocket.accept()
     try:
+        await websocket.accept()
         while True:
             await websocket.send_json({"type": "voice_status", "voice": voice.status(), "wake_listener": voice_listener.listener.snapshot()})
             await asyncio.sleep(1)
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, ConnectionResetError, BrokenPipeError, OSError):
         return
-    except Exception:
+    except RuntimeError:
+        # A client can close between the status poll and the next websocket send.
         return
 
 

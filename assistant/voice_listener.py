@@ -55,6 +55,17 @@ class WakeWordListener:
 
     def _run(self) -> None:
         try:
+            config = voice.settings()
+            custom_path = Path(config["wake_model"]).expanduser() if config["wake_model"] else None
+            if custom_path and (not custom_path.is_file() or custom_path.suffix.lower() != ".onnx"):
+                self._update(
+                    wake_word="hey_jarvis",
+                    message=f"Custom wake-word model not found at {custom_path}; using 'hey_jarvis'.",
+                )
+                config["wake_word"] = "hey_jarvis"
+                custom_path = None
+            model_name = str(custom_path) if custom_path else (config["wake_word"] or "hey_jarvis")
+
             import numpy as np
             import sounddevice as sd
             from openwakeword.model import Model
@@ -62,9 +73,19 @@ class WakeWordListener:
             mic = voice.microphone_status()
             if not mic["available"]:
                 raise voice.VoiceUnavailable(mic["message"])
-            config = voice.settings()
-            custom_path = Path(config["wake_model"]).expanduser() if config["wake_model"] else None
-            model_name = str(custom_path) if custom_path else config["wake_word"]
+            if not custom_path:
+                import openwakeword
+                from openwakeword.utils import download_models
+
+                builtin_path = next(
+                    (Path(p) for p in openwakeword.get_pretrained_model_paths("onnx") if "hey_jarvis" in p),
+                    None,
+                )
+                if builtin_path and not builtin_path.is_file():
+                    self._update(state="downloading", message="Downloading the built-in hey_jarvis wake model")
+                    download_models(model_names=["hey_jarvis_v0.1"])
+                if not builtin_path or not builtin_path.is_file():
+                    raise voice.VoiceUnavailable("Built-in hey_jarvis model is unavailable; check network access and retry.")
             model = Model(wakeword_models=[model_name], inference_framework="onnx")
             self._update(state="listening", message=f"Listening for '{config['wake_word']}' on CPU")
             with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=FRAME_SAMPLES) as stream:

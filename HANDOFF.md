@@ -7,7 +7,7 @@
 ## Phase Summary
 - **Phase 1 (functional automation + analytics dashboard): COMPLETE as of this snapshot.**
 - **Phase 2A (local assistant chatbox): COMPLETE on `dev-p2`.**
-- **Phase 2B (local voice input and TTS): implementation checkpoint on `dev-p2`; live hardware checks remain.**
+- **Phase 2B (local voice input and TTS): websocket/dependency and error-handling fixes committed on `dev-p2`; real audio/model checks remain.**
 
 ## Phase 2A — Assistant Checkpoint (2026-11-30)
 - Reviewed `assistant/server.py`, `assistant/tools.py`, `assistant/file_parser.py`, `assistant/requirements.txt`, and `assistant/static/index.html`.
@@ -24,7 +24,7 @@
 - Added `POST /voice/transcribe`, `POST /voice/speak`, `POST /voice/wake`, and `WS /ws/voice`. Voice-triggered `run_test_suite` and `append_note` tool calls return a confirmation request and wait for the UI confirmation before execution.
 - UI has Mic recording/transcription, Wake Word on/off, Voice Reply mute/unmute, status indicators, transcript insertion, and wake transcript forwarding to chat.
 - Modified files: `assistant/voice.py`, `assistant/voice_listener.py`, `assistant/server.py`, `assistant/static/index.html`, `assistant/requirements.txt`, `assistant/projects.json`, `HANDOFF.md`, `shared-state/STATUS.json`.
-- Dependency audit: `pip check` reports no broken installed packages. The existing venv has FastAPI, Uvicorn, HTTPX and Pydantic, but lacks pypdf/openpyxl/python-docx/xlrd and all new voice packages. `pip install --dry-run -r assistant/requirements.txt` could not reach PyPI because DNS/network access is unavailable; install has not been completed.
+- Dependency audit: `pip check` reports no broken installed packages, and the current assistant venv has importable modules for every listed requirement, including `uvicorn[standard]`, `websockets`, `av`, faster-whisper, openWakeWord, sounddevice, numpy and Piper. A Piper voice model is not configured yet.
 - Checks passed: Python syntax compilation for assistant server/tools/parser/voice/listener; assistant module import with optional voice packages missing; voice health shows missing mic/STT/Piper cleanly; registered voice route inspection; frontend JavaScript syntax check.
 - Not confirmed: a live server HTTP startup and mic/audio round trip. This environment denies local socket access, so the app could not be reached on 127.0.0.1:8765. No physical microphone, wake model or Piper voice model is configured here.
 - Setup on the local PC (PowerShell):
@@ -35,6 +35,13 @@
   5. Run `D:\Automation-Ecosystem\assistant\.venv\Scripts\python.exe server.py`, then open `http://127.0.0.1:8765`.
 - Check `/api/health` for voice and hardware availability; the UI WebSocket status is `/ws/voice`. Test Mic, Wake Word and Voice Reply independently. PTT fills the composer for review; wake-word transcripts are sent to chat. A voice request to run tests or append a note prompts for confirmation first.
 - Exact next step: install the requirements on the local machine, set the Piper model path, launch the server and test Mic once; then turn on Wake Word and confirm both transcription and protected-tool confirmation on the actual microphone.
+## Phase 2B Follow-up — WebSocket, Wake Fallback, and Launcher (2026-11-30)
+- Requirements now use `uvicorn[standard]` and include explicit `websockets` and `av` entries. `/ws/voice` accepts status connections and handles disconnect/reset cases quietly.
+- No literal `D:\path\to\custom-wake-word.onnx` configuration was present. The configured custom wake path defaults to empty and the wake phrase defaults to `hey_jarvis`. If a configured custom `.onnx` is missing, the listener selects `hey_jarvis`; when its packaged ONNX model is absent, it attempts to download the built-in model on first use.
+- `/voice/transcribe` logs full exceptions with `LOGGER.exception` and returns a detail string including the exception. Browser MediaRecorder WebM is decoded through faster-whisper's `av` support. The UI parses error bodies defensively and displays `detail` instead of throwing on a failed/non-JSON response.
+- Live verification passed: assistant HTTP health startup returned on branch `dev-p2`; a WebSocket client connected to `/ws/voice` and received the initial `voice_status` event, with no 404 or connection-reset output. Voice package import, Python compilation, JS syntax/error handling, launcher PowerShell parsing, and `pip check` passed. Missing custom wake path selected `hey_jarvis` in the fallback check.
+- Created `assistant/start-assistant.ps1` and the Desktop shortcut `C:\Users\AMMAR ANSARI\OneDrive\Desktop\Automation-Ecosystem Assistant (Local).lnk`. The shortcut checks required imports, installs requirements if missing, starts the assistant, opens the browser, and keeps a PowerShell window available to stop the process.
+- Not tested with a real spoken recording. Wake-word model download and Piper playback depend on local model files/network; no Piper `.onnx` voice is configured. Exact next step: double-click the Desktop shortcut, test Mic with a short phrase, then configure `PIPER_MODEL` to a downloaded voice `.onnx` and test Voice Reply.
 ## Phase 1 — What Exists
 
 ### Test suites (Playwright Test, TypeScript)
@@ -81,12 +88,11 @@ BDL credentials are read from `projects/bdl-fleet-management/project-info.csv` (
 
 ## Next Steps
 - [x] Phase 2A assistant workspace committed on `dev-p2`.
-- [x] Phase 2B voice endpoints, UI controls, CPU-only model configuration, and voice safety confirmation implemented and committed on `dev-p2`.
-- [ ] Install assistant requirements on the local PC and configure Piper voice/custom wake-word models (instructions above).
-- [ ] Run live microphone, wake-word and Piper playback checks on the laptop.
+- [x] Phase 2B voice endpoints, UI, CPU-only inference configuration, websocket fixes, wake fallback, transcription error detail, and Desktop launcher committed on `dev-p2`.
+- [ ] Test real microphone transcription and configure a Piper voice model for playback.
 - [ ] Resolve the existing example.com smoke-check baseline and preview the analytics dashboard.
 - [ ] Verify an Android device via Mobile MCP / `adb devices` when available.
 ## Blockers
 - Claude (filesystem MCP) cannot run git, PowerShell, Appium, or tests; those must be run by the user.
-- This execution environment denies local socket binding, so assistant-server startup, dashboard serving, and live HTTP upload verification were not confirmed here.
+- Phase 2A dashboard visual review and upload/remove HTTP round trip remain unconfirmed.
 

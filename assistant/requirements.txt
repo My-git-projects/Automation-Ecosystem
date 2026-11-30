@@ -1,5 +1,6 @@
 fastapi
-uvicorn
+uvicorn[standard]
+websockets
 httpx
 pydantic
 pypdf
@@ -7,6 +8,7 @@ openpyxl
 python-docx
 xlrd
 faster-whisper
+av
 openwakeword
 sounddevice
 numpy
