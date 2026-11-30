@@ -2,11 +2,20 @@
 
 ## Last Updated
 - **Date:** November 30, 2026
-- **Last Active Agent:** Claude (filesystem MCP only; no shell, so git / check-status.ps1 / tests were NOT run by Claude)
+- **Last Active Agent:** ChatGPT (continued from Claude's Phase 2A handoff)
 
 ## Phase Summary
 - **Phase 1 (functional automation + analytics dashboard): COMPLETE as of this snapshot.**
-- **Phase 2A (local assistant chatbox, `assistant/`): starting on branch `dev-p2`.**
+- **Phase 2A (local assistant chatbox, `assistant/`): implementation checkpoint on branch `dev-p2`; see the current session update below.**
+
+## Phase 2A — Assistant Checkpoint (2026-11-30)
+- Reviewed `assistant/server.py`, `assistant/tools.py`, `assistant/file_parser.py`, `assistant/requirements.txt`, and `assistant/static/index.html`.
+- Assistant UI now uses the dashboard's dark navy/blue/purple palette and triangular atom mark. It has a responsive two-pane workspace, branch/Ollama/ADB-Appium status pills, project selection, quick actions, attached-file list/chips, drag/drop and attach controls, Markdown tables/code blocks with copy buttons, collapsible tool calls, and an AbortController/finally path that restores Send and re-enables actions.
+- Backend already has `think: false` by default for Qwen; any returned reasoning is kept in a collapsible notes section. Dashboard launch uses detached `Popen` with DEVNULL output and a five-second startup poll. Upload/delete endpoints and in-memory extraction cover PDF, Excel, CSV, Word, text, JSON, logs and ZIP. ZIP extraction skips binaries, unsafe paths, secrets and `node_modules`; context is capped for the 4K–8K model window. Requirements include pypdf, openpyxl, python-docx and xlrd for legacy XLS.
+- Checkpoint files: `assistant/static/index.html`, `HANDOFF.md`, `shared-state/STATUS.json`. Assistant backend/parser/config files are included in the Phase 2A commit.
+- Verification passed: Python syntax compilation for `assistant/server.py`, `assistant/tools.py`, and `assistant/file_parser.py`; embedded JavaScript syntax via Node; sample text extraction.
+- Live verification limitation: this environment denied local socket binding on port 8765. The assistant server did not become reachable, and the FastAPI TestClient did not complete in this Python environment. Therefore the Start Dashboard UI-idle behavior and HTTP upload/delete round trip are **not confirmed** here.
+- Exact next step: from the assistant folder, run `.venv/Scripts/python.exe server.py`, open `http://127.0.0.1:8765`, click **Start Dashboard** and confirm the composer returns to **Send**, then attach and remove a small `.txt` file. Confirm the dashboard at `http://localhost:3000`.
 
 ## Phase 1 — What Exists
 
@@ -53,13 +62,14 @@ BDL credentials are read from `projects/bdl-fleet-management/project-info.csv` (
 - `CHANGELOG.md`, `MILESTONE-DASHBOARD-UPDATE.md` document the dashboard work.
 
 ## Next Steps
-- [ ] User: run `git status` and `.\check-status.ps1`, commit this Phase 1 snapshot, then create branch `dev-p2` (commands given in chat).
-- [ ] Phase 2A: build the `assistant/` scaffold on `dev-p2` (in progress; see next HANDOFF update).
+- [x] Phase 2A: implement the assistant workspace, status/project context, upload UI, abort-safe streaming, and checkpoint on `dev-p2`.
+- [ ] User: perform the live local server, dashboard-idle, and sample upload/remove check (exact steps above).
 - [ ] Decide on the smoke-check failure (heading assertion vs. example.com markup; webkit SSL) before treating it as a regression.
 - [ ] Preview the dashboard against a fresh report.
 - [ ] Verify an Android device via Mobile MCP / `adb devices` when available.
 - [ ] Create `tests/e2e-cross-platform/web-android-sync.spec.ts`.
 - [ ] Fill `bdl_email` / `bdl_password` in `projects/bdl-fleet-management/project-info.csv` if still blank.
-
 ## Blockers
 - Claude (filesystem MCP) cannot run git, PowerShell, Appium, or tests; those must be run by the user.
+- This execution environment denies local socket binding, so assistant-server startup, dashboard serving, and live HTTP upload verification were not confirmed here.
+

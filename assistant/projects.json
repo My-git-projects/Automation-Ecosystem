@@ -1,0 +1,49 @@
+{
+  "_comment": "Config for the Phase 2A assistant. Suite keys are assistant-level names, not npm scripts (package.json has no test:web/test:android/test:e2e). Commands run with cwd = repo root, never through a shell.",
+  "root": "D:\\Automation-Ecosystem",
+  "protected_branches": ["main", "master"],
+  "suites": {
+    "test:web": {
+      "description": "Web functional specs on chromium, firefox and webkit",
+      "command": ["npx", "playwright", "test", "--project=chromium", "--project=firefox", "--project=webkit"],
+      "requires_device_idle": false,
+      "timeout_seconds": 900
+    },
+    "test:android": {
+      "description": "Android functional specs (WebdriverIO + Appium on :4723, needs a USB device)",
+      "command": ["npx", "playwright", "test", "--project=android-usb"],
+      "requires_device_idle": true,
+      "timeout_seconds": 900
+    },
+    "test:e2e": {
+      "description": "Cross-platform Web + Android sync specs",
+      "command": ["npx", "playwright", "test", "--project=e2e-sync"],
+      "requires_device_idle": true,
+      "timeout_seconds": 900
+    }
+  },
+  "reports": {
+    "latest_json": "reports/latest-run.json",
+    "html": "playwright-report/index.html",
+    "history": "dashboard/data/history.json",
+    "catalog": "dashboard/data/catalog.json",
+    "ingest_command": ["node", "scripts/update-dashboard.js"]
+  },
+  "dashboard": {
+    "port": 3000,
+    "url": "http://localhost:3000",
+    "command": ["npx", "--yes", "serve", "dashboard", "-l", "3000"],
+    "startup_wait_seconds": 5
+  },
+  "status_script": "check-status.ps1",
+  "mobile_mcp": {
+    "process_pattern": "mobile-mcp|mobile_mcp|mobilenext",
+    "sample_seconds": 2,
+    "idle_cpu_ms_threshold": 150
+  },
+  "limits": {
+    "max_tool_result_chars": 2500,
+    "max_failures_listed": 8,
+    "note_max_chars": 500
+  }
+}
