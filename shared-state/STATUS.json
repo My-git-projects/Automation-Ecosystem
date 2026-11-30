@@ -4,7 +4,7 @@
   "phase": "Phase 1 complete; Phase 2A complete; Phase 2B websocket, wake fallback and launcher fixes committed on dev-p2 (2026-11-30)",
   "quota_tracker": {
     "claude_messages_used_this_window": 0,
-    "chatgpt_messages_used_today": 88,
+    "chatgpt_messages_used_today": 92,
     "last_limit_hit": "None"
   },
   "test_execution": {
@@ -33,7 +33,11 @@
       "Mobile MCP latest check: 0 local devices",
       "Phase 2B chat/transcription fix: Python compile, frontend JavaScript syntax, and git diff checks passed",
       "Phase 2B chat/transcription fix: Playwright typed chat returned the requested answer with Qwen reasoning hidden",
-      "Phase 2B chat/transcription fix: /voice/transcribe accepted 16 kHz mono PCM WAV and returned HTTP 200 on CPU int8"
+      "Phase 2B chat/transcription fix: /voice/transcribe accepted 16 kHz mono PCM WAV and returned HTTP 200 on CPU int8",
+      "Chat context checkpoint: Python HTTP normal prompt streamed CHAT_OK at num_ctx=8192",
+      "Chat context checkpoint: uploaded PDF context returned ORCHID-7391 in streamed tokens",
+      "Chat context checkpoint: missing Ollama model produced a console traceback and UI error event",
+      "Chat context checkpoint: /ws/voice sent first voice_status and did not repeat unchanged status"
     ],
     "failed": [
       "Last recorded run: web-functional/smoke-check.spec.ts (example.com heading) failed on chromium, firefox (assertion) and webkit (SSL certificate error)",

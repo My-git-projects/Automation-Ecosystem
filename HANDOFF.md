@@ -103,4 +103,12 @@ BDL credentials are read from `projects/bdl-fleet-management/project-info.csv` (
 - Files changed: `assistant/server.py`, `assistant/voice.py`, `assistant/static/index.html`, `HANDOFF.md`, `shared-state/STATUS.json`.
 - Checkpoint: committed on `dev-p2` (`Fix assistant chat and voice transcription`); unrelated pending working-tree edits remain untouched.
 
+## `/api/chat` Context and Streaming Checkpoint (2026-11-30)
+- Set the default Ollama context to 8192. Normal prompts no longer include tool schemas unless the latest user request explicitly asks for an assistant action. Attached files get a larger context share and remain injected in the prompt under filename-labeled sections. Missing in-memory file IDs now return a clear chat error.
+- Added PowerShell request summaries (model, num_ctx, outbound message count, submitted file ID count, and tool schema count), console logging for Ollama/backend failures, and visible NDJSON error events for non-200 and empty responses. `/ws/voice` now suppresses identical consecutive status frames.
+- Verification via Python HTTP requests to `127.0.0.1:8765`: ordinary prompt streamed `CHAT_OK`; uploaded PDF `chat-context.pdf` was extracted (49 chars) and the attached-file question streamed `ORCHID-7391`; a deliberately missing Ollama model returned a UI error event with HTTP 200 stream and logged its 404 traceback; WebSocket sent its initial `voice_status` but no repeat during a stable 1.4-second interval. `py_compile` and `git diff --check` passed.
+- Files changed in this checkpoint: `assistant/server.py`, `HANDOFF.md`, `shared-state/STATUS.json`; `assistant/file_parser.py` reviewed and its existing filename-labeled context builder is used unchanged.
+- Checkpoint committed on `dev-p2`; unrelated pending working-tree edits are preserved.
+
+
 

@@ -38,7 +38,7 @@ DEFAULT_MODEL = os.environ.get("ASSISTANT_MODEL", "qwen3:4b")
 HOST = os.environ.get("ASSISTANT_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ASSISTANT_PORT", "8765"))
 # 4 GB VRAM: keep the window small. Clamp to the 4K-8K range the tools are sized for.
-NUM_CTX = max(2048, min(8192, int(os.environ.get("ASSISTANT_NUM_CTX", "4096"))))
+NUM_CTX = max(2048, min(8192, int(os.environ.get("ASSISTANT_NUM_CTX", "8192"))))
 # qwen3 "thinking": off by default (faster, no raw reasoning in the reply). ASSISTANT_THINK=1 turns it on;
 # any reasoning the model still returns is shown in a collapsible section instead of the answer.
 THINK = os.environ.get("ASSISTANT_THINK", "0") == "1"
@@ -48,6 +48,12 @@ CHARS_PER_TOKEN = 3.5
 PROMPT_RESERVE_TOKENS = 900  # system prompt + tool schemas + reply headroom
 FILE_CTX_SHARE = 0.5  # share of the usable prompt budget that attached files may take
 MAX_FILES = 8
+TOOL_INTENT_RE = re.compile(
+    r"\b(run\s+(?:the\s+)?(?:tests?|test suite|e2e|playwright)|start\s+(?:the\s+)?dashboard|"
+    r"check\s+(?:the\s+)?status|current\s+status|list\s+(?:android\s+)?devices|"
+    r"latest\s+report|last\s+run|append\s+(?:a\s+)?note)\b",
+    re.I,
+)
 
 PROMPT_BUDGET_CHARS = int((NUM_CTX - PROMPT_RESERVE_TOKENS) * CHARS_PER_TOKEN)
 FILE_BUDGET_CHARS = int(PROMPT_BUDGET_CHARS * FILE_CTX_SHARE)
@@ -326,7 +332,19 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
     model = req.model or DEFAULT_MODEL
     history = _sanitize(req.messages)
     entries = [FILES[i] for i in req.file_ids if i in FILES]
-    ctx, report = file_parser.build_context(entries, FILE_BUDGET_CHARS) if entries else ("", [])
+    missing_ids = [file_id for file_id in req.file_ids if file_id not in FILES]
+    if missing_ids:
+        message = f"Attached file context expired or is unavailable ({len(missing_ids)} file(s)); reattach the file and try again."
+        print(f"[api/chat] {message}", flush=True)
+        yield {"type": "error", "message": message}
+        return
+    last_user = next((msg["content"] for msg in reversed(history) if msg["role"] == "user"), "")
+    needs_tools = bool(TOOL_INTENT_RE.search(last_user))
+    context_budget = min(
+        PROMPT_BUDGET_CHARS,
+        int(PROMPT_BUDGET_CHARS * (0.72 if entries and not needs_tools else FILE_CTX_SHARE)),
+    )
+    ctx, report = file_parser.build_context(entries, context_budget) if entries else ("", [])
     if report:
         yield {"type": "context", "files": report}
 
@@ -338,9 +356,16 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
         system += "\n\n" + ctx
     messages: List[Dict[str, Any]] = [{"role": "system", "content": system}] + _trim(history, len(ctx))
 
-    tool_defs: Optional[List[Dict[str, Any]]] = tools.tool_specs()
+    tool_defs: Optional[List[Dict[str, Any]]] = tools.tool_specs() if needs_tools else None
+    print(
+        f"[api/chat] request model={model} num_ctx={NUM_CTX} messages={len(messages)} "
+        f"user_messages={len(req.messages)} file_ids={len(req.file_ids)} tools={len(tool_defs or [])}",
+        flush=True,
+    )
     send_think: Optional[bool] = THINK
     timeout = httpx.Timeout(connect=5.0, read=300.0, write=30.0, pool=5.0)
+    reply_text = ""
+    confirmation_waiting = False
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             for round_no in range(MAX_TOOL_ROUNDS + 2):
@@ -358,6 +383,7 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                                 qwen_content.append(msg["content"])
                             else:
                                 text_parts.append(msg["content"])
+                                reply_text += msg["content"]
                                 yield {"type": "token", "text": msg["content"]}
                         calls.extend(msg.get("tool_calls") or [])
                     if defer_qwen_content:
@@ -369,6 +395,7 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                         content = content.strip()
                         if content:
                             text_parts.append(content)
+                            reply_text += content
                             yield {"type": "token", "text": content}
                 except OllamaError as exc:
                     low = str(exc).lower()
@@ -393,6 +420,7 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                     if req.voice_input and name in {"run_test_suite", "append_note"} and name not in req.confirmed_voice_tools:
                         yield {"type": "confirmation_required", "name": name, "args": args}
                         confirmation_pending = True
+                        confirmation_waiting = True
                         break
                     tool_result: Dict[str, Any] = {}
                     async for ev in _exec_tool(f"t{round_no}-{i}", name, args):
@@ -404,6 +432,10 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                     )
                 if confirmation_pending:
                     break
+        if not reply_text.strip() and not confirmation_waiting:
+            message = "Ollama returned an empty response. Check the model and request summary in the PowerShell console, then try again."
+            print(f"[api/chat] empty response model={model} num_ctx={NUM_CTX} messages={len(messages)} file_ids={len(req.file_ids)} tools={len(tool_defs or [])}", flush=True)
+            yield {"type": "error", "message": message}
         yield {"type": "done"}
     except httpx.ConnectError:
         LOGGER.exception("Ollama connection failed during chat")
@@ -412,9 +444,11 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
         LOGGER.exception("Ollama response timed out during chat")
         yield {"type": "error", "message": "Ollama timed out (model may be loading or VRAM is exhausted)."}
     except OllamaError as exc:
+        print(f"[api/chat] Ollama error model={model} num_ctx={NUM_CTX} messages={len(messages)} file_ids={len(req.file_ids)} tools={len(tool_defs or [])}: {exc}", flush=True)
         LOGGER.exception("Ollama chat failed: %s", exc)
         yield {"type": "error", "message": str(exc)}
     except Exception as exc:  # never let the stream die silently
+        print(f"[api/chat] backend error model={model} num_ctx={NUM_CTX} messages={len(messages)} file_ids={len(req.file_ids)} tools={len(tool_defs or [])}: {type(exc).__name__}: {exc}", flush=True)
         LOGGER.exception("Unexpected /api/chat failure")
         yield {"type": "error", "message": f"{type(exc).__name__}: {exc}"}
 
@@ -499,8 +533,13 @@ async def models() -> JSONResponse:
 @app.post("/api/chat")
 async def chat(req: ChatRequest) -> StreamingResponse:
     async def gen() -> AsyncIterator[str]:
-        async for event in _chat_events(req):
-            yield json.dumps(event, ensure_ascii=False) + "\n"
+        try:
+            async for event in _chat_events(req):
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        except Exception as exc:
+            LOGGER.exception("Failed to prepare /api/chat stream")
+            print(f"[api/chat] stream setup error: {type(exc).__name__}: {exc}", flush=True)
+            yield json.dumps({"type": "error", "message": f"Chat request failed: {type(exc).__name__}: {exc}"}, ensure_ascii=False) + "\n"
 
     return StreamingResponse(gen(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache"})
 
@@ -601,8 +640,13 @@ async def control_wake_word(req: WakeRequest) -> Dict[str, Any]:
 async def voice_status_socket(websocket: WebSocket) -> None:
     try:
         await websocket.accept()
+        last_payload = None
         while True:
-            await websocket.send_json({"type": "voice_status", "voice": voice.status(), "wake_listener": voice_listener.listener.snapshot()})
+            payload = {"type": "voice_status", "voice": voice.status(), "wake_listener": voice_listener.listener.snapshot()}
+            signature = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+            if signature != last_payload:
+                await websocket.send_json(payload)
+                last_payload = signature
             await asyncio.sleep(1)
     except (WebSocketDisconnect, ConnectionResetError, BrokenPipeError, OSError):
         return
