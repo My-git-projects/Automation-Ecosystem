@@ -1,0 +1,5 @@
+Category,Key,Value,Notes,Last Updated
+link,web_app_url,,Frontend URL,
+link,api_base_url,,Backend API URL,
+credential,username,,,
+credential,password,,,

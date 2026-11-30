@@ -4,7 +4,7 @@
   "phase": "Phase 1 complete; Phase 2A complete; Phase 2B websocket, wake fallback and launcher fixes committed on dev-p2 (2026-11-30)",
   "quota_tracker": {
     "claude_messages_used_this_window": 0,
-    "chatgpt_messages_used_today": 110,
+    "chatgpt_messages_used_today": 112,
     "last_limit_hit": "None"
   },
   "test_execution": {
@@ -47,7 +47,8 @@
       "Local chat: PDF upload extracted 49 chars and returned ORCHID-7391",
       "Local chat: recent-development prompt invoked read_handoff_and_status and returned repo-grounded answer",
       "GPU check: Ollama used GTX 1650 Ti at 66% GPU / 34% CPU at 4096 context; CUDA active without elevation",
-      "Wake listener CPU sample was about 1.1% of the 12-core system; it was off after fresh launcher start"
+      "Wake listener CPU sample was about 1.1% of the 12-core system; it was off after fresh launcher start",
+      "Milestone documentation created: MILESTONE-UPDATE-ECOSYSTEM-THROUGH-2026-11-30.md"
     ],
     "failed": [
       "Last recorded run: web-functional/smoke-check.spec.ts (example.com heading) failed on chromium, firefox (assertion) and webkit (SSL certificate error)",

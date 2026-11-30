@@ -1,0 +1,55 @@
+- generic [ref=e2]:
+  - complementary [ref=e3]:
+    - generic [ref=e11]:
+      - strong [ref=e12]: Automation-Ecosystem
+      - text: LOCAL TEST ASSISTANT
+    - generic [ref=e13]:
+      - paragraph [ref=e14]: Live status
+      - generic [ref=e15]:
+        - generic [ref=e16]: branch · dev-p2
+        - generic [ref=e17]: ollama · online
+        - generic [ref=e18]: ADB 0 · Appium down
+    - generic [ref=e19]:
+      - paragraph [ref=e20]: Voice controls
+      - generic [ref=e21]:
+        - button "Wake Word · On" [pressed] [ref=e22] [cursor=pointer]
+        - button "Voice Reply · Muted" [ref=e23] [cursor=pointer]
+      - generic [ref=e24]: STT ready · microphone ready · Piper voice model not configured
+    - generic [ref=e25]:
+      - paragraph [ref=e26]: Project scope
+      - combobox "Project" [ref=e27]:
+        - option "All projects" [selected]
+        - option "BDL Fleet Management"
+        - option "Automation Ecosystem"
+    - generic [ref=e28]:
+      - paragraph [ref=e29]: Quick actions
+      - generic [ref=e30]:
+        - button "✦Check Status" [disabled] [ref=e31]
+        - button "✦Start Dashboard" [disabled] [ref=e32]
+        - button "✦Run E2E" [disabled] [ref=e33]
+        - button "✦Summarize Last Run" [disabled] [ref=e34]
+    - generic [ref=e35]:
+      - paragraph [ref=e36]: Attached context
+      - generic [ref=e37]: No files attached
+    - generic [ref=e39]:
+      - button "Clear conversation" [ref=e40] [cursor=pointer]
+      - generic [ref=e41]: Files are held in memory and removed when the assistant stops.
+  - generic [ref=e42]:
+    - generic [ref=e43]:
+      - heading "Assistant workspace" [level=1] [ref=e44]
+      - combobox "Ollama model" [ref=e45]:
+        - option "qwen3:4b · 2.3 GB" [selected]
+      - button "↻" [ref=e46] [cursor=pointer]
+    - main [ref=e47]:
+      - generic [ref=e77]: "Reply with exactly: final chat verified"
+      - generic [ref=e78]:
+        - paragraph [ref=e79]: Okay, let's see. The user wants me to reply with exactly "final chat verified". I need to check if there's any tool I need to call here.
+        - paragraph [ref=e80]: "Looking at the tools provided: the functions are for checking status, starting dashboard, running tests, parsing reports, and appending notes. But the user"
+    - generic [ref=e56]:
+      - generic [ref=e57]: Drop files here to attach · PDF, Excel, CSV, Word, text, JSON, logs or ZIP
+      - generic [ref=e58]: Wake word heard · listening for your request
+      - generic [ref=e59]:
+        - button "＋ Attach" [disabled] [ref=e60]
+        - textbox "Message (Enter to send, Shift+Enter for newline)" [disabled] [ref=e61]
+        - button "Mic" [disabled] [ref=e62]
+        - button "Stop" [ref=e67] [cursor=pointer]

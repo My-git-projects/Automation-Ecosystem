@@ -1,0 +1,52 @@
+- generic [ref=f1e2]:
+  - complementary [ref=f1e3]:
+    - generic [ref=f1e11]:
+      - strong [ref=f1e12]: Automation-Ecosystem
+      - text: LOCAL TEST ASSISTANT
+    - generic [ref=f1e13]:
+      - paragraph [ref=f1e14]: Live status
+      - generic [ref=f1e15]:
+        - generic [ref=f1e16]: branch · dev-p2
+        - generic [ref=f1e17]: ollama · online
+        - generic [ref=f1e18]: ADB 0 · Appium down
+    - generic [ref=f1e19]:
+      - paragraph [ref=f1e20]: Voice controls
+      - generic [ref=f1e21]:
+        - button "Wake Word · Off" [ref=f1e22] [cursor=pointer]
+        - button "Voice Reply · Muted" [ref=f1e23] [cursor=pointer]
+      - generic [ref=f1e24]: STT ready · microphone ready · Piper voice model not configured
+    - generic [ref=f1e25]:
+      - paragraph [ref=f1e26]: Project scope
+      - combobox "Project" [ref=f1e27]:
+        - option "All projects" [selected]
+        - option "BDL Fleet Management"
+        - option "Automation Ecosystem"
+    - generic [ref=f1e28]:
+      - paragraph [ref=f1e29]: Quick actions
+      - generic [ref=f1e30]:
+        - button "✦Check Status" [disabled] [ref=f1e31]
+        - button "✦Start Dashboard" [disabled] [ref=f1e32]
+        - button "✦Run E2E" [disabled] [ref=f1e33]
+        - button "✦Summarize Last Run" [disabled] [ref=f1e34]
+    - generic [ref=f1e35]:
+      - paragraph [ref=f1e36]: Attached context
+      - generic [ref=f1e37]: No files attached
+    - generic [ref=f1e39]:
+      - button "Clear conversation" [ref=f1e40] [cursor=pointer]
+      - generic [ref=f1e41]: Files are held in memory and removed when the assistant stops.
+  - generic [ref=f1e42]:
+    - generic [ref=f1e43]:
+      - heading "Assistant workspace" [level=1] [ref=f1e44]
+      - combobox "Ollama model" [ref=f1e45]:
+        - option "qwen3:4b · 2.3 GB" [selected]
+      - button "↻" [ref=f1e46] [cursor=pointer]
+    - main [ref=f1e47]:
+      - generic [ref=f1e66]: "Reply with exactly the single word: ORANGE42"
+    - generic [ref=f1e56]:
+      - generic [ref=f1e57]: Drop files here to attach · PDF, Excel, CSV, Word, text, JSON, logs or ZIP
+      - generic [ref=f1e58]: Wake word is off
+      - generic [ref=f1e59]:
+        - button "＋ Attach" [disabled] [ref=f1e60]
+        - textbox "Message (Enter to send, Shift+Enter for newline)" [disabled] [ref=f1e61]
+        - button "Mic" [disabled] [ref=f1e62]
+        - button "Stop" [ref=f1e67] [cursor=pointer]

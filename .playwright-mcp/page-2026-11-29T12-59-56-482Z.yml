@@ -1,0 +1,359 @@
+- generic [ref=e26]:
+  - complementary [ref=e27]:
+    - img "BDL Africa" [ref=e29]
+    - navigation "Main" [ref=e30]:
+      - link "Dashboard" [ref=e32] [cursor=pointer]:
+        - /url: /
+      - generic [ref=e37]:
+        - paragraph [ref=e38]: Sales
+        - link "Enquiries" [ref=e39] [cursor=pointer]:
+          - /url: /enquiries
+        - link "Quotations" [ref=e44] [cursor=pointer]:
+          - /url: /quotations
+        - link "LTOs" [ref=e49] [cursor=pointer]:
+          - /url: /lto
+        - link "Approvals" [ref=e54] [cursor=pointer]:
+          - /url: /approvals
+      - generic [ref=e60]:
+        - paragraph [ref=e61]: Operations
+        - button "Vehicles" [ref=e63] [cursor=pointer]
+        - link "Trailers" [ref=e72] [cursor=pointer]:
+          - /url: /trailers
+        - button "Drivers" [ref=e79] [cursor=pointer]
+        - link "Trips" [ref=e88] [cursor=pointer]:
+          - /url: /trips
+        - link "Consignments" [ref=e93] [cursor=pointer]:
+          - /url: /consignments
+        - link "Dispatch" [ref=e98] [cursor=pointer]:
+          - /url: /dispatch
+        - link "Routes" [ref=e103] [cursor=pointer]:
+          - /url: /routes
+        - link "Purchase Order" [ref=e109] [cursor=pointer]:
+          - /url: /purchase
+        - button "Inventory" [ref=e117] [cursor=pointer]
+        - link "Warehouse" [ref=e131] [cursor=pointer]:
+          - /url: /warehouse
+      - generic [ref=e136]:
+        - paragraph [ref=e137]: Tracking
+        - link "Tracking" [ref=e138] [cursor=pointer]:
+          - /url: /tracking
+      - generic [ref=e144]:
+        - paragraph [ref=e145]: Fleet Performance
+        - link "Tyre Management" [ref=e146] [cursor=pointer]:
+          - /url: /tyres
+        - button "Fuel Management" [ref=e154] [cursor=pointer]
+        - button "Maintenance" [ref=e162] [cursor=pointer]
+        - button "Driver Behaviour" [ref=e169] [cursor=pointer]
+      - generic [ref=e176]:
+        - paragraph [ref=e177]: Finance
+        - button "Trip Costing" [ref=e179] [cursor=pointer]
+        - button "Driver Payroll" [ref=e189] [cursor=pointer]
+        - button "Invoices" [ref=e197] [cursor=pointer]
+        - link "Voucher Approval" [ref=e204] [cursor=pointer]:
+          - /url: /vouchers
+        - link "Purchase Quotations" [ref=e210] [cursor=pointer]:
+          - /url: /purchase/quotations
+        - link "Goods Receipt PO" [ref=e216] [cursor=pointer]:
+          - /url: /purchase/goods-receipt
+      - generic [ref=e222]:
+        - paragraph [ref=e223]: Master Data
+        - link "Rate Master" [ref=e224] [cursor=pointer]:
+          - /url: /rates
+        - link "Customer Rates" [ref=e229] [cursor=pointer]:
+          - /url: /customer-rates
+        - link "Clients" [ref=e234] [cursor=pointer]:
+          - /url: /clients
+        - link "Vendors" [ref=e239] [cursor=pointer]:
+          - /url: /vendors
+        - link "Sales Person Master" [ref=e246] [cursor=pointer]:
+          - /url: /sales-persons
+        - link "Locations" [ref=e251] [cursor=pointer]:
+          - /url: /locations
+        - link "Vehicle Types" [ref=e256] [cursor=pointer]:
+          - /url: /vehicle-types
+        - link "Trailer / Container Types" [ref=e263] [cursor=pointer]:
+          - /url: /trailer-types
+        - link "Product/ Load Types" [ref=e269] [cursor=pointer]:
+          - /url: /product-types
+      - generic [ref=e276]:
+        - paragraph [ref=e277]: Reports
+        - link "Financial Dashboard (SAP)" [ref=e278] [cursor=pointer]:
+          - /url: /reports/financial
+        - link "Trip Reports" [ref=e283] [cursor=pointer]:
+          - /url: /reports/trips
+        - link "Vehicle Reports" [ref=e289] [cursor=pointer]:
+          - /url: /reports/vehicles
+        - button "Route Performance" [ref=e295] [cursor=pointer]
+        - link "Fuel Analysis" [ref=e303] [cursor=pointer]:
+          - /url: /reports/fuel
+        - link "Tyre Analysis" [ref=e309] [cursor=pointer]:
+          - /url: /reports/tyres
+        - link "Customer Revenue" [ref=e316] [cursor=pointer]:
+          - /url: /reports/customer-revenue
+        - link "Trip Profitability" [ref=e320] [cursor=pointer]:
+          - /url: /reports/trip-profitability
+        - link "Sales Analytics" [ref=e325] [cursor=pointer]:
+          - /url: /reports/sales
+        - link "Invoice / Payment Reports" [ref=e330] [cursor=pointer]:
+          - /url: /reports/payments
+        - button "Monthly Reports" [ref=e337] [cursor=pointer]
+      - generic [ref=e343]:
+        - paragraph [ref=e344]: Settings
+        - link "User Roles & Permissions" [ref=e345] [cursor=pointer]:
+          - /url: /roles
+        - link "Settings" [ref=e350] [cursor=pointer]:
+          - /url: /settings
+    - generic [ref=e357]:
+      - paragraph [ref=e358]: Super Admin
+      - paragraph [ref=e359]: Super Admin
+  - generic [ref=e360]:
+    - banner [ref=e361]:
+      - heading "Dashboard" [level=1] [ref=e364]
+      - generic [ref=e365]:
+        - searchbox "Search this page" [ref=e367]
+        - button "Notifications" [ref=e372] [cursor=pointer]
+        - button "Account menu" [ref=e378] [cursor=pointer]
+    - main [ref=e381]:
+      - generic [ref=e382]:
+        - generic [ref=e383]:
+          - generic [ref=e384]:
+            - paragraph [ref=e385]: Active Trips
+            - generic [ref=e386]:
+              - paragraph: "49"
+              - generic [ref=e393]: +15.3%
+          - generic [ref=e394]:
+            - paragraph [ref=e395]: Total Revenue
+            - paragraph [ref=e401]: KES 284,600
+          - generic [ref=e402]:
+            - paragraph [ref=e403]: Fleet Utilization
+            - generic [ref=e404]:
+              - paragraph [ref=e411]: 78.4%
+              - generic [ref=e412]: +2.1%
+          - generic [ref=e413]:
+            - paragraph [ref=e414]: Fuel Efficiency
+            - generic [ref=e415]:
+              - paragraph [ref=e420]: 3.8 KM/L
+              - generic [ref=e421]: "+0.3"
+        - generic [ref=e422]:
+          - generic [ref=e423]:
+            - heading "Revenue vs Cost" [level=2] [ref=e424]
+            - button "This Month" [ref=e425] [cursor=pointer]
+          - generic [ref=e429]:
+            - generic [ref=e430]:
+              - paragraph [ref=e431]: Monthly Revenue
+              - generic [ref=e432]:
+                - paragraph [ref=e437]: KES 284,600
+                - generic [ref=e438]: +8.4%
+            - generic [ref=e439]:
+              - paragraph [ref=e440]: Trip Cost
+              - generic [ref=e441]:
+                - paragraph [ref=e446]: KES 192,400
+                - generic [ref=e447]: "-3.2%"
+            - generic [ref=e448]:
+              - paragraph [ref=e449]: Gross Profit
+              - paragraph [ref=e455]: KES 92,200
+        - generic [ref=e456]:
+          - generic [ref=e457]:
+            - heading "Recent Trips" [level=2] [ref=e458]
+            - button "View All" [ref=e459] [cursor=pointer]
+          - table [ref=e464]:
+            - rowgroup [ref=e472]:
+              - row [ref=e473]:
+                - columnheader "Trip No." [ref=e474]
+                - columnheader "Customer" [ref=e475]
+                - columnheader "Driver" [ref=e476]
+                - columnheader "Route" [ref=e477]
+                - columnheader "Revenue" [ref=e478]
+                - columnheader "Status" [ref=e479]
+            - rowgroup [ref=e480]:
+              - row [ref=e481]:
+                - cell "TRP-4091" [ref=e482]
+                - cell "Bamburi Cement Ltd" [ref=e483]
+                - cell "James Kamau" [ref=e484]
+                - cell "Nairobi → Mombasa" [ref=e486]
+                - cell "KES 14,800" [ref=e487]
+                - cell "In Transit" [ref=e488]
+              - row [ref=e491]:
+                - cell "TRP-1024" [ref=e492]
+                - cell "Safaricom Ltd" [ref=e493]
+                - cell "James Kamau" [ref=e494]
+                - cell "Nairobi → Mombasa" [ref=e496]
+                - cell "KES 12,400" [ref=e497]
+                - cell "Completed" [ref=e498]
+              - row [ref=e501]:
+                - cell "TRP-1023" [ref=e502]
+                - cell "KenGen" [ref=e503]
+                - cell "Samuel Odhiambo" [ref=e504]
+                - cell "Accra → Kumasi" [ref=e506]
+                - cell "KES 8,200" [ref=e507]
+                - cell "In Transit" [ref=e508]
+              - row [ref=e511]:
+                - cell "TRP-1022" [ref=e512]
+                - cell "Bamburi Cement" [ref=e513]
+                - cell "Grace Wanjiku" [ref=e514]
+                - cell "Lagos → Ibadan" [ref=e516]
+                - cell "KES 6,800" [ref=e517]
+                - cell "Delayed" [ref=e518]
+              - row [ref=e521]:
+                - cell "TRP-1021" [ref=e522]
+                - cell "EABL" [ref=e523]
+                - cell "Peter Mwangi" [ref=e524]
+                - cell "Kigali → Musanze" [ref=e526]
+                - cell "KES 9,400" [ref=e527]
+                - cell "Completed" [ref=e528]
+              - row [ref=e531]:
+                - cell "TRP-1020" [ref=e532]
+                - cell "Bidco Africa" [ref=e533]
+                - cell "Faith Akinyi" [ref=e534]
+                - cell "Accra → Tema" [ref=e536]
+                - cell "KES 4,600" [ref=e537]
+                - cell "Cancelled" [ref=e538]
+        - generic [ref=e541]:
+          - generic [ref=e542]:
+            - generic [ref=e543]:
+              - heading "Fleet Status" [level=2] [ref=e544]
+              - button "View Fleet" [ref=e545] [cursor=pointer]
+            - generic [ref=e549]:
+              - generic [ref=e550]:
+                - generic [ref=e551]:
+                  - 'img "Active: 98, Available: 32, Maintenance: 22, Breakdown: 10" [ref=e552]'
+                  - generic [ref=e558]:
+                    - generic [ref=e559]: "162"
+                    - generic [ref=e560]: Total
+                - generic [ref=e561]:
+                  - paragraph [ref=e562]: Fleet Status
+                  - paragraph [ref=e563]: Current distribution
+              - list [ref=e564]:
+                - listitem [ref=e565]:
+                  - generic [ref=e566]: Active
+                  - generic [ref=e568]:
+                    - strong [ref=e569]: "98"
+                    - generic [ref=e570]: 60.5%
+                - listitem [ref=e571]:
+                  - generic [ref=e572]: Available
+                  - generic [ref=e574]:
+                    - strong [ref=e575]: "32"
+                    - generic [ref=e576]: 19.8%
+                - listitem [ref=e577]:
+                  - generic [ref=e578]: Maintenance
+                  - generic [ref=e580]:
+                    - strong [ref=e581]: "22"
+                    - generic [ref=e582]: 13.6%
+                - listitem [ref=e583]:
+                  - generic [ref=e584]: Breakdown
+                  - generic [ref=e586]:
+                    - strong [ref=e587]: "10"
+                    - generic [ref=e588]: 6.2%
+          - generic [ref=e589]:
+            - generic [ref=e590]:
+              - heading "Fleet Compliance & Expiry" [level=2] [ref=e591]
+              - button "Next 30 Days" [ref=e592] [cursor=pointer]
+            - table [ref=e597]:
+              - rowgroup [ref=e602]:
+                - row [ref=e603]:
+                  - columnheader "Item" [ref=e604]
+                  - columnheader "Vehicle" [ref=e605]
+                  - columnheader "Expiry" [ref=e606]
+                  - columnheader "Status"
+              - rowgroup [ref=e607]:
+                - row "Insurance KDA 821B 18 Aug 2026 6 days" [ref=e608]:
+                  - cell "Insurance" [ref=e609]
+                  - cell "KDA 821B" [ref=e610]
+                  - cell "18 Aug 2026" [ref=e611]
+                  - cell "6 days"
+                - row "NTSA Inspection KCA 458A 24 Aug 2026 12 days" [ref=e614]:
+                  - cell "NTSA Inspection" [ref=e615]
+                  - cell "KCA 458A" [ref=e616]
+                  - cell "24 Aug 2026" [ref=e617]
+                  - cell "12 days"
+                - row "Speed Governor KCB 314C 29 Aug 2026 17 days" [ref=e620]:
+                  - cell "Speed Governor" [ref=e621]
+                  - cell "KCB 314C" [ref=e622]
+                  - cell "29 Aug 2026" [ref=e623]
+                  - cell "17 days"
+                - row "TLB / Transport Permit KCN 762D 05 Sep 2026 24 days" [ref=e626]:
+                  - cell "TLB / Transport Permit" [ref=e627]
+                  - cell "KCN 762D" [ref=e628]
+                  - cell "05 Sep 2026" [ref=e629]
+                  - cell "24 days"
+        - generic [ref=e632]:
+          - generic [ref=e633]:
+            - heading "Trip Status" [level=2] [ref=e634]
+            - generic [ref=e635]:
+              - list [ref=e636]:
+                - listitem [ref=e637]: Scheduled
+                - listitem [ref=e639]: In Transit
+                - listitem [ref=e641]: Completed
+                - listitem [ref=e643]: Delayed
+              - button "This Month" [ref=e645] [cursor=pointer]
+          - generic [ref=e649]:
+            - generic [ref=e650]:
+              - generic [ref=e651]: "200"
+              - generic [ref=e652]: "160"
+              - generic [ref=e653]: "120"
+              - generic [ref=e654]: "80"
+              - generic [ref=e655]: "40"
+              - generic [ref=e656]: "0"
+            - generic [ref=e657]:
+              - generic [ref=e658]:
+                - 'generic "Scheduled: 96 In Transit: 20 Completed: 7 Delayed: 9" [ref=e660]': "132"
+                - 'generic "Scheduled: 112 In Transit: 18 Completed: 9 Delayed: 7" [ref=e668]': "146"
+                - 'generic "Scheduled: 88 In Transit: 17 Completed: 9 Delayed: 7" [ref=e676]': "121"
+                - 'generic "Scheduled: 120 In Transit: 20 Completed: 11 Delayed: 7" [ref=e684]': "158"
+                - 'generic "Scheduled: 134 In Transit: 18 Completed: 11 Delayed: 8" [ref=e692]': "171"
+                - 'generic "Scheduled: 150 In Transit: 18 Completed: 13 Delayed: 8" [ref=e700]': "189"
+                - 'generic "Scheduled: 137 In Transit: 18 Completed: 14 Delayed: 7" [ref=e708]': "176"
+                - 'generic "Scheduled: 125 In Transit: 20 Completed: 12 Delayed: 7" [ref=e716]': "164"
+                - 'generic "Scheduled: 108 In Transit: 17 Completed: 11 Delayed: 7" [ref=e724]': "143"
+                - 'generic "Scheduled: 120 In Transit: 17 Completed: 11 Delayed: 7" [ref=e732]': "155"
+                - 'generic "Scheduled: 141 In Transit: 18 Completed: 11 Delayed: 8" [ref=e740]': "178"
+                - 'generic "Scheduled: 147 In Transit: 18 Completed: 11 Delayed: 8" [ref=e748]': "184"
+              - generic [ref=e755]:
+                - generic [ref=e756]: Jan
+                - generic [ref=e757]: Feb
+                - generic [ref=e758]: Mar
+                - generic [ref=e759]: Apr
+                - generic [ref=e760]: May
+                - generic [ref=e761]: Jun
+                - generic [ref=e762]: Jul
+                - generic [ref=e763]: Aug
+                - generic [ref=e764]: Sep
+                - generic [ref=e765]: Oct
+                - generic [ref=e766]: Nov
+                - generic [ref=e767]: Dec
+        - generic [ref=e768]:
+          - generic [ref=e769]:
+            - heading "Operations Shortcuts" [level=2] [ref=e771]
+            - generic [ref=e772]:
+              - link "New Consignment" [ref=e773] [cursor=pointer]:
+                - /url: /consignments/new
+              - link "Dispatch" [ref=e784] [cursor=pointer]:
+                - /url: /dispatch
+              - link "Quotations" [ref=e795] [cursor=pointer]:
+                - /url: /quotations
+              - link "Routes" [ref=e805] [cursor=pointer]:
+                - /url: /routes
+              - link "Trip Costing" [ref=e815] [cursor=pointer]:
+                - /url: /trip-costing
+              - link "Reports" [ref=e824] [cursor=pointer]:
+                - /url: /reports/trips
+          - generic [ref=e833]:
+            - generic [ref=e834]:
+              - heading "Alerts & Attention" [level=2] [ref=e835]
+              - button "View All" [ref=e836] [cursor=pointer]
+            - list [ref=e840]:
+              - listitem [ref=e841]:
+                - generic [ref=e847]:
+                  - paragraph [ref=e848]: 3 trips are delayed
+                  - paragraph [ref=e849]: Updated 12 min ago
+                - generic [ref=e850]: Urgent
+              - listitem [ref=e852]:
+                - generic [ref=e856]:
+                  - paragraph [ref=e857]: 4 vehicles due for service
+                  - paragraph [ref=e858]: Updated 25 min ago
+                - generic [ref=e859]: Action
+              - listitem [ref=e861]:
+                - generic [ref=e867]:
+                  - paragraph [ref=e868]: 2 driver licenses expiring
+                  - paragraph [ref=e869]: Due today
+                - generic [ref=e870]: Review

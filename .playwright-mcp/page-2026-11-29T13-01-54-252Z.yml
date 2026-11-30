@@ -1,0 +1,239 @@
+- generic [ref=f6e4]:
+  - complementary [ref=f6e5]:
+    - img "BDL Africa" [ref=f6e7]
+    - navigation "Main" [ref=f6e8]:
+      - link "Dashboard" [ref=f6e10] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f6e15]:
+        - paragraph [ref=f6e16]: Sales
+        - link "Enquiries" [ref=f6e17] [cursor=pointer]:
+          - /url: /enquiries
+        - link "Quotations" [ref=f6e22] [cursor=pointer]:
+          - /url: /quotations
+        - link "LTOs" [ref=f6e27] [cursor=pointer]:
+          - /url: /lto
+        - link "Approvals" [ref=f6e32] [cursor=pointer]:
+          - /url: /approvals
+      - generic [ref=f6e38]:
+        - paragraph [ref=f6e39]: Operations
+        - button "Vehicles" [ref=f6e41] [cursor=pointer]
+        - link "Trailers" [ref=f6e50] [cursor=pointer]:
+          - /url: /trailers
+        - generic [ref=f6e56]:
+          - button "Drivers" [expanded] [ref=f6e57] [cursor=pointer]
+          - generic [ref=f6e66]:
+            - link "All Drivers" [ref=f6e67] [cursor=pointer]:
+              - /url: /drivers
+            - link "Add New Driver" [ref=f6e73] [cursor=pointer]:
+              - /url: /drivers/new
+            - link "Driver Approvals" [ref=f6e77] [cursor=pointer]:
+              - /url: /drivers/approvals
+            - link "Blacklisted Drivers" [ref=f6e82] [cursor=pointer]:
+              - /url: /drivers/blacklisted
+        - link "Trips" [ref=f6e88] [cursor=pointer]:
+          - /url: /trips
+        - link "Consignments" [ref=f6e93] [cursor=pointer]:
+          - /url: /consignments
+        - link "Dispatch" [ref=f6e98] [cursor=pointer]:
+          - /url: /dispatch
+        - link "Routes" [ref=f6e103] [cursor=pointer]:
+          - /url: /routes
+        - link "Purchase Order" [ref=f6e109] [cursor=pointer]:
+          - /url: /purchase
+        - button "Inventory" [ref=f6e117] [cursor=pointer]
+        - link "Warehouse" [ref=f6e131] [cursor=pointer]:
+          - /url: /warehouse
+      - generic [ref=f6e136]:
+        - paragraph [ref=f6e137]: Tracking
+        - link "Tracking" [ref=f6e138] [cursor=pointer]:
+          - /url: /tracking
+      - generic [ref=f6e144]:
+        - paragraph [ref=f6e145]: Fleet Performance
+        - link "Tyre Management" [ref=f6e146] [cursor=pointer]:
+          - /url: /tyres
+        - button "Fuel Management" [ref=f6e154] [cursor=pointer]
+        - button "Maintenance" [ref=f6e162] [cursor=pointer]
+        - button "Driver Behaviour" [ref=f6e169] [cursor=pointer]
+      - generic [ref=f6e176]:
+        - paragraph [ref=f6e177]: Finance
+        - button "Trip Costing" [ref=f6e179] [cursor=pointer]
+        - button "Driver Payroll" [ref=f6e189] [cursor=pointer]
+        - button "Invoices" [ref=f6e197] [cursor=pointer]
+        - link "Voucher Approval" [ref=f6e204] [cursor=pointer]:
+          - /url: /vouchers
+        - link "Purchase Quotations" [ref=f6e210] [cursor=pointer]:
+          - /url: /purchase/quotations
+        - link "Goods Receipt PO" [ref=f6e216] [cursor=pointer]:
+          - /url: /purchase/goods-receipt
+      - generic [ref=f6e222]:
+        - paragraph [ref=f6e223]: Master Data
+        - link "Rate Master" [ref=f6e224] [cursor=pointer]:
+          - /url: /rates
+        - link "Customer Rates" [ref=f6e229] [cursor=pointer]:
+          - /url: /customer-rates
+        - link "Clients" [ref=f6e234] [cursor=pointer]:
+          - /url: /clients
+        - link "Vendors" [ref=f6e239] [cursor=pointer]:
+          - /url: /vendors
+        - link "Sales Person Master" [ref=f6e246] [cursor=pointer]:
+          - /url: /sales-persons
+        - link "Locations" [ref=f6e251] [cursor=pointer]:
+          - /url: /locations
+        - link "Vehicle Types" [ref=f6e256] [cursor=pointer]:
+          - /url: /vehicle-types
+        - link "Trailer / Container Types" [ref=f6e263] [cursor=pointer]:
+          - /url: /trailer-types
+        - link "Product/ Load Types" [ref=f6e269] [cursor=pointer]:
+          - /url: /product-types
+      - generic [ref=f6e276]:
+        - paragraph [ref=f6e277]: Reports
+        - link "Financial Dashboard (SAP)" [ref=f6e278] [cursor=pointer]:
+          - /url: /reports/financial
+        - link "Trip Reports" [ref=f6e283] [cursor=pointer]:
+          - /url: /reports/trips
+        - link "Vehicle Reports" [ref=f6e289] [cursor=pointer]:
+          - /url: /reports/vehicles
+        - button "Route Performance" [ref=f6e295] [cursor=pointer]
+        - link "Fuel Analysis" [ref=f6e303] [cursor=pointer]:
+          - /url: /reports/fuel
+        - link "Tyre Analysis" [ref=f6e309] [cursor=pointer]:
+          - /url: /reports/tyres
+        - link "Customer Revenue" [ref=f6e316] [cursor=pointer]:
+          - /url: /reports/customer-revenue
+        - link "Trip Profitability" [ref=f6e320] [cursor=pointer]:
+          - /url: /reports/trip-profitability
+        - link "Sales Analytics" [ref=f6e325] [cursor=pointer]:
+          - /url: /reports/sales
+        - link "Invoice / Payment Reports" [ref=f6e330] [cursor=pointer]:
+          - /url: /reports/payments
+        - button "Monthly Reports" [ref=f6e337] [cursor=pointer]
+      - generic [ref=f6e343]:
+        - paragraph [ref=f6e344]: Settings
+        - link "User Roles & Permissions" [ref=f6e345] [cursor=pointer]:
+          - /url: /roles
+        - link "Settings" [ref=f6e350] [cursor=pointer]:
+          - /url: /settings
+    - generic [ref=f6e357]:
+      - paragraph [ref=f6e358]: Super Admin
+      - paragraph [ref=f6e359]: Super Admin
+  - generic [ref=f6e360]:
+    - banner [ref=f6e633]:
+      - generic [ref=f6e635]:
+        - heading "Edit Driver" [level=1] [ref=f6e636]
+        - navigation "Breadcrumb" [ref=f6e637]:
+          - generic [ref=f6e638]: Operations
+          - generic [aria-hidden] [ref=f6e639]: /
+          - link "Drivers" [ref=f6e640] [cursor=pointer]:
+            - /url: /drivers
+          - generic [aria-hidden] [ref=f6e641]: /
+          - link "raju driver" [ref=f6e642] [cursor=pointer]:
+            - /url: /drivers/7c66fa0b-1b6c-4c46-8e2c-be684f5fb89d
+          - generic [aria-hidden] [ref=f6e643]: /
+          - generic [ref=f6e644]: Edit Driver
+      - generic [ref=f6e645]:
+        - searchbox "Search this page" [ref=f6e647]
+        - button "Notifications" [ref=f6e652] [cursor=pointer]
+        - button "Account menu" [ref=f6e658] [cursor=pointer]
+    - main [ref=f6e661]:
+      - generic [ref=f6e662]:
+        - list [ref=f6e663]:
+          - listitem [ref=f6e664]:
+            - button "Step 1 Personal Information" [ref=f6e665] [cursor=pointer]:
+              - generic [ref=f6e670]:
+                - generic [ref=f6e671]: Step 1
+                - generic [ref=f6e672]: Personal Information
+          - listitem [ref=f6e673]:
+            - button "Step 2 Employment & Fleet" [ref=f6e674] [cursor=pointer]:
+              - generic [ref=f6e679]:
+                - generic [ref=f6e680]: Step 2
+                - generic [ref=f6e681]: Employment & Fleet
+          - listitem [ref=f6e682]:
+            - button "Step 3 License & Compliance" [active] [ref=f6e683] [cursor=pointer]:
+              - generic [ref=f6e688]:
+                - generic [ref=f6e689]: Step 3
+                - generic [ref=f6e690]: License & Compliance
+          - listitem [ref=f6e691]:
+            - button "Step 4 Emergency & Next of Kin" [ref=f6e692] [cursor=pointer]:
+              - generic [ref=f6e697]:
+                - generic [ref=f6e698]: Step 4
+                - generic [ref=f6e699]: Emergency & Next of Kin
+          - listitem [ref=f6e700]:
+            - button "Step 5 Upload Photo and Notes" [ref=f6e701] [cursor=pointer]:
+              - generic [ref=f6e706]:
+                - generic [ref=f6e707]: Step 5
+                - generic [ref=f6e708]: Upload Photo and Notes
+        - generic [ref=f6e784]:
+          - heading "License & Compliance Details" [level=2] [ref=f6e790]
+          - generic [ref=f6e792]:
+            - generic [ref=f6e793]:
+              - generic [ref=f6e794]:
+                - generic [ref=f6e795]: License Number *
+                - textbox "License Number *" [ref=f6e797]:
+                  - /placeholder: e.g. DL-998877
+                  - text: 132145564556+++++++++
+              - button "Attached" [ref=f6e798] [cursor=pointer]
+            - generic [ref=f6e802]:
+              - generic [ref=f6e803]: License Class *
+              - combobox "License Class *" [ref=f6e805]:
+                - option "Select license class" [disabled]
+                - option "B" [selected]
+                - option "C"
+                - option "CE"
+                - option "BCE"
+                - option "D"
+                - option "E"
+            - generic [ref=f6e806]:
+              - generic [ref=f6e807]: License Type *
+              - combobox "License Type *" [ref=f6e809]:
+                - option "Select license type" [disabled]
+                - option "HMV (Heavy Motor)" [selected]
+                - option "LMV (Light Motor)"
+                - option "PSV (Public Service)"
+                - option "Commercial"
+                - option "Commercial Vehicle"
+                - option "Motorcycle"
+            - generic [ref=f6e810]:
+              - generic [ref=f6e811]: Issue Date *
+              - textbox "Issue Date *" [ref=f6e813]: 2001-11-30
+            - generic [ref=f6e814]:
+              - generic [ref=f6e815]: Expiry Date *
+              - textbox "Expiry Date *" [ref=f6e817]: 2031-11-24
+            - generic [ref=f6e818]:
+              - generic [ref=f6e819]:
+                - generic [ref=f6e820]: Endorsements
+                - combobox "Endorsements" [ref=f6e822]:
+                  - option "None" [disabled] [selected]
+                  - option "Hazardous goods"
+                  - option "Tanker"
+                  - option "Abnormal load"
+                - paragraph [ref=f6e823]: Optional. Hazardous endorsement requires a document on create.
+              - button "Attach" [ref=f6e824] [cursor=pointer]
+            - generic [ref=f6e829]:
+              - generic [ref=f6e830]:
+                - generic [ref=f6e831]: PSV Badge
+                - textbox "PSV Badge" [ref=f6e833]:
+                  - /placeholder: Attach if licence type is PSV
+              - button "Attach" [ref=f6e834] [cursor=pointer]
+            - generic [ref=f6e839]:
+              - generic [ref=f6e840]: Years of Experience
+              - spinbutton "Years of Experience" [ref=f6e842]
+            - generic [ref=f6e843]:
+              - generic [ref=f6e844]:
+                - generic [ref=f6e845]: Good Conduct Cert. No
+                - textbox "Good Conduct Cert. No" [ref=f6e847]:
+                  - /placeholder: e.g. GC-001
+                - paragraph [ref=f6e848]: Optional
+              - button "Attached" [ref=f6e849] [cursor=pointer]
+            - generic [ref=f6e853]:
+              - generic [ref=f6e854]: Good Conduct Expiry
+              - textbox "Good Conduct Expiry" [ref=f6e856]
+            - generic [ref=f6e857]:
+              - generic [ref=f6e858]:
+                - generic [ref=f6e859]: Medical Fitness Expiry *
+                - textbox "Medical Fitness Expiry *" [ref=f6e861]: 2025-10-30
+              - button "Attached" [ref=f6e862] [cursor=pointer]
+        - generic [ref=f6e772]:
+          - button "Cancel" [ref=f6e773] [cursor=pointer]
+          - generic [ref=f6e775]:
+            - button "Back" [ref=f6e866] [cursor=pointer]
+            - button "Next" [ref=f6e776] [cursor=pointer]

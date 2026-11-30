@@ -14,8 +14,10 @@ import { test, expect, Page } from '@playwright/test';
 
 const APP_URL = 'https://bdl-frontend-omega.vercel.app';
 const API_URL = 'https://bdl.technorthstar.com';
-const EMAIL = process.env.BDL_EMAIL ?? '';
-const PASSWORD = process.env.BDL_PASSWORD ?? '';
+// Credentials come from projects/bdl-fleet-management/project-info.csv; env vars override when set.
+const { get: projectInfo } = require('../scripts/project-info');
+const EMAIL = process.env.BDL_EMAIL || projectInfo('bdl-fleet-management', 'bdl_email') || '';
+const PASSWORD = process.env.BDL_PASSWORD || projectInfo('bdl-fleet-management', 'bdl_password') || '';
 
 const rand = () => Math.random().toString(36).slice(2, 7).toUpperCase();
 const randPhone = () => `+2547${Math.floor(10000000 + Math.random() * 89999999)}`;

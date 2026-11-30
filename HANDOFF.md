@@ -127,5 +127,9 @@ BDL credentials are read from `projects/bdl-fleet-management/project-info.csv` (
 - Files changed: `assistant/server.py`, `assistant/launch-assistant.bat`, `HANDOFF.md`, `shared-state/STATUS.json`; Desktop shortcut created outside the repository.
 - Checkpoint: implementation and verification are recorded for the scoped `dev-p2` commit; unrelated existing working-tree edits remain untouched.
 
+## Cumulative Milestone Note (2026-11-30)
+- Created `MILESTONE-UPDATE-ECOSYSTEM-THROUGH-2026-11-30.md` as a copy-ready cumulative summary of the test foundation, dashboard, local assistant, document/voice features, grounding, launcher, verification, constraints, and notable commits.
+- Exact next step: review the milestone wording and upload/copy it to the milestone documentation system.
+
 
 

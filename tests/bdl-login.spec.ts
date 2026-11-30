@@ -22,8 +22,10 @@ const API_URL = 'https://bdl.technorthstar.com';
 const LOGIN_API = `${API_URL}/api/auth/login`;
 const USER_API = new RegExp(`^${API_URL.replace(/[.]/g, '\\.')}/api/admin/users/[0-9a-f-]{36}$`);
 
-const EMAIL = process.env.BDL_EMAIL ?? '';
-const PASSWORD = process.env.BDL_PASSWORD ?? '';
+// Credentials come from projects/bdl-fleet-management/project-info.csv; env vars override when set.
+const { get: projectInfo } = require('../scripts/project-info');
+const EMAIL = process.env.BDL_EMAIL || projectInfo('bdl-fleet-management', 'bdl_email') || '';
+const PASSWORD = process.env.BDL_PASSWORD || projectInfo('bdl-fleet-management', 'bdl_password') || '';
 
 const ui = {
   heading: (page: Page) => page.getByRole('heading', { name: 'Sign in', level: 1 }),

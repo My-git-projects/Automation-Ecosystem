@@ -1,0 +1,219 @@
+- generic [ref=f2e4]:
+  - complementary [ref=f2e5]:
+    - img "BDL Africa" [ref=f2e7]
+    - navigation "Main" [ref=f2e8]:
+      - link "Dashboard" [ref=f2e10] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f2e15]:
+        - paragraph [ref=f2e16]: Sales
+        - link "Enquiries" [ref=f2e17] [cursor=pointer]:
+          - /url: /enquiries
+        - link "Quotations" [ref=f2e22] [cursor=pointer]:
+          - /url: /quotations
+        - link "LTOs" [ref=f2e27] [cursor=pointer]:
+          - /url: /lto
+        - link "Approvals" [ref=f2e32] [cursor=pointer]:
+          - /url: /approvals
+      - generic [ref=f2e38]:
+        - paragraph [ref=f2e39]: Operations
+        - button "Vehicles" [ref=f2e41] [cursor=pointer]
+        - link "Trailers" [ref=f2e50] [cursor=pointer]:
+          - /url: /trailers
+        - generic [ref=f2e56]:
+          - button "Drivers" [expanded] [ref=f2e57] [cursor=pointer]
+          - generic [ref=f2e66]:
+            - link "All Drivers" [ref=f2e67] [cursor=pointer]:
+              - /url: /drivers
+            - link "Add New Driver" [ref=f2e73] [cursor=pointer]:
+              - /url: /drivers/new
+            - link "Driver Approvals" [ref=f2e77] [cursor=pointer]:
+              - /url: /drivers/approvals
+            - link "Blacklisted Drivers" [ref=f2e82] [cursor=pointer]:
+              - /url: /drivers/blacklisted
+        - link "Trips" [ref=f2e88] [cursor=pointer]:
+          - /url: /trips
+        - link "Consignments" [ref=f2e93] [cursor=pointer]:
+          - /url: /consignments
+        - link "Dispatch" [ref=f2e98] [cursor=pointer]:
+          - /url: /dispatch
+        - link "Routes" [ref=f2e103] [cursor=pointer]:
+          - /url: /routes
+        - link "Purchase Order" [ref=f2e109] [cursor=pointer]:
+          - /url: /purchase
+        - button "Inventory" [ref=f2e117] [cursor=pointer]
+        - link "Warehouse" [ref=f2e131] [cursor=pointer]:
+          - /url: /warehouse
+      - generic [ref=f2e136]:
+        - paragraph [ref=f2e137]: Tracking
+        - link "Tracking" [ref=f2e138] [cursor=pointer]:
+          - /url: /tracking
+      - generic [ref=f2e144]:
+        - paragraph [ref=f2e145]: Fleet Performance
+        - link "Tyre Management" [ref=f2e146] [cursor=pointer]:
+          - /url: /tyres
+        - button "Fuel Management" [ref=f2e154] [cursor=pointer]
+        - button "Maintenance" [ref=f2e162] [cursor=pointer]
+        - button "Driver Behaviour" [ref=f2e169] [cursor=pointer]
+      - generic [ref=f2e176]:
+        - paragraph [ref=f2e177]: Finance
+        - button "Trip Costing" [ref=f2e179] [cursor=pointer]
+        - button "Driver Payroll" [ref=f2e189] [cursor=pointer]
+        - button "Invoices" [ref=f2e197] [cursor=pointer]
+        - link "Voucher Approval" [ref=f2e204] [cursor=pointer]:
+          - /url: /vouchers
+        - link "Purchase Quotations" [ref=f2e210] [cursor=pointer]:
+          - /url: /purchase/quotations
+        - link "Goods Receipt PO" [ref=f2e216] [cursor=pointer]:
+          - /url: /purchase/goods-receipt
+      - generic [ref=f2e222]:
+        - paragraph [ref=f2e223]: Master Data
+        - link "Rate Master" [ref=f2e224] [cursor=pointer]:
+          - /url: /rates
+        - link "Customer Rates" [ref=f2e229] [cursor=pointer]:
+          - /url: /customer-rates
+        - link "Clients" [ref=f2e234] [cursor=pointer]:
+          - /url: /clients
+        - link "Vendors" [ref=f2e239] [cursor=pointer]:
+          - /url: /vendors
+        - link "Sales Person Master" [ref=f2e246] [cursor=pointer]:
+          - /url: /sales-persons
+        - link "Locations" [ref=f2e251] [cursor=pointer]:
+          - /url: /locations
+        - link "Vehicle Types" [ref=f2e256] [cursor=pointer]:
+          - /url: /vehicle-types
+        - link "Trailer / Container Types" [ref=f2e263] [cursor=pointer]:
+          - /url: /trailer-types
+        - link "Product/ Load Types" [ref=f2e269] [cursor=pointer]:
+          - /url: /product-types
+      - generic [ref=f2e276]:
+        - paragraph [ref=f2e277]: Reports
+        - link "Financial Dashboard (SAP)" [ref=f2e278] [cursor=pointer]:
+          - /url: /reports/financial
+        - link "Trip Reports" [ref=f2e283] [cursor=pointer]:
+          - /url: /reports/trips
+        - link "Vehicle Reports" [ref=f2e289] [cursor=pointer]:
+          - /url: /reports/vehicles
+        - button "Route Performance" [ref=f2e295] [cursor=pointer]
+        - link "Fuel Analysis" [ref=f2e303] [cursor=pointer]:
+          - /url: /reports/fuel
+        - link "Tyre Analysis" [ref=f2e309] [cursor=pointer]:
+          - /url: /reports/tyres
+        - link "Customer Revenue" [ref=f2e316] [cursor=pointer]:
+          - /url: /reports/customer-revenue
+        - link "Trip Profitability" [ref=f2e320] [cursor=pointer]:
+          - /url: /reports/trip-profitability
+        - link "Sales Analytics" [ref=f2e325] [cursor=pointer]:
+          - /url: /reports/sales
+        - link "Invoice / Payment Reports" [ref=f2e330] [cursor=pointer]:
+          - /url: /reports/payments
+        - button "Monthly Reports" [ref=f2e337] [cursor=pointer]
+      - generic [ref=f2e343]:
+        - paragraph [ref=f2e344]: Settings
+        - link "User Roles & Permissions" [ref=f2e345] [cursor=pointer]:
+          - /url: /roles
+        - link "Settings" [ref=f2e350] [cursor=pointer]:
+          - /url: /settings
+    - generic [ref=f2e357]:
+      - paragraph [ref=f2e358]: Super Admin
+      - paragraph [ref=f2e359]: Super Admin
+  - generic [ref=f2e360]:
+    - banner [ref=f2e608]:
+      - generic [ref=f2e610]:
+        - heading "Add New Driver" [level=1] [ref=f2e611]
+        - navigation "Breadcrumb" [ref=f2e612]:
+          - generic [ref=f2e613]: Operations
+          - generic [aria-hidden] [ref=f2e614]: /
+          - link "Drivers" [ref=f2e615] [cursor=pointer]:
+            - /url: /drivers
+          - generic [aria-hidden] [ref=f2e616]: /
+          - generic [ref=f2e617]: Add New Driver
+      - generic [ref=f2e618]:
+        - searchbox "Search this page" [ref=f2e620]
+        - button "Notifications" [ref=f2e625] [cursor=pointer]
+        - button "Account menu" [ref=f2e631] [cursor=pointer]
+    - main [ref=f2e634]:
+      - generic [ref=f2e635]:
+        - list [ref=f2e636]:
+          - listitem [ref=f2e637]:
+            - button "Step 1 Personal Information" [ref=f2e638] [cursor=pointer]:
+              - generic [ref=f2e643]:
+                - generic [ref=f2e644]: Step 1
+                - generic [ref=f2e645]: Personal Information
+          - listitem [ref=f2e646]:
+            - button "Step 2 Employment & Fleet" [disabled] [ref=f2e647]:
+              - generic [ref=f2e652]:
+                - generic [ref=f2e653]: Step 2
+                - generic [ref=f2e654]: Employment & Fleet
+          - listitem [ref=f2e655]:
+            - button "Step 3 License & Compliance" [disabled] [ref=f2e656]:
+              - generic [ref=f2e661]:
+                - generic [ref=f2e662]: Step 3
+                - generic [ref=f2e663]: License & Compliance
+          - listitem [ref=f2e664]:
+            - button "Step 4 Emergency & Next of Kin" [disabled] [ref=f2e665]:
+              - generic [ref=f2e670]:
+                - generic [ref=f2e671]: Step 4
+                - generic [ref=f2e672]: Emergency & Next of Kin
+          - listitem [ref=f2e673]:
+            - button "Step 5 Upload Photo and Notes" [disabled] [ref=f2e674]:
+              - generic [ref=f2e679]:
+                - generic [ref=f2e680]: Step 5
+                - generic [ref=f2e681]: Upload Photo and Notes
+        - generic [ref=f2e682]:
+          - heading "Personal Information" [level=2] [ref=f2e688]
+          - generic [ref=f2e690]:
+            - generic [ref=f2e691]:
+              - generic [ref=f2e692]: Full Name *
+              - textbox "Full Name *" [ref=f2e694]:
+                - /placeholder: e.g. James Kamau
+              - paragraph [ref=f2e695]: Enter full legal name as shown on ID
+            - generic [ref=f2e696]:
+              - generic [ref=f2e697]: Date of Birth *
+              - textbox "Date of Birth *" [ref=f2e699]
+              - paragraph [ref=f2e700]: Must be 18 years or older
+            - generic [ref=f2e701]:
+              - generic [ref=f2e702]:
+                - generic [ref=f2e703]: National ID *
+                - textbox "National ID *" [ref=f2e705]:
+                  - /placeholder: e.g. 12345678
+              - button "Attach" [ref=f2e706] [cursor=pointer]
+            - generic [ref=f2e711]:
+              - generic [ref=f2e712]:
+                - generic [ref=f2e713]: Nationality *
+                - combobox "Nationality *" [ref=f2e715]:
+                  - option "Select nationality" [disabled]
+                  - option "Kenyan" [selected]
+                  - option "Ugandan"
+                  - option "Tanzanian"
+                  - option "Rwandan"
+                  - option "Other"
+              - button "Attach" [ref=f2e716] [cursor=pointer]
+            - generic [ref=f2e721]:
+              - generic [ref=f2e722]: Gender
+              - combobox "Gender" [ref=f2e724]:
+                - option "Select gender" [disabled] [selected]
+                - option "Male"
+                - option "Female"
+                - option "Other"
+                - option "Prefer not to say"
+            - generic [ref=f2e725]:
+              - generic [ref=f2e726]: Residential Address *
+              - textbox "Residential Address *" [ref=f2e728]:
+                - /placeholder: e.g. Mombasa Road, Nairobi
+            - generic [ref=f2e729]:
+              - generic [ref=f2e730]: Phone Number *
+              - textbox "Phone Number *" [ref=f2e732]:
+                - /placeholder: +254 7XX XXX XXX
+            - generic [ref=f2e733]:
+              - generic [ref=f2e734]: Email Address
+              - textbox "Email Address" [ref=f2e736]:
+                - /placeholder: name@bdl.com
+            - generic [ref=f2e737]:
+              - generic [ref=f2e738]:
+                - generic [ref=f2e739]: KRA PIN *
+                - textbox "KRA PIN *" [ref=f2e741]:
+                  - /placeholder: e.g. A123456789Z
+              - button "Attach" [ref=f2e742] [cursor=pointer]
+        - generic [ref=f2e747]:
+          - button "Cancel" [ref=f2e748] [cursor=pointer]
+          - button "Next" [ref=f2e751] [cursor=pointer]

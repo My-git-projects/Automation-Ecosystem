@@ -1,0 +1,18 @@
+- main [ref=e3]:
+  - img "Trucks lined up at a logistics depot" [ref=e5]
+  - generic [ref=e7]:
+    - img "BDL Africa" [ref=e8]
+    - heading "Sign in" [level=1] [ref=e9]
+    - paragraph [ref=e10]: Use your BDL Africa fleet account to continue.
+    - generic [ref=e11]:
+      - generic [ref=e12]:
+        - generic [ref=e13]: Email *
+        - textbox "Email *" [ref=e15]:
+          - /placeholder: you@bdlafrica.co.ke
+      - generic [ref=e16]:
+        - generic [ref=e17]: Password *
+        - generic [ref=e18]:
+          - textbox "Password *" [ref=e19]:
+            - /placeholder: Password
+          - button "Show password" [ref=e20] [cursor=pointer]
+      - button "Sign in" [ref=e24] [cursor=pointer]

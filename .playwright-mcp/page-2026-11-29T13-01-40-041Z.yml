@@ -1,0 +1,290 @@
+- generic [ref=f6e1]:
+  - generic [ref=f6e4]:
+    - complementary [ref=f6e5]:
+      - img "BDL Africa" [ref=f6e7]
+      - navigation "Main" [ref=f6e8]:
+        - link "Dashboard" [ref=f6e10] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f6e15]:
+          - paragraph [ref=f6e16]: Sales
+          - link "Enquiries" [ref=f6e17] [cursor=pointer]:
+            - /url: /enquiries
+          - link "Quotations" [ref=f6e22] [cursor=pointer]:
+            - /url: /quotations
+          - link "LTOs" [ref=f6e27] [cursor=pointer]:
+            - /url: /lto
+          - link "Approvals" [ref=f6e32] [cursor=pointer]:
+            - /url: /approvals
+        - generic [ref=f6e38]:
+          - paragraph [ref=f6e39]: Operations
+          - button "Vehicles" [ref=f6e41] [cursor=pointer]
+          - link "Trailers" [ref=f6e50] [cursor=pointer]:
+            - /url: /trailers
+          - generic [ref=f6e56]:
+            - button "Drivers" [expanded] [ref=f6e57] [cursor=pointer]
+            - generic [ref=f6e66]:
+              - link "All Drivers" [ref=f6e67] [cursor=pointer]:
+                - /url: /drivers
+              - link "Add New Driver" [ref=f6e73] [cursor=pointer]:
+                - /url: /drivers/new
+              - link "Driver Approvals" [ref=f6e77] [cursor=pointer]:
+                - /url: /drivers/approvals
+              - link "Blacklisted Drivers" [ref=f6e82] [cursor=pointer]:
+                - /url: /drivers/blacklisted
+          - link "Trips" [ref=f6e88] [cursor=pointer]:
+            - /url: /trips
+          - link "Consignments" [ref=f6e93] [cursor=pointer]:
+            - /url: /consignments
+          - link "Dispatch" [ref=f6e98] [cursor=pointer]:
+            - /url: /dispatch
+          - link "Routes" [ref=f6e103] [cursor=pointer]:
+            - /url: /routes
+          - link "Purchase Order" [ref=f6e109] [cursor=pointer]:
+            - /url: /purchase
+          - button "Inventory" [ref=f6e117] [cursor=pointer]
+          - link "Warehouse" [ref=f6e131] [cursor=pointer]:
+            - /url: /warehouse
+        - generic [ref=f6e136]:
+          - paragraph [ref=f6e137]: Tracking
+          - link "Tracking" [ref=f6e138] [cursor=pointer]:
+            - /url: /tracking
+        - generic [ref=f6e144]:
+          - paragraph [ref=f6e145]: Fleet Performance
+          - link "Tyre Management" [ref=f6e146] [cursor=pointer]:
+            - /url: /tyres
+          - button "Fuel Management" [ref=f6e154] [cursor=pointer]
+          - button "Maintenance" [ref=f6e162] [cursor=pointer]
+          - button "Driver Behaviour" [ref=f6e169] [cursor=pointer]
+        - generic [ref=f6e176]:
+          - paragraph [ref=f6e177]: Finance
+          - button "Trip Costing" [ref=f6e179] [cursor=pointer]
+          - button "Driver Payroll" [ref=f6e189] [cursor=pointer]
+          - button "Invoices" [ref=f6e197] [cursor=pointer]
+          - link "Voucher Approval" [ref=f6e204] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Purchase Quotations" [ref=f6e210] [cursor=pointer]:
+            - /url: /purchase/quotations
+          - link "Goods Receipt PO" [ref=f6e216] [cursor=pointer]:
+            - /url: /purchase/goods-receipt
+        - generic [ref=f6e222]:
+          - paragraph [ref=f6e223]: Master Data
+          - link "Rate Master" [ref=f6e224] [cursor=pointer]:
+            - /url: /rates
+          - link "Customer Rates" [ref=f6e229] [cursor=pointer]:
+            - /url: /customer-rates
+          - link "Clients" [ref=f6e234] [cursor=pointer]:
+            - /url: /clients
+          - link "Vendors" [ref=f6e239] [cursor=pointer]:
+            - /url: /vendors
+          - link "Sales Person Master" [ref=f6e246] [cursor=pointer]:
+            - /url: /sales-persons
+          - link "Locations" [ref=f6e251] [cursor=pointer]:
+            - /url: /locations
+          - link "Vehicle Types" [ref=f6e256] [cursor=pointer]:
+            - /url: /vehicle-types
+          - link "Trailer / Container Types" [ref=f6e263] [cursor=pointer]:
+            - /url: /trailer-types
+          - link "Product/ Load Types" [ref=f6e269] [cursor=pointer]:
+            - /url: /product-types
+        - generic [ref=f6e276]:
+          - paragraph [ref=f6e277]: Reports
+          - link "Financial Dashboard (SAP)" [ref=f6e278] [cursor=pointer]:
+            - /url: /reports/financial
+          - link "Trip Reports" [ref=f6e283] [cursor=pointer]:
+            - /url: /reports/trips
+          - link "Vehicle Reports" [ref=f6e289] [cursor=pointer]:
+            - /url: /reports/vehicles
+          - button "Route Performance" [ref=f6e295] [cursor=pointer]
+          - link "Fuel Analysis" [ref=f6e303] [cursor=pointer]:
+            - /url: /reports/fuel
+          - link "Tyre Analysis" [ref=f6e309] [cursor=pointer]:
+            - /url: /reports/tyres
+          - link "Customer Revenue" [ref=f6e316] [cursor=pointer]:
+            - /url: /reports/customer-revenue
+          - link "Trip Profitability" [ref=f6e320] [cursor=pointer]:
+            - /url: /reports/trip-profitability
+          - link "Sales Analytics" [ref=f6e325] [cursor=pointer]:
+            - /url: /reports/sales
+          - link "Invoice / Payment Reports" [ref=f6e330] [cursor=pointer]:
+            - /url: /reports/payments
+          - button "Monthly Reports" [ref=f6e337] [cursor=pointer]
+        - generic [ref=f6e343]:
+          - paragraph [ref=f6e344]: Settings
+          - link "User Roles & Permissions" [ref=f6e345] [cursor=pointer]:
+            - /url: /roles
+          - link "Settings" [ref=f6e350] [cursor=pointer]:
+            - /url: /settings
+      - generic [ref=f6e357]:
+        - paragraph [ref=f6e358]: Super Admin
+        - paragraph [ref=f6e359]: Super Admin
+    - generic [ref=f6e360]:
+      - banner [ref=f6e361]:
+        - generic [ref=f6e363]:
+          - heading "Driver Management" [level=1] [ref=f6e364]
+          - navigation "Breadcrumb" [ref=f6e365]:
+            - generic [ref=f6e366]: Operations
+            - generic [aria-hidden] [ref=f6e367]: /
+            - link "Drivers" [ref=f6e368] [cursor=pointer]:
+              - /url: /drivers
+            - generic [aria-hidden] [ref=f6e369]: /
+            - generic [ref=f6e370]: Driver Management
+        - generic [ref=f6e371]:
+          - searchbox "Search this page" [ref=f6e373]
+          - button "Add New Driver" [ref=f6e377] [cursor=pointer]
+          - button "Notifications" [ref=f6e381] [cursor=pointer]
+          - button "Account menu" [ref=f6e387] [cursor=pointer]
+      - main [ref=f6e390]:
+        - generic [ref=f6e391]:
+          - generic [ref=f6e392]:
+            - generic [ref=f6e393]:
+              - paragraph [ref=f6e394]: Total Drivers
+              - paragraph [ref=f6e402]: "2"
+            - generic [ref=f6e403]:
+              - paragraph [ref=f6e404]: Active
+              - paragraph [ref=f6e411]: "2"
+            - generic [ref=f6e412]:
+              - paragraph [ref=f6e413]: Inactive
+              - paragraph [ref=f6e419]: "0"
+            - generic [ref=f6e420]:
+              - paragraph [ref=f6e421]: License Expiring
+              - paragraph [ref=f6e428]: "0"
+            - generic [ref=f6e429]:
+              - paragraph [ref=f6e430]: Blacklisted
+              - paragraph [ref=f6e435]: "0"
+          - generic [ref=f6e436]:
+            - generic [ref=f6e437]:
+              - searchbox [ref=f6e442]
+              - generic [ref=f6e443]:
+                - button "All Status" [ref=f6e445] [cursor=pointer]
+                - button "All Licence Types" [ref=f6e450] [cursor=pointer]
+                - button "All Groups" [ref=f6e455] [cursor=pointer]
+                - button "More Filters" [ref=f6e460] [cursor=pointer]
+            - table [ref=f6e465]:
+              - rowgroup [ref=f6e466]:
+                - row [ref=f6e467]:
+                  - columnheader "Driver ID" [ref=f6e468]
+                  - columnheader "Driver Name" [ref=f6e469]
+                  - columnheader "Licence Type" [ref=f6e470]
+                  - columnheader "Licence Expiry" [ref=f6e471]
+                  - columnheader "Days Left" [ref=f6e472]
+                  - columnheader "Status" [ref=f6e473]
+                  - columnheader "Vehicle Reg" [ref=f6e474]
+                  - columnheader "Vehicle Model" [ref=f6e475]
+                  - columnheader "Actions" [ref=f6e476]
+              - rowgroup [ref=f6e477]:
+                - row [ref=f6e478] [cursor=pointer]:
+                  - cell "DRV0002" [ref=f6e479]
+                  - cell [ref=f6e480]:
+                    - generic [ref=f6e481]:
+                      - generic [aria-hidden] [ref=f6e482]: rd
+                      - text: raju driver
+                  - cell "HMV (Heavy Motor)" [ref=f6e483]
+                  - cell "24 Nov 2031" [ref=f6e484]
+                  - cell "1821 days" [ref=f6e485]
+                  - cell "Active" [ref=f6e487]
+                  - cell "—" [ref=f6e490]
+                  - cell "—" [ref=f6e491]
+                  - cell [ref=f6e492]:
+                    - button "Row actions" [expanded] [active] [ref=f6e494]
+                - row [ref=f6e499] [cursor=pointer]:
+                  - cell "DRV0001" [ref=f6e500]
+                  - cell [ref=f6e501]:
+                    - generic [ref=f6e502]:
+                      - generic [aria-hidden] [ref=f6e503]: JK
+                      - text: James Kamanu
+                  - cell "HMV (Heavy Motor)" [ref=f6e504]
+                  - cell "12 Dec 2030" [ref=f6e505]
+                  - cell "1474 days" [ref=f6e506]
+                  - cell "Active" [ref=f6e508]
+                  - cell "—" [ref=f6e511]
+                  - cell "—" [ref=f6e512]
+                  - cell [ref=f6e513]:
+                    - button "Row actions" [ref=f6e515]
+            - generic [ref=f6e520]:
+              - paragraph [ref=f6e521]: Showing 1 to 2 of 2 entries
+              - generic [ref=f6e522]:
+                - button "Previous page" [disabled] [ref=f6e523]
+                - button "1" [ref=f6e526] [cursor=pointer]
+                - button "Next page" [disabled] [ref=f6e527]
+          - generic [ref=f6e530]:
+            - generic [ref=f6e531]:
+              - heading "Driver Status Overview" [level=2] [ref=f6e532]
+              - generic [ref=f6e533]:
+                - generic [ref=f6e534]:
+                  - 'img "On Trip: 32, On Duty: 18, Active: 78, Offline: 17" [ref=f6e535]'
+                  - generic [ref=f6e541]:
+                    - generic [ref=f6e542]: "145"
+                    - generic [ref=f6e543]: Total
+                - list [ref=f6e544]:
+                  - listitem [ref=f6e545]:
+                    - text: "On Trip:"
+                    - strong [ref=f6e547]: "32"
+                    - text: (22%)
+                  - listitem [ref=f6e548]:
+                    - text: "On Duty:"
+                    - strong [ref=f6e550]: "18"
+                    - text: (12%)
+                  - listitem [ref=f6e551]:
+                    - text: "Active:"
+                    - strong [ref=f6e553]: "78"
+                    - text: (54%)
+                  - listitem [ref=f6e554]:
+                    - text: "Offline:"
+                    - strong [ref=f6e556]: "17"
+                    - text: (12%)
+            - generic [ref=f6e557]:
+              - heading "Licence Expiry Overview" [level=2] [ref=f6e558]
+              - generic [ref=f6e559]:
+                - generic [ref=f6e560]:
+                  - 'img "< 30 Days: 12, 31-90 Days: 18, > 90 Days: 90" [ref=f6e561]'
+                  - generic [ref=f6e566]:
+                    - generic [ref=f6e567]: "145"
+                    - generic [ref=f6e568]: Tracked
+                - list [ref=f6e569]:
+                  - listitem [ref=f6e570]:
+                    - text: "< 30 Days:"
+                    - strong [ref=f6e572]: "12"
+                  - listitem [ref=f6e573]:
+                    - text: "31-90 Days:"
+                    - strong [ref=f6e575]: "18"
+                  - listitem [ref=f6e576]:
+                    - text: "> 90 Days:"
+                    - strong [ref=f6e578]: "90"
+            - generic [ref=f6e579]:
+              - generic [ref=f6e580]:
+                - heading "Top Drivers" [level=2] [ref=f6e581]
+                - generic [ref=f6e582]: (This Month)
+              - list [ref=f6e583]:
+                - listitem [ref=f6e584]:
+                  - generic [ref=f6e585]: "1"
+                  - generic [ref=f6e586]: James Kamau
+                  - generic [ref=f6e587]: 34 Trips
+                - listitem [ref=f6e588]:
+                  - generic [ref=f6e589]: "2"
+                  - generic [ref=f6e590]: Grace Wanjiku
+                  - generic [ref=f6e591]: 28 Trips
+                - listitem [ref=f6e592]:
+                  - generic [ref=f6e593]: "3"
+                  - generic [ref=f6e594]: Samuel Odhiambo
+                  - generic [ref=f6e595]: 25 Trips
+            - generic [ref=f6e596]:
+              - heading "Driver Documents" [level=2] [ref=f6e597]
+              - list [ref=f6e598]:
+                - listitem [ref=f6e599]:
+                  - generic [ref=f6e600]: Total Documents
+                  - strong [ref=f6e601]: "580"
+                - listitem [ref=f6e602]:
+                  - generic [ref=f6e603]: Expiring Soon
+                  - strong [ref=f6e604]: "28"
+                - listitem [ref=f6e605]:
+                  - generic [ref=f6e606]: Expired Documents
+                  - strong [ref=f6e607]: "05"
+  - menu [ref=f6e608]:
+    - listitem [ref=f6e609]:
+      - menuitem "View Profile" [ref=f6e610] [cursor=pointer]
+    - listitem [ref=f6e615]:
+      - menuitem "Edit Driver" [ref=f6e616] [cursor=pointer]
+    - listitem [ref=f6e621]:
+      - menuitem "View Documents" [ref=f6e622] [cursor=pointer]
+    - listitem [ref=f6e627]:
+      - menuitem "Blacklist Driver" [ref=f6e628] [cursor=pointer]

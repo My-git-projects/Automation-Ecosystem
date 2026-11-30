@@ -6,3 +6,15 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+# Project credentials and network captures (contain passwords/tokens); keep local only
+/projects/*/project-info.csv
+/projects/*/har/*
+!/projects/_template/project-info.csv
+!/projects/*/har/.gitkeep
+
+ollama/models/
+
+# Phase 2A assistant (local chatbox)
+assistant/.venv/
+assistant/__pycache__/

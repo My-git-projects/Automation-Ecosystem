@@ -1,0 +1,223 @@
+- generic [ref=f7e1]:
+  - generic [ref=f7e4]:
+    - complementary [ref=f7e5]:
+      - img "BDL Africa" [ref=f7e7]
+      - navigation "Main" [ref=f7e8]:
+        - link "Dashboard" [ref=f7e10] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f7e15]:
+          - paragraph [ref=f7e16]: Sales
+          - link "Enquiries" [ref=f7e17] [cursor=pointer]:
+            - /url: /enquiries
+          - link "Quotations" [ref=f7e22] [cursor=pointer]:
+            - /url: /quotations
+          - link "LTOs" [ref=f7e27] [cursor=pointer]:
+            - /url: /lto
+          - link "Approvals" [ref=f7e32] [cursor=pointer]:
+            - /url: /approvals
+        - generic [ref=f7e38]:
+          - paragraph [ref=f7e39]: Operations
+          - button "Vehicles" [ref=f7e41] [cursor=pointer]
+          - link "Trailers" [ref=f7e50] [cursor=pointer]:
+            - /url: /trailers
+          - button "Drivers" [ref=f7e57] [cursor=pointer]
+          - link "Trips" [ref=f7e66] [cursor=pointer]:
+            - /url: /trips
+          - link "Consignments" [ref=f7e71] [cursor=pointer]:
+            - /url: /consignments
+          - link "Dispatch" [ref=f7e76] [cursor=pointer]:
+            - /url: /dispatch
+          - link "Routes" [ref=f7e81] [cursor=pointer]:
+            - /url: /routes
+          - link "Purchase Order" [ref=f7e87] [cursor=pointer]:
+            - /url: /purchase
+          - button "Inventory" [ref=f7e95] [cursor=pointer]
+          - link "Warehouse" [ref=f7e109] [cursor=pointer]:
+            - /url: /warehouse
+        - generic [ref=f7e114]:
+          - paragraph [ref=f7e115]: Tracking
+          - link "Tracking" [ref=f7e116] [cursor=pointer]:
+            - /url: /tracking
+        - generic [ref=f7e122]:
+          - paragraph [ref=f7e123]: Fleet Performance
+          - link "Tyre Management" [ref=f7e124] [cursor=pointer]:
+            - /url: /tyres
+          - button "Fuel Management" [ref=f7e132] [cursor=pointer]
+          - button "Maintenance" [ref=f7e140] [cursor=pointer]
+          - button "Driver Behaviour" [ref=f7e147] [cursor=pointer]
+        - generic [ref=f7e154]:
+          - paragraph [ref=f7e155]: Finance
+          - button "Trip Costing" [ref=f7e157] [cursor=pointer]
+          - button "Driver Payroll" [ref=f7e167] [cursor=pointer]
+          - button "Invoices" [ref=f7e175] [cursor=pointer]
+          - link "Voucher Approval" [ref=f7e182] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Purchase Quotations" [ref=f7e188] [cursor=pointer]:
+            - /url: /purchase/quotations
+          - link "Goods Receipt PO" [ref=f7e194] [cursor=pointer]:
+            - /url: /purchase/goods-receipt
+        - generic [ref=f7e200]:
+          - paragraph [ref=f7e201]: Master Data
+          - link "Rate Master" [ref=f7e202] [cursor=pointer]:
+            - /url: /rates
+          - link "Customer Rates" [ref=f7e207] [cursor=pointer]:
+            - /url: /customer-rates
+          - link "Clients" [ref=f7e212] [cursor=pointer]:
+            - /url: /clients
+          - link "Vendors" [ref=f7e217] [cursor=pointer]:
+            - /url: /vendors
+          - link "Sales Person Master" [ref=f7e224] [cursor=pointer]:
+            - /url: /sales-persons
+          - link "Locations" [ref=f7e229] [cursor=pointer]:
+            - /url: /locations
+          - link "Vehicle Types" [ref=f7e234] [cursor=pointer]:
+            - /url: /vehicle-types
+          - link "Trailer / Container Types" [ref=f7e241] [cursor=pointer]:
+            - /url: /trailer-types
+          - link "Product/ Load Types" [ref=f7e247] [cursor=pointer]:
+            - /url: /product-types
+        - generic [ref=f7e254]:
+          - paragraph [ref=f7e255]: Reports
+          - link "Financial Dashboard (SAP)" [ref=f7e256] [cursor=pointer]:
+            - /url: /reports/financial
+          - link "Trip Reports" [ref=f7e261] [cursor=pointer]:
+            - /url: /reports/trips
+          - link "Vehicle Reports" [ref=f7e267] [cursor=pointer]:
+            - /url: /reports/vehicles
+          - button "Route Performance" [ref=f7e273] [cursor=pointer]
+          - link "Fuel Analysis" [ref=f7e281] [cursor=pointer]:
+            - /url: /reports/fuel
+          - link "Tyre Analysis" [ref=f7e287] [cursor=pointer]:
+            - /url: /reports/tyres
+          - link "Customer Revenue" [ref=f7e294] [cursor=pointer]:
+            - /url: /reports/customer-revenue
+          - link "Trip Profitability" [ref=f7e298] [cursor=pointer]:
+            - /url: /reports/trip-profitability
+          - link "Sales Analytics" [ref=f7e303] [cursor=pointer]:
+            - /url: /reports/sales
+          - link "Invoice / Payment Reports" [ref=f7e308] [cursor=pointer]:
+            - /url: /reports/payments
+          - button "Monthly Reports" [ref=f7e315] [cursor=pointer]
+        - generic [ref=f7e321]:
+          - paragraph [ref=f7e322]: Settings
+          - link "User Roles & Permissions" [ref=f7e323] [cursor=pointer]:
+            - /url: /roles
+          - link "Settings" [ref=f7e328] [cursor=pointer]:
+            - /url: /settings
+      - generic [ref=f7e335]:
+        - paragraph [ref=f7e336]: Super Admin
+        - paragraph [ref=f7e337]: Super Admin
+    - generic [ref=f7e338]:
+      - banner [ref=f7e339]:
+        - generic [ref=f7e341]:
+          - heading "Settings" [level=1] [ref=f7e342]
+          - navigation "Breadcrumb" [ref=f7e343]:
+            - link "Dashboard" [ref=f7e344] [cursor=pointer]:
+              - /url: /
+            - generic [aria-hidden] [ref=f7e345]: /
+            - generic [ref=f7e346]: Settings
+        - generic [ref=f7e347]:
+          - searchbox "Search this page" [ref=f7e349]
+          - button "Notifications" [ref=f7e354] [cursor=pointer]
+          - button "Account menu" [ref=f7e360] [cursor=pointer]
+      - main [ref=f7e363]:
+        - generic [ref=f7e364]:
+          - navigation "Settings" [ref=f7e365]:
+            - heading "Settings" [level=2] [ref=f7e366]
+            - link "General" [ref=f7e367] [cursor=pointer]:
+              - /url: /settings
+            - link "Company Profile" [ref=f7e372] [cursor=pointer]:
+              - /url: /settings/company
+            - link "Notifications" [ref=f7e376] [cursor=pointer]:
+              - /url: /settings/notifications
+            - link "Security" [ref=f7e380] [cursor=pointer]:
+              - /url: /settings/security
+            - link "System Preferences" [ref=f7e384] [cursor=pointer]:
+              - /url: /settings/preferences
+          - generic [ref=f7e388]:
+            - generic [ref=f7e389]:
+              - heading "General Settings" [level=1] [ref=f7e390]
+              - paragraph [ref=f7e391]: Manage your organization's core information and regional preferences.
+            - generic [ref=f7e392]:
+              - generic [ref=f7e393]:
+                - heading "Organization Info" [level=2] [ref=f7e394]
+                - button "Edit" [active] [ref=f7e395] [cursor=pointer]
+              - generic [ref=f7e400]:
+                - generic [ref=f7e401]:
+                  - term [ref=f7e402]: Company Name
+                  - definition [ref=f7e403]: BDL Logistics
+                - generic [ref=f7e404]:
+                  - term [ref=f7e405]: Tax PIN
+                  - definition [ref=f7e406]: A000000000Z
+                - generic [ref=f7e407]:
+                  - term [ref=f7e408]: Registration
+                  - definition [ref=f7e409]: ABC/2010/12345
+                - generic [ref=f7e410]:
+                  - term [ref=f7e411]: Industry
+                  - definition [ref=f7e412]: Logistics
+            - generic [ref=f7e413]:
+              - generic [ref=f7e414]:
+                - heading "Contact Details" [level=2] [ref=f7e415]
+                - button "Edit" [ref=f7e416] [cursor=pointer]
+              - generic [ref=f7e421]:
+                - generic [ref=f7e422]:
+                  - term [ref=f7e423]: Phone
+                  - definition [ref=f7e424]: "+254700000000"
+                - generic [ref=f7e425]:
+                  - term [ref=f7e426]: Website
+                  - definition [ref=f7e427]: https://bdl.local
+                - generic [ref=f7e428]:
+                  - term [ref=f7e429]: Email
+                  - definition [ref=f7e430]: info@bdl.local
+                - generic [ref=f7e431]:
+                  - term [ref=f7e432]: Address
+                  - definition [ref=f7e433]: Nairobi, Kenya
+            - generic [ref=f7e434]:
+              - generic [ref=f7e435]:
+                - heading "Regional Settings" [level=2] [ref=f7e436]
+                - button "Edit" [ref=f7e437] [cursor=pointer]
+              - generic [ref=f7e442]:
+                - generic [ref=f7e443]:
+                  - term [ref=f7e444]: Currency
+                  - definition [ref=f7e445]: KES - Kenyan Shilling
+                - generic [ref=f7e446]:
+                  - term [ref=f7e447]: Date Format
+                  - definition [ref=f7e448]: DD/MM/YYYY
+                - generic [ref=f7e449]:
+                  - term [ref=f7e450]: Timezone
+                  - definition [ref=f7e451]: Africa/Nairobi (EAT)
+                - generic [ref=f7e452]:
+                  - term [ref=f7e453]: Distance Unit
+                  - definition [ref=f7e454]: Kilometers
+                - generic [ref=f7e455]:
+                  - term [ref=f7e456]: Language
+                  - definition [ref=f7e457]: English
+                - generic [ref=f7e458]:
+                  - term [ref=f7e459]: Fuel Unit
+                  - definition [ref=f7e460]: Litres
+  - dialog "Edit Organization Info" [ref=f7e462]:
+    - generic [ref=f7e463]:
+      - heading "Edit Organization Info" [level=2] [ref=f7e465]
+      - button "Close" [ref=f7e466] [cursor=pointer]
+    - generic [ref=f7e471]:
+      - generic [ref=f7e472]:
+        - generic [ref=f7e473]: Company Name *
+        - textbox "Company Name *" [ref=f7e475]: BDL Logistics
+      - generic [ref=f7e476]:
+        - generic [ref=f7e477]: Tax PIN
+        - textbox "Tax PIN" [ref=f7e479]: A000000000Z
+      - generic [ref=f7e480]:
+        - generic [ref=f7e481]: Registration
+        - textbox "Registration" [ref=f7e483]: ABC/2010/12345
+      - generic [ref=f7e484]:
+        - generic [ref=f7e485]: Industry
+        - combobox "Industry" [ref=f7e487]:
+          - option "Select industry" [disabled]
+          - option "Transport & Logistics" [selected]
+          - option "Freight Forwarding"
+          - option "Courier & Delivery"
+          - option "Fuel Distribution"
+          - option "Construction"
+    - generic [ref=f7e488]:
+      - button "Cancel" [ref=f7e489] [cursor=pointer]
+      - button "Save Changes" [ref=f7e491] [cursor=pointer]
