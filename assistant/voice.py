@@ -6,6 +6,7 @@ text assistant usable without a microphone, cached Whisper model, or Piper voice
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import wave
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -107,6 +109,18 @@ def _model() -> Any:
     return _whisper_model
 
 
+def initialize_whisper() -> bool:
+    """Load the CPU int8 model in the background before the first recording."""
+    try:
+        _model()
+        return True
+    except Exception:
+        import logging
+
+        logging.getLogger("automation_assistant.voice").exception("Could not initialize faster-whisper (base, CPU int8)")
+        return False
+
+
 def _transcribe(source: Any) -> Dict[str, Any]:
     model = _model()
     segments, info = model.transcribe(source, beam_size=1, vad_filter=True, condition_on_previous_text=False)
@@ -125,6 +139,39 @@ def transcribe_bytes(data: bytes, filename: str = "voice.webm") -> Dict[str, Any
     if not data:
         raise ValueError("No audio data was received.")
     suffix = Path(filename).suffix.lower()
+    if suffix == ".wav":
+        # Browser capture is normalized to mono PCM WAV at 16 kHz. Decode this
+        # format with the standard library, avoiding PyAV API differences.
+        import numpy as np
+
+        try:
+            with wave.open(io.BytesIO(data), "rb") as wav:
+                channels, width, rate, frames = wav.getnchannels(), wav.getsampwidth(), wav.getframerate(), wav.readframes(wav.getnframes())
+                if wav.getcomptype() != "NONE" or channels < 1 or rate < 1:
+                    raise ValueError("Audio must be an uncompressed PCM WAV file.")
+        except (wave.Error, EOFError) as exc:
+            raise ValueError(f"Could not read WAV audio: {exc}") from exc
+        if width == 1:
+            audio = (np.frombuffer(frames, dtype=np.uint8).astype(np.float32) - 128.0) / 128.0
+        elif width == 2:
+            audio = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
+        elif width == 3:
+            raw = np.frombuffer(frames, dtype=np.uint8).reshape(-1, 3)
+            values = raw[:, 0].astype(np.int32) | (raw[:, 1].astype(np.int32) << 8) | (raw[:, 2].astype(np.int32) << 16)
+            values = (values ^ 0x800000) - 0x800000
+            audio = values.astype(np.float32) / 8388608.0
+        elif width == 4:
+            audio = np.frombuffer(frames, dtype="<i4").astype(np.float32) / 2147483648.0
+        else:
+            raise ValueError(f"Unsupported WAV sample width: {width * 8} bits.")
+        if channels > 1:
+            audio = audio[: (audio.size // channels) * channels].reshape(-1, channels).mean(axis=1)
+        if rate != 16000 and audio.size:
+            output_size = max(1, round(audio.size * 16000 / rate))
+            audio = np.interp(np.arange(output_size) * rate / 16000, np.arange(audio.size), audio).astype(np.float32)
+        if audio.size == 0:
+            raise ValueError("The WAV recording contains no audio samples.")
+        return _transcribe(audio)
     if suffix not in {".wav", ".webm", ".ogg", ".mp3", ".m4a", ".mp4", ".flac"}:
         suffix = ".webm"
     with tempfile.NamedTemporaryFile(prefix="assistant-voice-", suffix=suffix, delete=False) as audio_file:

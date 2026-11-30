@@ -96,3 +96,11 @@ BDL credentials are read from `projects/bdl-fleet-management/project-info.csv` (
 - Claude (filesystem MCP) cannot run git, PowerShell, Appium, or tests; those must be run by the user.
 - Phase 2A dashboard visual review and upload/remove HTTP round trip remain unconfirmed.
 
+## Phase 2B Chat and Transcription Fixes (2026-11-30)
+- On `dev-p2`, chat now logs full backend/Ollama tracebacks. Qwen3 content is buffered and any reasoning preceding `</think>` is suppressed, since this Ollama/Qwen build emitted reasoning in `message.content` despite `think=false`. The browser still renders streamed tokens and visible request errors; Voice Reply remains a client-side fire-and-forget request after chat completion, so it cannot delay `/api/chat`.
+- faster-whisper base is initialized on CPU/int8 in a background worker after startup. Model initialization and transcription failures log tracebacks. Browser microphone recordings are converted to mono 16 kHz PCM WAV; the backend decodes WAV with Python's standard library to avoid the installed PyAV `metadata_errors` incompatibility.
+- Verification: assistant started on `dev-p2` and `/api/health` reported Ollama online and STT ready; Playwright typed chat returned `ORANGE42` without displaying the Qwen reasoning; a generated 1-second 16 kHz mono WAV returned HTTP 200 with CPU/int8 metadata and empty text as expected for silence. Python compilation, frontend JavaScript syntax, and `git diff --check` passed. No physical speech recording was used.
+- Files changed: `assistant/server.py`, `assistant/voice.py`, `assistant/static/index.html`, `HANDOFF.md`, `shared-state/STATUS.json`.
+- Checkpoint: committed on `dev-p2` (`Fix assistant chat and voice transcription`); unrelated pending working-tree edits remain untouched.
+
+

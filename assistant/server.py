@@ -76,6 +76,13 @@ LOGGER = logging.getLogger("automation_assistant")
 FILES: Dict[str, Dict[str, Any]] = {}  # file_id -> {id, name, kind, size_bytes, text, notes}
 
 
+@app.on_event("startup")
+async def warm_voice_model() -> None:
+    """Warm STT off the event loop so model loading does not delay server startup."""
+    if voice._has_module("faster_whisper"):
+        asyncio.create_task(asyncio.to_thread(voice.initialize_whisper))
+
+
 class Msg(BaseModel):
     role: str
     content: str
@@ -339,15 +346,30 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
             for round_no in range(MAX_TOOL_ROUNDS + 2):
                 text_parts: List[str] = []
                 calls: List[Dict[str, Any]] = []
+                defer_qwen_content = "qwen3" in model.lower() and not send_think
+                qwen_content: List[str] = []
                 try:
                     async for chunk in _stream_ollama(client, model, messages, tool_defs, send_think):
                         msg = chunk.get("message") or {}
                         if msg.get("thinking"):
                             yield {"type": "thinking", "text": msg["thinking"]}
                         if msg.get("content"):
-                            text_parts.append(msg["content"])
-                            yield {"type": "token", "text": msg["content"]}
+                            if defer_qwen_content:
+                                qwen_content.append(msg["content"])
+                            else:
+                                text_parts.append(msg["content"])
+                                yield {"type": "token", "text": msg["content"]}
                         calls.extend(msg.get("tool_calls") or [])
+                    if defer_qwen_content:
+                        content = "".join(qwen_content)
+                        # Some Ollama/Qwen builds put reasoning in `content` and only
+                        # terminate it with </think>, even when think=false was sent.
+                        if "</think>" in content:
+                            content = content.rsplit("</think>", 1)[-1]
+                        content = content.strip()
+                        if content:
+                            text_parts.append(content)
+                            yield {"type": "token", "text": content}
                 except OllamaError as exc:
                     low = str(exc).lower()
                     if send_think is not None and "think" in low and not text_parts:
@@ -384,12 +406,16 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                     break
         yield {"type": "done"}
     except httpx.ConnectError:
+        LOGGER.exception("Ollama connection failed during chat")
         yield {"type": "error", "message": f"Cannot reach Ollama at {OLLAMA_URL}. Is `ollama serve` running?"}
     except httpx.ReadTimeout:
+        LOGGER.exception("Ollama response timed out during chat")
         yield {"type": "error", "message": "Ollama timed out (model may be loading or VRAM is exhausted)."}
     except OllamaError as exc:
+        LOGGER.exception("Ollama chat failed: %s", exc)
         yield {"type": "error", "message": str(exc)}
     except Exception as exc:  # never let the stream die silently
+        LOGGER.exception("Unexpected /api/chat failure")
         yield {"type": "error", "message": f"{type(exc).__name__}: {exc}"}
 
 
