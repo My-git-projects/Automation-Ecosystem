@@ -110,5 +110,13 @@ BDL credentials are read from `projects/bdl-fleet-management/project-info.csv` (
 - Files changed in this checkpoint: `assistant/server.py`, `HANDOFF.md`, `shared-state/STATUS.json`; `assistant/file_parser.py` reviewed and its existing filename-labeled context builder is used unchanged.
 - Checkpoint committed on `dev-p2`; unrelated pending working-tree edits are preserved.
 
+## Architecture Grounding Tool (2026-11-30)
+- Added the read-only `read_handoff_and_status()` tool in `assistant/tools.py`. It reads the latest HANDOFF sections, a concise current STATUS summary, and the five newest commits. Its response is capped near 1,200 tokens and passes intact through the normal tool-result cap.
+- Expanded `assistant/server.py` system guidance with the four architecture layers and the `mobile_mcp` idle guardrail. Prompts about recent development, completed work, project status, or architecture invoke the grounding tool before Ollama and add its authoritative result to the model context.
+- Port diagnosis: WinError 10048 came from an existing Python assistant process (PID 20504) already listening on `127.0.0.1:8765`. It was stopped before starting the updated server for verification.
+- Verification: `py_compile` and `git diff --check` passed; direct tool result was 4,585 chars (about 1,146 tokens), with HANDOFF, STATUS, and git log present. The exact requested chat prompt emitted `tool` and `tool_result` events for `read_handoff_and_status`, included the current HEAD commit, and returned a final token. Cold model response took 263 seconds.
+- Files changed: `assistant/tools.py`, `assistant/server.py`, `HANDOFF.md`, `shared-state/STATUS.json`.
+- Checkpoint: this entry is included with the scoped source and status updates on `dev-p2`; unrelated working-tree changes remain untouched, and port 8765 is free for the user's launcher.
+
 
 

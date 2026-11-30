@@ -432,10 +432,77 @@ def append_note(text: str) -> Dict[str, Any]:
     return {"ok": True, "saved_chars": len(cleaned), "file": "assistant/notes.md"}
 
 
+def read_handoff_and_status() -> Dict[str, Any]:
+    """Return authoritative recent repo context in a compact, read-only result."""
+    handoff_path = ROOT / "HANDOFF.md"
+    status_path = ROOT / "shared-state" / "STATUS.json"
+    try:
+        raw_handoff = handoff_path.read_text(encoding="utf-8")
+        sections = re.split(r"(?m)(?=^#{1,3}\s)", raw_handoff)
+        handoff = "\n".join(section.strip() for section in sections[-2:] if section.strip())
+        if len(handoff) > 2200:
+            handoff = "[Earlier handoff text omitted]\n" + handoff[-2180:]
+    except OSError as exc:
+        handoff = f"Could not read HANDOFF.md: {type(exc).__name__}: {exc}"
+
+    try:
+        source_status = json.loads(status_path.read_text(encoding="utf-8-sig"))
+        test = source_status.get("test_execution", {})
+        run = source_status.get("lastRun", {})
+        status = {
+            "phase": source_status.get("phase"),
+            "active_agent": source_status.get("active_agent"),
+            "test_execution": {
+                "currently_running": test.get("currently_running"),
+                "planned": (test.get("planned") or [])[:2],
+                "passed_recent": (test.get("passed") or [])[-3:],
+                "failed_recent": (test.get("failed") or [])[-2:],
+            },
+            "dashboard": {
+                "status": (source_status.get("dashboard") or {}).get("status"),
+                "url": (source_status.get("dashboard") or {}).get("url"),
+                "next": (source_status.get("dashboard") or {}).get("next"),
+            },
+            "last_run": {
+                "updated_at": run.get("updatedAt"),
+                "runs": [
+                    {key: item.get(key) for key in ("projectName", "runner", "total", "passed", "failed", "skipped")}
+                    for item in (run.get("runs") or [])[-3:]
+                ],
+            },
+        }
+        status_text = json.dumps(status, ensure_ascii=False, indent=2)
+    except (OSError, json.JSONDecodeError, AttributeError) as exc:
+        status_text = f"Could not read shared-state/STATUS.json: {type(exc).__name__}: {exc}"
+
+    code, log_text = _git("log", "-n", "5", "--oneline")
+    recent_commits = "\n".join(log_text.splitlines()[:5]) if code == 0 else f"Could not read git log: {log_text.strip()}"
+    text = (
+        "## HANDOFF.md — latest sections\n" + handoff
+        + "\n\n## shared-state/STATUS.json — current summary\n" + status_text
+        + "\n\n## git log -n 5 --oneline\n" + recent_commits
+    )
+    truncated = len(text) > 4800
+    if truncated:
+        # Preserve every source section and reserve space for the commit list.
+        text = (
+            "## HANDOFF.md — latest sections\n" + handoff[-1750:]
+            + "\n\n## shared-state/STATUS.json — compact summary\n" + status_text[:1750]
+            + "\n\n## git log -n 5 --oneline\n" + recent_commits
+        )
+    return {
+        "ok": True,
+        "sources": ["HANDOFF.md", "shared-state/STATUS.json", "git log -n 5 --oneline"],
+        "chars": len(text),
+        "truncated": truncated,
+        "text": text,
+    }
+
+
 # ----------------------------------------------------------------------------
 # registry / dispatch / Ollama tool schemas
 # ----------------------------------------------------------------------------
-TOOL_NAMES = ["run_check_status", "start_dashboard", "run_test_suite", "parse_latest_report", "append_note"]
+TOOL_NAMES = ["run_check_status", "start_dashboard", "run_test_suite", "parse_latest_report", "append_note", "read_handoff_and_status"]
 
 
 def tool_specs() -> List[Dict[str, Any]]:
@@ -472,6 +539,7 @@ def tool_specs() -> List[Dict[str, Any]]:
             [],
         ),
         fn("append_note", "Append one short note to assistant/notes.md.", {"text": {"type": "string"}}, ["text"]),
+        fn("read_handoff_and_status", "Read recent HANDOFF.md sections, current shared-state/STATUS.json summary, and the latest five git commits. Use for recent development, project status, or architecture questions.", {}, []),
     ]
 
 
@@ -497,8 +565,14 @@ def call_tool(name: str, args: Optional[Dict[str, Any]] = None) -> Dict[str, Any
             res = parse_latest_report(str(args.get("project", "all")))
         elif name == "append_note":
             res = append_note(str(args.get("text", "")))
+        elif name == "read_handoff_and_status":
+            res = read_handoff_and_status()
         else:
             res = {"ok": False, "error": f"Unknown tool '{name}'", "allowed": TOOL_NAMES}
     except Exception as exc:
         res = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+    # This tool already caps its own source bundle near 1,200 tokens. Let that
+    # bounded bundle pass intact instead of truncating it at the generic 2,500-char cap.
+    if name == "read_handoff_and_status" and len(json.dumps(res, ensure_ascii=False)) <= 6500:
+        return res
     return _cap(res)

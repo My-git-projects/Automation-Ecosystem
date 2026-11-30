@@ -54,6 +54,11 @@ TOOL_INTENT_RE = re.compile(
     r"latest\s+report|last\s+run|append\s+(?:a\s+)?note)\b",
     re.I,
 )
+GROUNDING_RE = re.compile(
+    r"\b(recent development|what(?:'s| is) been done|what has been done|what(?:'s| is| has been) done|project status|architecture|"
+    r"handoff and status|from handoff)\b",
+    re.I,
+)
 
 PROMPT_BUDGET_CHARS = int((NUM_CTX - PROMPT_RESERVE_TOKENS) * CHARS_PER_TOKEN)
 FILE_BUDGET_CHARS = int(PROMPT_BUDGET_CHARS * FILE_CTX_SHARE)
@@ -65,7 +70,14 @@ SYSTEM_PROMPT = (
     "Use a tool only when the user asks for that action or for current status. "
     "Tool results are authoritative and already compact; never invent counts, failures or paths. "
     "You cannot run arbitrary commands. If a tool refuses, explain the reason in one sentence. "
-    "If files are attached, answer from them and say when an excerpt was shortened."
+    "If files are attached, answer from them and say when an excerpt was shortened.\n\n"
+    "Automation-Ecosystem architecture (four layers):\n"
+    "1. Web functional layer: TypeScript Playwright tests in tests/web-functional/.\n"
+    "2. Android layer: Appium 2 + physical Android over USB; share dynamic values through shared-state/session.json. Keep mobile_mcp idle during Appium runs.\n"
+    "3. Assistant layer: the local FastAPI/Ollama assistant runs from dev-p2 and uses a strict read/write tool allowlist.\n"
+    "4. Dashboard layer: the local analytics dashboard summarizes project, module, iteration, test, and concern data.\n"
+    "When asked about recent development, what's been done, project status, or architecture, first use read_handoff_and_status. "
+    "For those answers, rely only on that tool's HANDOFF.md, STATUS.json, and git-log data; do not guess or supplement with assumptions."
 )
 
 # Quick actions run their tool directly and render the result deterministically (no model call):
@@ -340,6 +352,7 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
         return
     last_user = next((msg["content"] for msg in reversed(history) if msg["role"] == "user"), "")
     needs_tools = bool(TOOL_INTENT_RE.search(last_user))
+    needs_grounding = bool(GROUNDING_RE.search(last_user))
     context_budget = min(
         PROMPT_BUDGET_CHARS,
         int(PROMPT_BUDGET_CHARS * (0.72 if entries and not needs_tools else FILE_CTX_SHARE)),
@@ -355,6 +368,23 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
     if ctx:
         system += "\n\n" + ctx
     messages: List[Dict[str, Any]] = [{"role": "system", "content": system}] + _trim(history, len(ctx))
+
+    if needs_grounding:
+        grounding_result: Dict[str, Any] = {}
+        async for event in _exec_tool("grounding", "read_handoff_and_status", {}):
+            yield event
+            if event["type"] == "tool_result":
+                grounding_result = event["result"]
+        authoritative_text = grounding_result.get("text") if isinstance(grounding_result, dict) else None
+        if not authoritative_text:
+            authoritative_text = json.dumps(grounding_result, ensure_ascii=False)
+        messages.insert(
+            1,
+            {
+                "role": "system",
+                "content": "Authoritative repository grounding from read_handoff_and_status; answer only from this data:\n" + authoritative_text,
+            },
+        )
 
     tool_defs: Optional[List[Dict[str, Any]]] = tools.tool_specs() if needs_tools else None
     print(
