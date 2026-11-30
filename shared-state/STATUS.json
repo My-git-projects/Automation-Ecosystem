@@ -1,6 +1,7 @@
 {
   "project": "D:\\Automation-Ecosystem",
   "active_agent": "Claude",
+  "phase": "Phase 1 complete (baseline recorded 2026-11-29); Phase 2A (assistant chatbox) starting on branch dev-p2",
   "quota_tracker": {
     "claude_messages_used_this_window": 0,
     "chatgpt_messages_used_today": 40,
@@ -9,26 +10,25 @@
   "test_execution": {
     "currently_running": "None",
     "planned": [
-      "web-android-sync.spec.ts",
-      "tests/web-functional/smoke-check.spec.ts",
-      "Dashboard preview and interaction review",
-      "Dashboard review and changelog preparation"
+      "tests/e2e-cross-platform/web-android-sync.spec.ts (not yet written)",
+      "Resolve smoke-check.spec.ts failure (heading assertion on chromium/firefox, SSL error on webkit)",
+      "Dashboard preview and interaction review"
     ],
     "passed": [
-      "Playwright MCP rerun: https://example.com title is Example Domain; screenshot captured",
-      "Mobile MCP latest check: 0 local devices",
-      "tests/web-functional/smoke-check.spec.ts remains created and ready for local execution"
+      "Last recorded run 2026-11-29: BDL Fleet Management 5 passed / 3 skipped / 0 failed on chromium, firefox, webkit",
+      "Last recorded run: Automation Ecosystem 2 of 3 passed per browser",
+      "Mobile MCP latest check: 0 local devices"
     ],
-    "failed": [],
+    "failed": [
+      "Last recorded run: web-functional/smoke-check.spec.ts (example.com heading) failed on chromium, firefox (assertion) and webkit (SSL certificate error)"
+    ],
     "rerun_needed": [
-      "Run tests/web-functional/smoke-check.spec.ts locally; live MCP DOM returned no h1",
-      "Dashboard UI and updated report adapter have not yet been previewed against a fresh report",
-      "Dark theme and Automation-Ecosystem logo update not yet previewed locally",
-      "Dark theme and Automation-Ecosystem atom logo not yet previewed locally"
+      "smoke-check.spec.ts: heading assertion fails on chromium/firefox; webkit hits SSL cert error on example.com",
+      "Dashboard UI visual/interaction review not yet confirmed"
     ]
   },
   "dashboard": {
-    "status": "Dark mode and Automation-Ecosystem branding updated; local preview pending; changelog files prepared",
+    "status": "Built (dark mode, branding, filters, concerns); report ingest has run once (lastRun populated); visual preview still unconfirmed",
     "created_by": "Claude (filesystem MCP only)",
     "url": "http://localhost:3000 (npm run dashboard)",
     "history": "dashboard/data/history.json (enriched sample data; real runs appended, capped at 100)",

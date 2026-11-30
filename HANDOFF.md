@@ -1,59 +1,65 @@
 # HANDOFF.md — Live Progress & Session State
 
 ## Last Updated
-- **Date:** November 29, 2026
-- **Last Active Agent:** ChatGPT (Dashboard changelog and milestone notes)
+- **Date:** November 30, 2026
+- **Last Active Agent:** Claude (filesystem MCP only; no shell, so git / check-status.ps1 / tests were NOT run by Claude)
 
-## Current Objective
-Build and verify the first cross-platform functional & non-functional test scenario connecting the Web application and Android application inside D:\Automation-Ecosystem.
+## Phase Summary
+- **Phase 1 (functional automation + analytics dashboard): COMPLETE as of this snapshot.**
+- **Phase 2A (local assistant chatbox, `assistant/`): starting on branch `dev-p2`.**
 
-## Completed
-- [x] Consolidated ecosystem into D:\Automation-Ecosystem
-- [x] Configured filesystem, playwright, and mobile_mcp in Claude Desktop
-- [x] Configured D:\Automation-Ecosystem, playwright, and mobile_mcp in ChatGPT Desktop
-- [x] Created AGENTS.md and HANDOFF.md
-- [x] Reran Playwright MCP on https://example.com; title is Example Domain and screenshot captured at .playwright-mcp\page-2026-11-28T12-57-37-522Z.png
-- [x] Most recent Mobile MCP check: 0 local devices are connected (checked again)
-- [ ] Live MCP DOM had no h1; smoke-check.spec.ts assertion still needs local execution
-- [x] Checked local devices with Mobile MCP; 0 devices are connected
-- [x] Created tests/web-functional/smoke-check.spec.ts; ready for local execution
-- [x] Built the local Test Analytics Dashboard and its JSON reporting adapter
-- [x] Added a live greeting and date/time, project picker, functional/non-functional/both filters, module and iteration filters, and case search
-- [x] Added passed/failed/needs-review summaries, run and retest timelines, raised concerns, and module evidence for methods and data used
-- [x] Added dashboard/data/catalog.json as safe project/module metadata; the reporting adapter normalizes Playwright results into local history JSON
-- [x] Switched the dashboard to dark mode and added a triangular atom mark with the Automation-Ecosystem wordmark
-- [x] Added CHANGELOG.md and MILESTONE-DASHBOARD-UPDATE.md for the dashboard work
-- [ ] Dashboard visual and interaction verification remains pending; no tests were run for this update
-- [ ] Dashboard UI and updated adapter have not been previewed locally against a fresh report; no tests were run for this change
-- [x] Created projects/ (projects-index.csv, _template, bdl-fleet-management/project-info.csv + har/) and scripts/project-info.js; moved the BDL .har into projects/bdl-fleet-management/har/
-- [ ] Fill bdl_email and bdl_password in projects/bdl-fleet-management/project-info.csv (left blank; not known to Claude)
+## Phase 1 — What Exists
 
-## In Progress / Next Steps
-- [ ] Run npm run test:report to ingest reports/latest-run.json, then npm run dashboard and open http://localhost:3000; review dark styling, branding, filters, case details, and raised concerns
-- [ ] Note: seed runs in dashboard/data/history.json are sample data; delete them (reset the file to `[]`) once real runs exist
-- [ ] Run npx playwright test tests/web-functional/smoke-check.spec.ts locally in PowerShell; investigate if the missing live MCP h1 causes an assertion failure, then share logs
-- [ ] Verify an Android device is connected via Mobile MCP when one is available
-- [ ] Create starter cross-platform test in tests/e2e-cross-platform/web-android-sync.spec.ts
+### Test suites (Playwright Test, TypeScript)
+| Spec | Project / module | State |
+|---|---|---|
+| `tests/bdl-login.spec.ts` | BDL Fleet Management — sign in and access | Runs; passing in last recorded run |
+| `tests/bdl-masters.spec.ts` | BDL Fleet Management — client and vendor records | Runs; passing in last recorded run |
+| `tests/web-functional/smoke-check.spec.ts` | Automation Ecosystem — example.com heading | **Failing** in last recorded run (see baseline) |
+| `tests/example.spec.ts` | Automation Ecosystem — sample smoke | Counted in the project's 3 tests per browser (2 passed, 1 failed overall; the failure is smoke-check) |
+| `tests/android-functional/` | Android (WebdriverIO + Appium :4723) | Folder empty; project `android-usb` configured |
+| `tests/e2e-cross-platform/` | Web + Android sync | Folder empty; project `e2e-sync` configured; `web-android-sync.spec.ts` not yet written |
+| `tests/non-functional/*` | performance / lighthouse-a11y / android-vitals | Folders exist; no specs yet |
 
-## Modified Files
-- AGENTS.md (created)
-- HANDOFF.md (updated)
-- tests/web-functional/smoke-check.spec.ts (created; ready for local execution)
-- shared-state/STATUS.json (updated; added dashboard section, lastRun is added by the script after real runs)
-- dashboard/index.html, dashboard/app.js, dashboard/styles.css (updated); dashboard/data/history.json (enriched sample schema); dashboard/data/catalog.json (created)
-- scripts/update-dashboard.js (updated to normalize test attempts, project/module metadata, concerns, and masked error summaries)
-- reports/.gitkeep (created; Playwright JSON output goes to reports/latest-run.json)
-- package.json (added scripts: test:run, test:report, dashboard)
-- tests/bdl-login.spec.ts, tests/bdl-masters.spec.ts (credentials now read from projects/bdl-fleet-management/project-info.csv; BDL_EMAIL/BDL_PASSWORD env vars still override)
-- projects/** and scripts/project-info.js (created; see projects/README.md)
-- bdl-frontend-omega.vercel-walkthrough.app.har (MOVED from repo root to projects/bdl-fleet-management/har/)
-- test-data-log.csv (MOVED from repo root to projects/bdl-fleet-management/test-data-log.csv; keep logging new BDL test data there)
-- .gitignore (credential CSVs and har/ contents ignored)
-- playwright.config.ts (CONFIG CHANGE: reporter is now list + html + json to reports/latest-run.json; added projects android-usb and e2e-sync with testMatch; added testIgnore for android-functional and e2e-cross-platform to chromium/firefox/webkit so those folders only run under their own projects)
+BDL credentials are read from `projects/bdl-fleet-management/project-info.csv` (gitignored); `BDL_EMAIL` / `BDL_PASSWORD` env vars override.
 
-## Blockers / Environment Notes
-- Mobile MCP found 0 local devices; Android screen inspection requires a connected device.
-- Appium server must be running on port 4723 (appium) before executing WebdriverIO-based Android specs.
-- Free-tier execution rule: AI writes/edits .spec.ts files via MCP; user executes npx playwright test in PowerShell and pastes logs back if any test fails.
-- `test:run` uses a single `&`, which runs the parser even when tests fail in cmd.exe (npm's default shell on Windows); it may not behave that way in Git Bash.
-- Dashboard platform is derived from the project name: names with android/adb/mobile = Android-USB, e2e/sync = E2E-Sync, otherwise Web. `npx serve` downloads on first use.
+### Dashboard (local Test Analytics Dashboard)
+- Files: `dashboard/index.html`, `app.js`, `styles.css`, `data/catalog.json`, `data/history.json`; adapter `scripts/update-dashboard.js`.
+- Features: dark mode + atom logo, greeting/date-time, project picker, functional/non-functional/both filter, module + iteration filters, case search, pass/fail/needs-review summaries, run and retest timelines, raised concerns, per-module evidence.
+- Run: `npm run test:report` (ingest `reports/latest-run.json`) then `npm run dashboard` -> http://localhost:3000.
+- Ingest has been run at least once (`lastRun` in `shared-state/STATUS.json`, updatedAt 2026-11-29T13:57:30Z).
+- **Still unconfirmed:** visual/interaction review of the dashboard in a browser.
+- `dashboard/data/history.json` still contains seed sample runs; reset to `[]` once real history is wanted.
+
+### Active baseline (last recorded run, 2026-11-29, chromium / firefox / webkit)
+- BDL Fleet Management: 8 tests per browser -> 5 passed, 0 failed, 3 skipped (all three browsers).
+- Automation Ecosystem: 3 tests per browser -> 2 passed, 1 failed.
+  - chromium + firefox: `smoke-check.spec.ts` — `getByRole('heading', { name: 'Example Domain' })` not found within 5000 ms (live MCP DOM also showed no h1).
+  - webkit: `smoke-check.spec.ts` — `page.goto` SSL peer certificate error on https://example.com (environment/cert issue, not an assertion).
+- Totals: 33 tests -> 21 passed, 3 failed, 9 skipped. The 3 failures are all the same smoke-check spec.
+- Source of truth: `shared-state/STATUS.json` -> `lastRun`, and `reports/latest-run.json`.
+
+### Infrastructure notes
+- Mobile MCP: 0 local Android devices connected at last check. Appium must be running on :4723 for Android specs.
+- Free-tier rule: AI writes/edits specs through MCP; the user runs `npx playwright test` in PowerShell and pastes logs back on failure.
+- `test:run` uses a single `&` (cmd.exe semantics) so the dashboard parser runs even when tests fail; may differ in Git Bash.
+- Dashboard platform is derived from project name (android/adb/mobile = Android-USB, e2e/sync = E2E-Sync, else Web). `npx serve` downloads on first use.
+
+## Config / Structure Changes Already Made (per AGENTS.md rule)
+- `playwright.config.ts`: reporters = list + html + json (`reports/latest-run.json`); added projects `android-usb`, `e2e-sync`; `testIgnore` for android-functional / e2e-cross-platform on chromium/firefox/webkit.
+- `package.json`: scripts `test:run`, `test:report`, `dashboard`. (There are NO `test:web` / `test:android` / `test:e2e` npm scripts; those names are only suite keys for the Phase 2A assistant.)
+- `.gitignore`: credential CSVs and `har/` contents ignored; `ollama/models/` ignored.
+- `projects/**` registry + `scripts/project-info.js`; BDL `.har` and `test-data-log.csv` moved under `projects/bdl-fleet-management/`.
+- `CHANGELOG.md`, `MILESTONE-DASHBOARD-UPDATE.md` document the dashboard work.
+
+## Next Steps
+- [ ] User: run `git status` and `.\check-status.ps1`, commit this Phase 1 snapshot, then create branch `dev-p2` (commands given in chat).
+- [ ] Phase 2A: build the `assistant/` scaffold on `dev-p2` (in progress; see next HANDOFF update).
+- [ ] Decide on the smoke-check failure (heading assertion vs. example.com markup; webkit SSL) before treating it as a regression.
+- [ ] Preview the dashboard against a fresh report.
+- [ ] Verify an Android device via Mobile MCP / `adb devices` when available.
+- [ ] Create `tests/e2e-cross-platform/web-android-sync.spec.ts`.
+- [ ] Fill `bdl_email` / `bdl_password` in `projects/bdl-fleet-management/project-info.csv` if still blank.
+
+## Blockers
+- Claude (filesystem MCP) cannot run git, PowerShell, Appium, or tests; those must be run by the user.
