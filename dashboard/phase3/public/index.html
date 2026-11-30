@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Automation-Ecosystem · Test bench</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- ======================================================== Top bar -->
+<header class="topbar">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M16 4 L28 25 H4 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <ellipse cx="16" cy="18" rx="10" ry="4" fill="none" stroke="var(--indigo)" stroke-width="1.4" transform="rotate(-30 16 18)"/>
+      <ellipse cx="16" cy="18" rx="10" ry="4" fill="none" stroke="var(--cyan)" stroke-width="1.4" transform="rotate(30 16 18)"/>
+      <circle cx="16" cy="18" r="2.2" fill="currentColor"/>
+    </svg>
+    <div class="brand-text"><strong>Automation-Ecosystem</strong><span>Test bench</span></div>
+  </div>
+
+  <nav class="tabs" aria-label="Screens">
+    <a href="#overview" data-screen="overview">Overview</a>
+    <a href="#configure" data-screen="configure">Runner</a>
+    <a href="#monitor" data-screen="monitor">Live Monitor <span id="nav-live" class="live-dot" hidden aria-label="run in progress"></span></a>
+    <a href="#results" data-screen="results">Results Sheet</a>
+  </nav>
+
+  <div class="pills" aria-label="System status">
+    <span class="pill" id="pill-branch" title="Git branch"><span class="dot"></span><span class="pill-k">Branch</span><span class="pill-v">…</span></span>
+    <span class="pill" id="pill-appium" title="Appium server"><span class="dot"></span><span class="pill-k">Appium</span><span class="pill-v">…</span></span>
+    <span class="pill" id="pill-adb" title="Android devices"><span class="dot"></span><span class="pill-k">ADB</span><span class="pill-v">…</span></span>
+    <span class="pill" id="pill-lock" title="Runner and credential workbook locks"><span class="dot"></span><span class="pill-k">Lock</span><span class="pill-v">…</span></span>
+    <span class="pill quiet" id="conn-state" title="Live stream connection"><span class="dot"></span><span class="pill-v">Connecting</span></span>
+  </div>
+</header>
+
+<main>
+  <div id="config-warnings" class="banner" hidden></div>
+
+  <!-- ====================================================== Overview -->
+  <section id="screen-overview" class="screen" aria-labelledby="h-overview">
+    <div class="launch">
+      <div class="launch-copy">
+        <h1 id="h-overview">Ecosystem overview</h1>
+        <p class="sub" id="launch-context">Opens the runner with your last selection.</p>
+      </div>
+      <div class="slide" id="launch-slide" role="button" tabindex="0" aria-label="Start automation" aria-describedby="launch-context">
+        <div class="slide-fill" id="slide-fill"></div>
+        <span class="slide-text">Start automation</span>
+        <span class="slide-knob" id="slide-knob" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M8 5l8 7-8 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+      </div>
+    </div>
+
+    <div class="kpis" id="ov-kpis">
+      <article class="kpi"><h2>Total runs</h2><div class="kpi-num" id="kpi-total">–</div><p class="kpi-foot" id="kpi-total-foot"></p></article>
+      <article class="kpi"><h2>Pass rate</h2><div class="kpi-num" id="kpi-rate">–</div><div class="ratio" id="kpi-rate-bar"></div><p class="kpi-foot" id="kpi-rate-foot"></p></article>
+      <article class="kpi"><h2>Recent status</h2><div class="ticks" id="kpi-ticks"></div><p class="kpi-foot" id="kpi-ticks-foot"></p></article>
+    </div>
+
+    <div class="grid-2">
+      <article class="card">
+        <header class="card-head"><h2>Most recently integrated</h2><span class="card-meta" id="ov-recent-meta"></span></header>
+        <ul id="ov-recent" class="scenarios"></ul>
+      </article>
+      <article class="card">
+        <header class="card-head"><h2>Latest run &amp; handoff</h2><span class="card-meta" id="ov-last-meta"></span></header>
+        <div id="ov-last-run"></div>
+        <div id="ov-handoff" class="handoff"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ====================================================== Runner -->
+  <section id="screen-configure" class="screen" aria-labelledby="h-configure" hidden>
+    <header class="screen-head">
+      <div><h1 id="h-configure">Runner</h1><p class="sub">Choose what to run, check the estimate, then start.</p></div>
+    </header>
+
+    <div class="runner-grid">
+      <article class="card selectors">
+        <div class="field">
+          <label for="sel-project"><span class="step">1</span>Project</label>
+          <select id="sel-project"></select>
+        </div>
+        <div class="field">
+          <label for="sel-suite"><span class="step">2</span>Test type / suite</label>
+          <select id="sel-suite"></select>
+        </div>
+        <fieldset class="field">
+          <legend><span class="step">3</span>Tool / engine</legend>
+          <div id="sel-tools" class="segmented" role="radiogroup"></div>
+        </fieldset>
+        <fieldset class="field">
+          <legend><span class="step">4</span>Test cases <span class="legend-meta" id="case-count"></span><button type="button" class="link" id="btn-toggle-cases">Clear all</button></legend>
+          <div id="sel-cases" class="case-list"></div>
+        </fieldset>
+        <p id="cred-status" class="cred"></p>
+      </article>
+
+      <div class="runner-side">
+        <article class="card estimate">
+          <header class="card-head"><h2>Pre-run estimation</h2><span class="conf" id="eta-conf"></span></header>
+          <div class="eta-value" id="eta-value">–</div>
+          <p class="eta-note" id="eta-note">Pick a suite to see an estimate.</p>
+          <ul class="eta-parts" id="eta-parts"></ul>
+          <button class="primary run-btn" id="btn-run">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>
+            Run
+          </button>
+          <p class="error-text" id="run-error" role="alert"></p>
+        </article>
+
+        <article class="card breakdown">
+          <header class="card-head">
+            <h2>Historical breakdown</h2>
+            <div class="mini-toggle" role="radiogroup" aria-label="Breakdown mode">
+              <label><input type="radio" name="pie-mode" value="latest" checked>Latest</label>
+              <label><input type="radio" name="pie-mode" value="all">All runs</label>
+            </div>
+          </header>
+          <p class="card-meta" id="pie-scope"></p>
+          <div class="pie-wrap">
+            <svg id="pie" viewBox="0 0 120 120" role="img" aria-label="Past results"></svg>
+            <ul id="pie-legend" class="legend"></ul>
+          </div>
+          <p class="hint" id="pie-note"></p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================== Live Monitor -->
+  <section id="screen-monitor" class="screen" aria-labelledby="h-monitor" hidden>
+    <header class="screen-head">
+      <div>
+        <h1 id="h-monitor">Live monitor</h1>
+        <div class="run-meta" id="mon-meta"><span class="muted">No run in progress.</span></div>
+      </div>
+      <button class="danger" id="btn-stop" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+        Stop run
+      </button>
+    </header>
+
+    <article class="card gauge">
+      <div class="track" id="mon-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Run progress">
+        <div class="fill" id="mon-fill"></div>
+      </div>
+      <div class="gauge-steps" id="mon-steps"></div>
+      <div class="clock">
+        <div><span class="clock-num" id="mon-elapsed">0:00</span><span class="clock-label">Elapsed</span></div>
+        <div><span class="clock-num" id="mon-percent">0%</span><span class="clock-label">Complete</span></div>
+        <div><span class="clock-num" id="mon-remaining">–</span><span class="clock-label" id="mon-remaining-label">Remaining</span></div>
+      </div>
+    </article>
+
+    <div class="monitor-grid">
+      <article class="card console-card">
+        <header class="card-head">
+          <h2>Live console</h2>
+          <div class="console-tools">
+            <div class="chips" id="log-filter" role="radiogroup" aria-label="Filter console">
+              <label><input type="radio" name="logf" value="all" checked>All <b id="c-all">0</b></label>
+              <label class="b-pass"><input type="radio" name="logf" value="PASS">Pass <b id="c-PASS">0</b></label>
+              <label class="b-warn"><input type="radio" name="logf" value="WARN">Warn <b id="c-WARN">0</b></label>
+              <label class="b-fail"><input type="radio" name="logf" value="FAIL">Fail <b id="c-FAIL">0</b></label>
+            </div>
+            <label class="check"><input type="checkbox" id="log-follow" checked> Follow</label>
+          </div>
+        </header>
+        <div id="mon-log" class="console" tabindex="0" aria-live="off" data-filter="all"></div>
+      </article>
+
+      <article class="card issues-card">
+        <header class="card-head">
+          <h2>Detected issues &amp; warnings</h2>
+          <span class="sev-counts"><span class="sev error" id="sev-error">0</span><span class="sev warning" id="sev-warning">0</span></span>
+        </header>
+        <div id="mon-issues" class="issues"></div>
+        <div id="mon-finished" class="finished" hidden></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ====================================================== Results -->
+  <section id="screen-results" class="screen" aria-labelledby="h-results" hidden>
+    <header class="screen-head">
+      <div><h1 id="h-results">Results sheet</h1><p class="sub" id="res-count"></p></div>
+      <div class="actions">
+        <a class="button" id="btn-export-csv" href="#">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Export CSV
+        </a>
+        <a class="button" id="btn-export-xlsx" href="#">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Export Excel
+        </a>
+      </div>
+    </header>
+
+    <form class="filters" id="res-filters">
+      <label>Project <select name="projectId" id="f-project"><option value="">All projects</option></select></label>
+      <label>Tool <select name="tool" id="f-tool"><option value="">All tools</option></select></label>
+      <label>Status
+        <select name="status">
+          <option value="">Any status</option><option value="passed">Passed</option><option value="failed">Failed</option>
+          <option value="skipped">Skipped</option><option value="stopped">Stopped</option><option value="error">Error</option>
+        </select>
+      </label>
+      <label>From <input type="date" name="from"></label>
+      <label>To <input type="date" name="to"></label>
+      <label class="grow">Search <input type="search" name="q" placeholder="Run ID, suite or case"></label>
+    </form>
+
+    <div class="table-wrap">
+      <table class="runs">
+        <thead>
+          <tr>
+            <th>Started</th><th>Project / suite</th><th>Tool</th><th>Status</th>
+            <th>Results</th><th class="num">Est. → actual</th><th class="num">Issues</th><th>Report</th>
+          </tr>
+        </thead>
+        <tbody id="res-rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

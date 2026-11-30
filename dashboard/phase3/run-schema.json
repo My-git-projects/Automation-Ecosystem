@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:automation-ecosystem:p3:test-run-result",
+  "title": "Test run result",
+  "description": "One file per run in data/runs/<runId>.json. Passwords are never stored here; test inputs with sensitive keys are masked.",
+  "type": "object",
+  "required": ["schemaVersion", "runId", "projectId", "suiteId", "tool", "status", "startedAt", "summary", "durations"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "runId": { "type": "string", "pattern": "^run-[0-9]{8}-[0-9]{6}-[a-z0-9]{4}$" },
+    "projectId": { "type": "string" },
+    "projectName": { "type": "string" },
+    "suiteId": { "type": "string" },
+    "suiteName": { "type": "string" },
+    "tool": { "enum": ["playwright", "appium", "both", "k6"] },
+    "caseIds": {
+      "description": "Selected case IDs. Empty array means the whole suite.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "fullSuite": { "type": "boolean" },
+    "status": { "enum": ["running", "passed", "failed", "skipped", "stopped", "error"] },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "finishedAt": { "type": ["string", "null"], "format": "date-time" },
+
+    "durations": {
+      "type": "object",
+      "required": ["estimatedSec", "actualSec"],
+      "properties": {
+        "estimatedSec": { "type": ["number", "null"] },
+        "actualSec": { "type": ["number", "null"] },
+        "varianceSec": { "type": ["number", "null"], "description": "actual - estimated (positive = slower than expected)" },
+        "etaBasis": { "type": "string", "description": "suite-history | case-history | mixed | defaults" }
+      }
+    },
+
+    "summary": {
+      "type": "object",
+      "required": ["total", "passed", "failed", "skipped"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "skipped": { "type": "integer", "minimum": 0 },
+        "source": { "enum": ["structured", "output-parse", "exit-code"] }
+      }
+    },
+
+    "steps": {
+      "description": "One entry per CLI command executed (two for tool = both).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tool": { "type": "string" },
+          "command": { "type": "string" },
+          "exitCode": { "type": ["integer", "null"] },
+          "durationSec": { "type": "number" }
+        }
+      }
+    },
+
+    "cases": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/caseResult" }
+    },
+
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ts", "severity", "message"],
+        "properties": {
+          "ts": { "type": "string", "format": "date-time" },
+          "severity": { "enum": ["info", "warning", "error"] },
+          "label": { "type": "string" },
+          "message": { "type": "string" },
+          "source": { "type": "string" }
+        }
+      }
+    },
+
+    "logs": {
+      "description": "Tail of the log (capped). Full log lives in data/logs/<runId>.log.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ts", "message"],
+        "properties": {
+          "ts": { "type": "string", "format": "date-time" },
+          "level": { "enum": ["info", "stderr", "warning", "error", "system"] },
+          "source": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    },
+
+    "credential": {
+      "description": "Which credential was used. Never contains the password.",
+      "type": ["object", "null"],
+      "properties": {
+        "role": { "type": "string" },
+        "username": { "type": "string" },
+        "source": { "enum": ["pending", "dynamic", "baseline", "none"] },
+        "rotation": {
+          "type": ["object", "null"],
+          "properties": {
+            "attempted": { "type": "boolean" },
+            "confirmed": { "type": "boolean" },
+            "workbookUpdated": { "type": "boolean" },
+            "note": { "type": "string" }
+          }
+        }
+      }
+    },
+
+    "environment": {
+      "type": "object",
+      "properties": {
+        "baseUrl": { "type": "string" },
+        "machine": { "type": "string" },
+        "node": { "type": "string" },
+        "platform": { "type": "string" }
+      }
+    },
+
+    "reportPath": { "type": ["string", "null"] }
+  },
+
+  "$defs": {
+    "caseResult": {
+      "type": "object",
+      "required": ["caseId", "status"],
+      "properties": {
+        "caseId": { "type": "string" },
+        "name": { "type": "string" },
+        "tool": { "type": "string" },
+        "status": { "enum": ["passed", "failed", "skipped"] },
+        "durationMs": { "type": ["number", "null"] },
+        "estimatedMs": { "type": ["number", "null"] },
+        "inputs": {
+          "description": "Test input payload, e.g. name, phone, values. Sensitive keys are masked.",
+          "type": "object",
+          "additionalProperties": true,
+          "examples": [{ "name": "Test User One", "phone": "+10000000001", "password": "••••" }]
+        },
+        "negative": {
+          "description": "For negative tests: what error UI was expected and what actually appeared.",
+          "type": ["object", "null"],
+          "properties": {
+            "expectedError": { "type": "string" },
+            "matched": { "type": "boolean" },
+            "observedMessages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["kind", "text"],
+                "properties": {
+                  "kind": { "enum": ["toast", "modal", "popup", "inline", "alert", "snackbar", "native-dialog", "other"] },
+                  "text": { "type": "string" },
+                  "selector": { "type": "string" },
+                  "screenshot": { "type": "string", "description": "Relative path to a screenshot, if captured" }
+                }
+              }
+            }
+          }
+        },
+        "errorHandling": {
+          "description": "Recovery actions the test (or a human) took and what happened.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["action"],
+            "properties": {
+              "action": { "type": "string" },
+              "outcome": { "enum": ["recovered", "failed", "skipped", "n/a"] },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "error": {
+          "type": ["object", "null"],
+          "properties": {
+            "message": { "type": "string" },
+            "stack": { "type": "string" }
+          }
+        },
+        "attachments": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

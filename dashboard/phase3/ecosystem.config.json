@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "server": { "host": "127.0.0.1", "port": 3000 },
+  "paths": {
+    "workspaceRoot": "../..",
+    "historyDir": "./data/runs",
+    "logsDir": "./data/logs",
+    "reportsDir": "./data/reports",
+    "credentialWorkbook": "./data/credentials/master-credentials.xlsx",
+    "pendingCredentials": "./data/credentials/pending-rotations.json",
+    "credentialBackups": "./data/credentials/backups",
+    "statusFile": ""
+  },
+  "defaults": {
+    "perCaseEtaSec": 45,
+    "startupOverheadSec": 10,
+    "historyWindow": 10,
+    "maxLogLinesInRun": 3000,
+    "generateExcelAfterRun": true,
+    "runBothInParallel": false
+  },
+  "tools": {
+    "playwright": {
+      "label": "Playwright",
+      "progressPattern": "\\[(\\d+)\\/(\\d+)\\]",
+      "summaryPatterns": { "passed": "(\\d+) passed", "failed": "(\\d+) failed", "skipped": "(\\d+) skipped" }
+    },
+    "appium": {
+      "label": "Appium / Android",
+      "progressPattern": "\\[(\\d+)\\/(\\d+)\\]",
+      "summaryPatterns": { "passed": "(\\d+) pass(?:ed|ing)", "failed": "(\\d+) fail(?:ed|ing)", "skipped": "(\\d+) (?:skipped|pending)" }
+    },
+    "both": { "label": "Web + Android", "composite": ["playwright", "appium"] },
+    "k6": { "label": "k6", "progressPattern": "\\[(\\d+)\\/(\\d+)\\]", "summaryPatterns": {} }
+  },
+  "issuePatterns": [
+    { "label": "Timeout", "regex": "time(?:d)? ?out|timeout \\d+ms exceeded", "flags": "i", "severity": "error" },
+    { "label": "Element not found", "regex": "no such element|locator.*not found|waiting for locator", "flags": "i", "severity": "error" },
+    { "label": "Network failure", "regex": "ECONNREFUSED|ENOTFOUND|net::ERR_|socket hang up", "flags": "i", "severity": "error" },
+    { "label": "Device / session", "regex": "session not created|device offline|adb: device", "flags": "i", "severity": "error" },
+    { "label": "Threshold breached", "regex": "thresholds? on .* have been crossed|✗ http_req", "flags": "i", "severity": "error" },
+    { "label": "Slow step", "regex": "\\bWARN\\b|slow|took \\d{4,}ms", "flags": "i", "severity": "warning" },
+    { "label": "Retry", "regex": "retry #?\\d+|retrying", "flags": "i", "severity": "warning" }
+  ],
+  "projects": [
+    {
+      "id": "automation-ecosystem",
+      "name": "Automation Ecosystem",
+      "description": "Local Playwright suite; add mobile and performance mappings when their runners are configured",
+      "credentialSheet": "automation-ecosystem",
+      "suites": [
+        {
+          "id": "web-functional",
+          "name": "Web functional tests",
+          "allowedTools": ["playwright"],
+          "defaultEtaSec": 45,
+          "commands": { "playwright": "npx playwright test tests/web-functional --reporter=line,./dashboard/phase3/src/playwright-reporter.js" },
+          "cases": [
+            { "id": "web-functional-suite", "name": "Web functional suite", "estimatedSec": 45 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "local-sandbox",
+      "name": "Local Sandbox (simulated)",
+      "description": "Offline sample run for previewing the dashboard and report format",
+      "credentialSheet": "local-sandbox",
+      "suites": [
+        {
+          "id": "sample-workflow",
+          "name": "Sample form workflow",
+          "allowedTools": ["playwright"],
+          "defaultEtaSec": 12,
+          "commands": {
+            "playwright": "node dashboard/phase3/scripts/fake-suite.js --project local-sandbox --suite sample-workflow --tool playwright"
+          },
+          "cases": [
+            { "id": "sample-valid-form", "name": "Valid form accepts name and phone", "estimatedSec": 6, "testData": { "name": "Sample Person", "phone": "0000000000" } },
+            { "id": "sample-invalid-phone", "name": "Invalid phone shows an error message", "estimatedSec": 6, "negative": true, "expectedError": "Enter a valid phone number", "errorKind": "inline", "testData": { "name": "Sample Person", "phone": "123" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

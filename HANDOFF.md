@@ -131,5 +131,12 @@ BDL credentials are read from `projects/bdl-fleet-management/project-info.csv` (
 - Created `MILESTONE-UPDATE-ECOSYSTEM-THROUGH-2026-11-30.md` as a copy-ready cumulative summary of the test foundation, dashboard, local assistant, document/voice features, grounding, launcher, verification, constraints, and notable commits.
 - Exact next step: review the milestone wording and upload/copy it to the milestone documentation system.
 
+## Phase 3 Dashboard Refresh (2026-12-01)
+- Updated the Phase 3 dashboard UI with a four-screen workflow, launch slider, branch/Appium/ADB/lock status pills, filtered run views, grouped monitor issues, and refreshed Results actions. Added read-only `GET /api/system/status` in `dashboard/phase3/server/system-status.js`; it reports the Git branch, Appium port, ADB devices, runner/workbook lock, and a compact HANDOFF digest. It does not write `HANDOFF.md` or `shared-state/STATUS.json`.
+- Replaced root `package.json` and regenerated `package-lock.json`: WebdriverIO is 10.2.0, ExcelJS is 4.4.0, and the ExcelJS UUID override resolves to uuid 11.1.1. The manifest allow-lists EdgeDriver 8.0.0 and GeckoDriver 8.0.0; `npm install-scripts ls` reported no unreviewed install scripts.
+- Checks passed: dashboard JavaScript syntax checks; `npm ls exceljs webdriverio uuid --all`; `npx playwright test --list` (33 tests); `npm run dashboard:smoke` (two structured sample cases, workbook/report/export and empty-credential handling); and live `/api/config` plus `/api/system/status` probes. The status endpoint returned branch `p3`, Appium stopped, ADB unavailable in this environment, and free runner/workbook locks. The temporary dashboard server was stopped after probing.
+- `npm audit` reports four moderate `minimatch` findings through WebdriverIO's `archiver` dependency chain. npm only offers a breaking WebdriverIO downgrade through `npm audit fix --force`; no force fix was run. Install also warned that local Node v24.20.0 is below WebdriverIO 10.2.0's declared v24.22.1 minimum; Playwright discovery and the Phase 3 smoke test still passed.
+- Browser rendering and the five interactive checks have **not** been confirmed yet. Exact next step: run `npm run dashboard`, open `http://127.0.0.1:3000`, and report the five requested UI checks (status pills, launch slider/recent scenario, Runner estimate/pie scopes, live monitor filters/Stop, Results filters/exports/report). Then update this checkpoint with the result if changes are needed.
+
 
 

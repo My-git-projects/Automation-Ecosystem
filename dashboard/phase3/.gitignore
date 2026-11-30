@@ -1,0 +1,7 @@
+node_modules/
+data/runs/
+data/logs/
+data/credentials/
+reports/
+shared-state/STATUS.json
+*.tmp

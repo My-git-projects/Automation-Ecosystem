@@ -1,0 +1,20 @@
+{
+  "name": "local-test-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first test automation dashboard, Excel reporting and credential sync layer (Playwright / Appium / k6).",
+  "main": "server/server.js",
+  "scripts": {
+    "dashboard:local": "node server/server.js",
+    "sample:credentials": "node scripts/create-sample-credentials.js",
+    "report:last": "node scripts/report-last-run.js",
+    "smoke": "node scripts/smoke-test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2"
+  }
+}
