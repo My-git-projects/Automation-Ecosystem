@@ -19,13 +19,15 @@ from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Optional
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import file_parser  # noqa: E402
 import tools  # noqa: E402
+import voice  # noqa: E402
+import voice_listener  # noqa: E402
 
 BASE_DIR = Path(__file__).resolve().parent
 INDEX_HTML = BASE_DIR / "static" / "index.html"
@@ -83,6 +85,16 @@ class ChatRequest(BaseModel):
     quick_action: Optional[str] = None
     project: Optional[str] = "all"
     file_ids: List[str] = Field(default_factory=list)
+    voice_input: bool = False
+    confirmed_voice_tools: List[str] = Field(default_factory=list)
+
+
+class WakeRequest(BaseModel):
+    enabled: bool
+
+
+class VoiceSpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1800)
 
 
 class OllamaError(Exception):
@@ -282,6 +294,10 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
             yield {"type": "error", "message": f"Unknown quick action '{req.quick_action}'"}
             return
         args = dict(qa["args"])
+        if req.voice_input and qa["tool"] in {"run_test_suite", "append_note"} and qa["tool"] not in req.confirmed_voice_tools:
+            yield {"type": "confirmation_required", "name": qa["tool"], "args": args}
+            yield {"type": "done"}
+            return
         if req.quick_action == "summarize_last_run":
             ids = {p["id"] for p in _catalog_projects()}
             args["project"] = req.project if req.project in ids else "all"
@@ -345,10 +361,15 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                     break
 
                 messages.append({"role": "assistant", "content": "".join(text_parts), "tool_calls": calls})
+                confirmation_pending = False
                 for i, call in enumerate(calls[:2]):
                     fn = call.get("function") or {}
                     name = str(fn.get("name", ""))
                     args = _parse_args(fn.get("arguments"))
+                    if req.voice_input and name in {"run_test_suite", "append_note"} and name not in req.confirmed_voice_tools:
+                        yield {"type": "confirmation_required", "name": name, "args": args}
+                        confirmation_pending = True
+                        break
                     tool_result: Dict[str, Any] = {}
                     async for ev in _exec_tool(f"t{round_no}-{i}", name, args):
                         yield ev
@@ -357,6 +378,8 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                     messages.append(
                         {"role": "tool", "tool_name": name, "content": json.dumps(tool_result, ensure_ascii=False)}
                     )
+                if confirmation_pending:
+                    break
         yield {"type": "done"}
     except httpx.ConnectError:
         yield {"type": "error", "message": f"Cannot reach Ollama at {OLLAMA_URL}. Is `ollama serve` running?"}
@@ -416,6 +439,8 @@ async def health() -> Dict[str, Any]:
         "think": THINK,
         "file_budget_tokens": int(FILE_BUDGET_CHARS / CHARS_PER_TOKEN),
         **devices,
+        "voice": voice.status(),
+        "wake_listener": voice_listener.listener.snapshot(),
     }
 
 
@@ -501,6 +526,58 @@ async def delete_upload(file_id: str) -> Dict[str, Any]:
     if FILES.pop(file_id, None) is None:
         raise HTTPException(404, "No such attached file.")
     return {"ok": True, "id": file_id}
+
+
+@app.post("/voice/transcribe")
+async def transcribe_voice(request: Request, filename: str = Query("voice.webm", max_length=100)) -> Dict[str, Any]:
+    """Transcribe a raw browser MediaRecorder body; the model is lazy-loaded on CPU int8."""
+    limit = 20 * 1024 * 1024
+    audio = bytearray()
+    async for chunk in request.stream():
+        audio.extend(chunk)
+        if len(audio) > limit:
+            raise HTTPException(413, "Voice recording exceeds the 20 MB limit.")
+    try:
+        return await asyncio.to_thread(voice.transcribe_bytes, bytes(audio), filename)
+    except voice.VoiceUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(503, f"Speech recognition failed ({type(exc).__name__}).") from exc
+
+
+@app.post("/voice/speak")
+async def speak_voice(req: VoiceSpeakRequest) -> Response:
+    try:
+        audio = await asyncio.to_thread(voice.synthesize, req.text)
+    except voice.VoiceUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/voice/wake")
+async def control_wake_word(req: WakeRequest) -> Dict[str, Any]:
+    if req.enabled:
+        state = voice_listener.listener.start()
+    else:
+        state = voice_listener.listener.stop()
+    return {"wake_listener": state, "voice": voice.status()}
+
+
+@app.websocket("/ws/voice")
+async def voice_status_socket(websocket: WebSocket) -> None:
+    await websocket.accept()
+    try:
+        while True:
+            await websocket.send_json({"type": "voice_status", "voice": voice.status(), "wake_listener": voice_listener.listener.snapshot()})
+            await asyncio.sleep(1)
+    except WebSocketDisconnect:
+        return
+    except Exception:
+        return
 
 
 if __name__ == "__main__":

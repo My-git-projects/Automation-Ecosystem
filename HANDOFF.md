@@ -6,7 +6,8 @@
 
 ## Phase Summary
 - **Phase 1 (functional automation + analytics dashboard): COMPLETE as of this snapshot.**
-- **Phase 2A (local assistant chatbox, `assistant/`): implementation checkpoint on branch `dev-p2`; see the current session update below.**
+- **Phase 2A (local assistant chatbox): COMPLETE on `dev-p2`.**
+- **Phase 2B (local voice input and TTS): implementation checkpoint on `dev-p2`; live hardware checks remain.**
 
 ## Phase 2A — Assistant Checkpoint (2026-11-30)
 - Reviewed `assistant/server.py`, `assistant/tools.py`, `assistant/file_parser.py`, `assistant/requirements.txt`, and `assistant/static/index.html`.
@@ -17,6 +18,23 @@
 - Live verification limitation: this environment denied local socket binding on port 8765. The assistant server did not become reachable, and the FastAPI TestClient did not complete in this Python environment. Therefore the Start Dashboard UI-idle behavior and HTTP upload/delete round trip are **not confirmed** here.
 - Exact next step: from the assistant folder, run `.venv/Scripts/python.exe server.py`, open `http://127.0.0.1:8765`, click **Start Dashboard** and confirm the composer returns to **Send**, then attach and remove a small `.txt` file. Confirm the dashboard at `http://localhost:3000`.
 
+## Phase 2B — Local Voice Checkpoint (2026-11-30)
+- Added optional CPU-only voice services in `assistant/voice.py`: faster-whisper `base` with `device="cpu"`, `compute_type="int8"`; Piper TTS via a local subprocess and configured `.onnx` model; and microphone/package health checks that do not load voice models during server startup.
+- Added opt-in wake-word listener in `assistant/voice_listener.py` using openWakeWord ONNX, 16 kHz microphone frames, energy cutoff and silence timeout. Default wake word is `hey_jarvis`; custom model and Piper paths are configurable through `assistant/projects.json` or environment variables.
+- Added `POST /voice/transcribe`, `POST /voice/speak`, `POST /voice/wake`, and `WS /ws/voice`. Voice-triggered `run_test_suite` and `append_note` tool calls return a confirmation request and wait for the UI confirmation before execution.
+- UI has Mic recording/transcription, Wake Word on/off, Voice Reply mute/unmute, status indicators, transcript insertion, and wake transcript forwarding to chat.
+- Modified files: `assistant/voice.py`, `assistant/voice_listener.py`, `assistant/server.py`, `assistant/static/index.html`, `assistant/requirements.txt`, `assistant/projects.json`, `HANDOFF.md`, `shared-state/STATUS.json`.
+- Dependency audit: `pip check` reports no broken installed packages. The existing venv has FastAPI, Uvicorn, HTTPX and Pydantic, but lacks pypdf/openpyxl/python-docx/xlrd and all new voice packages. `pip install --dry-run -r assistant/requirements.txt` could not reach PyPI because DNS/network access is unavailable; install has not been completed.
+- Checks passed: Python syntax compilation for assistant server/tools/parser/voice/listener; assistant module import with optional voice packages missing; voice health shows missing mic/STT/Piper cleanly; registered voice route inspection; frontend JavaScript syntax check.
+- Not confirmed: a live server HTTP startup and mic/audio round trip. This environment denies local socket access, so the app could not be reached on 127.0.0.1:8765. No physical microphone, wake model or Piper voice model is configured here.
+- Setup on the local PC (PowerShell):
+  1. `cd D:\Automation-Ecosystem\assistant`
+  2. `D:\Automation-Ecosystem\assistant\.venv\Scripts\python.exe -m pip install -r requirements.txt`
+  3. Optional custom wake model: `$env:ASSISTANT_WAKE_MODEL = 'D:\Automation-Ecosystem\assistant\models\hey_test_agent.onnx'`; set `$env:ASSISTANT_WAKE_WORD` to its displayed name. Default is `hey_jarvis`.
+  4. Download a Piper `.onnx` voice and its matching `.onnx.json`, then set `$env:PIPER_MODEL = 'D:\path\to\voice.onnx'`.
+  5. Run `D:\Automation-Ecosystem\assistant\.venv\Scripts\python.exe server.py`, then open `http://127.0.0.1:8765`.
+- Check `/api/health` for voice and hardware availability; the UI WebSocket status is `/ws/voice`. Test Mic, Wake Word and Voice Reply independently. PTT fills the composer for review; wake-word transcripts are sent to chat. A voice request to run tests or append a note prompts for confirmation first.
+- Exact next step: install the requirements on the local machine, set the Piper model path, launch the server and test Mic once; then turn on Wake Word and confirm both transcription and protected-tool confirmation on the actual microphone.
 ## Phase 1 — What Exists
 
 ### Test suites (Playwright Test, TypeScript)
@@ -62,13 +80,12 @@ BDL credentials are read from `projects/bdl-fleet-management/project-info.csv` (
 - `CHANGELOG.md`, `MILESTONE-DASHBOARD-UPDATE.md` document the dashboard work.
 
 ## Next Steps
-- [x] Phase 2A: implement the assistant workspace, status/project context, upload UI, abort-safe streaming, and checkpoint on `dev-p2`.
-- [ ] User: perform the live local server, dashboard-idle, and sample upload/remove check (exact steps above).
-- [ ] Decide on the smoke-check failure (heading assertion vs. example.com markup; webkit SSL) before treating it as a regression.
-- [ ] Preview the dashboard against a fresh report.
+- [x] Phase 2A assistant workspace committed on `dev-p2`.
+- [x] Phase 2B voice endpoints, UI controls, CPU-only model configuration, and voice safety confirmation implemented and committed on `dev-p2`.
+- [ ] Install assistant requirements on the local PC and configure Piper voice/custom wake-word models (instructions above).
+- [ ] Run live microphone, wake-word and Piper playback checks on the laptop.
+- [ ] Resolve the existing example.com smoke-check baseline and preview the analytics dashboard.
 - [ ] Verify an Android device via Mobile MCP / `adb devices` when available.
-- [ ] Create `tests/e2e-cross-platform/web-android-sync.spec.ts`.
-- [ ] Fill `bdl_email` / `bdl_password` in `projects/bdl-fleet-management/project-info.csv` if still blank.
 ## Blockers
 - Claude (filesystem MCP) cannot run git, PowerShell, Appium, or tests; those must be run by the user.
 - This execution environment denies local socket binding, so assistant-server startup, dashboard serving, and live HTTP upload verification were not confirmed here.

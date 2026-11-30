@@ -6,3 +6,8 @@ pypdf
 openpyxl
 python-docx
 xlrd
+faster-whisper
+openwakeword
+sounddevice
+numpy
+piper-tts

@@ -41,6 +41,12 @@
     "sample_seconds": 2,
     "idle_cpu_ms_threshold": 150
   },
+  "voice": {
+    "wake_word": "hey_jarvis",
+    "wake_model": "",
+    "piper_model": "",
+    "piper_executable": ""
+  },
   "limits": {
     "max_tool_result_chars": 2500,
     "max_failures_listed": 8,
