@@ -34,7 +34,8 @@ class DashboardReporter {
       message: error.message || String(error),
       stack: error.stack || '',
     }));
-    const testPath = (test.titlePath || []).join(' ');
+    const titlePath = typeof test.titlePath === 'function' ? test.titlePath() : test.titlePath;
+    const testPath = Array.isArray(titlePath) ? titlePath.join(' ') : '';
     const name = test.title || testPath || 'Unnamed test';
 
     recordCase({

@@ -138,5 +138,10 @@ BDL credentials are read from `projects/bdl-fleet-management/project-info.csv` (
 - `npm audit` reports four moderate `minimatch` findings through WebdriverIO's `archiver` dependency chain. npm only offers a breaking WebdriverIO downgrade through `npm audit fix --force`; no force fix was run. Install also warned that local Node v24.20.0 is below WebdriverIO 10.2.0's declared v24.22.1 minimum; Playwright discovery and the Phase 3 smoke test still passed.
 - Browser rendering and the five interactive checks have **not** been confirmed yet. Exact next step: run `npm run dashboard`, open `http://127.0.0.1:3000`, and report the five requested UI checks (status pills, launch slider/recent scenario, Runner estimate/pie scopes, live monitor filters/Stop, Results filters/exports/report). Then update this checkpoint with the result if changes are needed.
 
+## Phase 3 Latest Run Review (2026-12-01)
+- The newest saved dashboard run (`run-20261201-010041-c745`) was **failed**: three browser executions failed for the existing `example.com` smoke check (Chromium/Firefox could not find the expected heading; WebKit hit an SSL certificate error). It ran about 26 seconds against a 22-second estimate. A blank local credential sheet also produced a non-blocking warning.
+- The run exposed a Playwright reporter bug: `TestCase.titlePath` is callable, but the reporter treated it as an array, producing `TypeError` and omitting structured case records. Fixed `dashboard/phase3/src/playwright-reporter.js` to support the callable API; syntax and a structured-record check passed, as did `npm run dashboard:smoke`. The failed historical run predates this fix; the real browser suite has not been rerun.
+- Exact next step: after the user completes the five dashboard browser checks, rerun the web-functional suite when the external `example.com` route is healthy and confirm the Results screen contains structured case details.
+
 
 
