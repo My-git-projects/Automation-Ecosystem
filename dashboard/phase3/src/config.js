@@ -5,6 +5,7 @@
  */
 const path = require('path');
 const { readJson, resolveFrom } = require('./lib/fs-safe');
+const { normalizeEnvironment, resolveStoragePaths, projectAllowed } = require('./environment');
 
 const DEFAULTS = {
   perCaseEtaSec: 45,
@@ -25,7 +26,7 @@ function compileRegex(source, flags = '', warnings, where) {
   }
 }
 
-function loadConfig(configPath) {
+function loadConfig(configPath, options = {}) {
   const abs = path.resolve(configPath);
   const raw = readJson(abs, null);
   if (!raw) throw new Error(`Config not found or not valid JSON: ${abs}`);
@@ -33,23 +34,24 @@ function loadConfig(configPath) {
   const baseDir = path.dirname(abs);
   const p = raw.paths || {};
   const warnings = [];
+  const environment = normalizeEnvironment(options.environmentName || process.env.ECOSYSTEM_ENV || (raw.environments && raw.environments.default) || 'dev');
+  const storagePaths = resolveStoragePaths(baseDir, p, environment);
+  const serverRaw = raw.server || {};
+  const port = Number(process.env.DASHBOARD_PORT || serverRaw.port || 4600);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`Invalid dashboard port "${process.env.DASHBOARD_PORT || serverRaw.port}". Use a number from 1 to 65535.`);
 
   const cfg = {
     ...raw,
     _configPath: abs,
     _baseDir: baseDir,
-    server: { host: '127.0.0.1', port: 4600, ...(raw.server || {}) },
-    defaults: { ...DEFAULTS, ...(raw.defaults || {}) },
-    paths: {
-      workspaceRoot: resolveFrom(baseDir, p.workspaceRoot || '.'),
-      historyDir: resolveFrom(baseDir, p.historyDir || './data/runs'),
-      logsDir: resolveFrom(baseDir, p.logsDir || './data/logs'),
-      reportsDir: resolveFrom(baseDir, p.reportsDir || './reports'),
-      credentialWorkbook: resolveFrom(baseDir, p.credentialWorkbook || './data/credentials/master-credentials.xlsx'),
-      pendingCredentials: resolveFrom(baseDir, p.pendingCredentials || './data/credentials/pending-rotations.json'),
-      credentialBackups: resolveFrom(baseDir, p.credentialBackups || './data/credentials/backups'),
-      statusFile: resolveFrom(baseDir, p.statusFile || './shared-state/STATUS.json'),
+    environment,
+    server: {
+      host: process.env.DASHBOARD_HOST || serverRaw.host || '0.0.0.0',
+      port,
+      preferredLanIp: process.env.DASHBOARD_LAN_IP || serverRaw.lanIp || '',
     },
+    defaults: { ...DEFAULTS, ...(raw.defaults || {}) },
+    paths: storagePaths,
     tools: raw.tools || {},
     projects: Array.isArray(raw.projects) ? raw.projects : [],
   };
@@ -127,6 +129,7 @@ function isFullSuite(suite, caseIds) {
 function validateSelection(cfg, sel = {}) {
   const project = findProject(cfg, sel.projectId);
   if (!project) return { ok: false, error: `Unknown project "${sel.projectId}".` };
+  if (!projectAllowed(project, cfg.environment)) return { ok: false, error: `Project "${project.id}" is not enabled for the ${cfg.environment.name} environment.` };
   const suite = findSuite(cfg, sel.projectId, sel.suiteId);
   if (!suite) return { ok: false, error: `Unknown suite "${sel.suiteId}" in project "${project.id}".` };
   if (!(suite.allowedTools || []).includes(sel.tool)) {

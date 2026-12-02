@@ -1,2 +1,3 @@
 Project,Folder,Type,Status,Base URL,Notes
 bdl-fleet-management,bdl-fleet-management,Web + API,Active,https://bdl-frontend-omega.vercel.app,Login and Master Data specs in tests/
+pulse-admin-press2india,pulse-admin-press2india,Web + API,Setup,http://staging-pulse-admin.press2india.com:3031,Staging UI origin; auth route is /auth/jwt/login

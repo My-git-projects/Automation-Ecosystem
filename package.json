@@ -9,7 +9,13 @@
     "dashboard": "node dashboard/phase3/server/server.js",
     "dashboard:phase1": "npx serve dashboard -l 3000",
     "sample:credentials": "node dashboard/phase3/scripts/create-sample-credentials.js",
-    "dashboard:smoke": "node dashboard/phase3/scripts/smoke-test.js"
+    "dashboard:smoke": "node dashboard/phase3/scripts/smoke-test.js",
+    "dashboard:lan": "node dashboard/phase3/server/server.js --lan",
+    "dashboard:verify": "node dashboard/phase3/scripts/verify-ui.js",
+    "environment:status": "node dashboard/phase3/scripts/environment-maintenance.js status",
+    "environment:reset": "node dashboard/phase3/scripts/environment-maintenance.js reset-dev-test",
+    "environment:init-prod": "node dashboard/phase3/scripts/environment-maintenance.js init-prod",
+    "environment:scrub-prod": "node dashboard/phase3/scripts/environment-maintenance.js scrub-prod"
   },
   "keywords": [],
   "type": "commonjs",

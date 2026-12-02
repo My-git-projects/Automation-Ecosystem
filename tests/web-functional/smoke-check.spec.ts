@@ -1,7 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
-test('example.com displays the Example Domain heading', async ({ page }) => {
+test('example.com uses the Example Domain title', async ({ page, browserName }) => {
+  test.skip(
+    browserName === 'webkit' && process.platform === 'win32',
+    'WebKit on Windows ignores the Windows certificate store, so HTTPS interception (antivirus/proxy) fails certificate validation.'
+  );
   await page.goto('https://example.com');
-
-  await expect(page.getByRole('heading', { name: 'Example Domain' })).toBeVisible();
+  await expect(page).toHaveTitle('Example Domain');
 });

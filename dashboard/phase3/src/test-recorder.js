@@ -18,7 +18,7 @@
  */
 const fs = require('fs');
 
-const SENSITIVE_KEY = /pass(word)?|pwd|secret|token|otp|pin|cvv|card.?number|api.?key/i;
+const SENSITIVE_KEY = /pass(word)?|pwd|secret|token|otp|pin|cvv|card.?number|api.?key|email|e-mail|phone|mobile|contact/i;
 
 function maskInputs(obj) {
   if (!obj || typeof obj !== 'object') return obj;

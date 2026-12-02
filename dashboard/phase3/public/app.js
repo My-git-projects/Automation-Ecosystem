@@ -54,9 +54,17 @@
     document.querySelectorAll('.tabs a').forEach((a) => {
       if (a.dataset.screen === screen) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
+    // On narrow phones the tab row scrolls sideways: keep the active tab in view.
+    const tabs = document.querySelector('.tabs');
+    const active = tabs.querySelector('[aria-current="page"]');
+    if (active && tabs.scrollWidth > tabs.clientWidth) {
+      const tr = tabs.getBoundingClientRect();
+      const ar = active.getBoundingClientRect();
+      if (ar.left < tr.left || ar.right > tr.right) tabs.scrollTo({ left: Math.max(0, tabs.scrollLeft + ar.left - tr.left - 8), behavior: 'smooth' });
+    }
     if (screen === 'overview') loadOverview();
-    if (screen === 'configure') refreshPreview();
-    if (screen === 'results') loadHistory();
+    if (screen === 'configure') { runnerCtx.key = null; loadRunnerContext(); refreshPreview(); }
+    if (screen === 'results') { $('#f-project').value = $('#hdr-project').value; loadHistory(); }
   }
   window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 
@@ -100,78 +108,221 @@
     }
   }
 
+  // ---------------------------------------------------------- app bar: greeting, clock, project, refresh
+  const greeting = (d = new Date()) => {
+    const h = d.getHours();
+    return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  };
+  function tickClock() {
+    const now = new Date();
+    $('#hdr-greet').textContent = greeting(now);
+    $('#hdr-time').textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    $('#hdr-date').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    $('#ov-greeting').textContent = `${greeting(now)}.`;
+  }
+  $('#btn-refresh').addEventListener('click', () => {
+    loadSystemStatus();
+    show(location.hash.slice(1) || 'overview');
+  });
+
   // ---------------------------------------------------------- overview
-  let overviewData = null;
+  const SHORT_TOOL = { playwright: 'Playwright', appium: 'Mobile', both: 'Both', k6: 'k6' };
+  const overview = { all: [], rows: [], recentScenarios: [], details: new Map(), cycles: new Map(), token: 0 };
+
+  function renderToolSegment() {
+    const tools = [['', 'All tools'], ...Object.keys(state.config.tools).map((id) => [id, SHORT_TOOL[id] || toolLabel(id)])];
+    $('#ov-tool').innerHTML = tools.map(([id, label], i) =>
+      `<label title="${esc(id ? toolLabel(id) : 'All tools')}"><input type="radio" name="ov-tool" value="${esc(id)}" ${i === 0 ? 'checked' : ''}>${esc(label)}</label>`).join('');
+  }
+
+  function overviewParams() {
+    const p = new URLSearchParams();
+    const project = $('#hdr-project').value;
+    const tool = (document.querySelector('input[name="ov-tool"]:checked') || {}).value || '';
+    const days = Number($('#ov-period').value);
+    const q = $('#ov-q').value.trim();
+    if (project) p.set('projectId', project);
+    if (tool) p.set('tool', tool);
+    if (days) p.set('from', new Date(Date.now() - days * 86400000).toISOString().slice(0, 10));
+    if (q) p.set('q', q);
+    return p;
+  }
+
+  /** Initial / Retest / Rerun label per run, from the full history (oldest first). */
+  function computeCycles(all) {
+    const seen = new Map();
+    const out = new Map();
+    for (const r of [...all].reverse()) {
+      const key = `${r.projectId}|${r.suiteId}|${r.tool}`;
+      const prev = seen.get(key);
+      out.set(r.runId, !prev ? 'initial' : ['failed', 'error'].includes(prev.status) ? 'retest' : 'rerun');
+      seen.set(key, { status: r.status, n: (prev ? prev.n : 0) + 1 });
+    }
+    return out;
+  }
 
   async function loadOverview() {
     try {
       const [ov, hist] = await Promise.all([api('/api/overview'), api('/api/history')]);
-      overviewData = { ...ov, history: hist.rows };
-      renderOverview();
+      overview.all = hist.rows;
+      overview.recentScenarios = ov.recentScenarios;
+      overview.cycles = computeCycles(hist.rows);
+      const last = hist.rows[0];
+      if (last && !state.lastSelection) state.lastSelection = { projectId: last.projectId, suiteId: last.suiteId, tool: last.tool, caseIds: [] };
+      await refreshOverviewView();
     } catch (err) {
-      $('#kpi-total').textContent = '!';
-      $('#kpi-total-foot').textContent = err.message;
+      $('#ov-in-view').textContent = err.message;
     }
   }
 
+  let ovTimer;
+  const queueOverview = () => { clearTimeout(ovTimer); ovTimer = setTimeout(refreshOverviewView, 180); };
+  $('#hdr-project').addEventListener('change', () => { if (!$('#screen-overview').hidden) refreshOverviewView(); });
+  $('#ov-period').addEventListener('change', refreshOverviewView);
+  $('#ov-q').addEventListener('input', queueOverview);
+  $('#ov-tool').addEventListener('change', refreshOverviewView);
+
+  async function refreshOverviewView() {
+    const p = overviewParams();
+    const { rows } = [...p.keys()].length ? await api(`/api/history?${p}`) : { rows: overview.all };
+    overview.rows = rows;
+    renderOverview();
+  }
+
   function renderOverview() {
-    const { stats, recentScenarios, history } = overviewData;
+    const rows = overview.rows;
+    const all = overview.all;
+    const t = rows.reduce((a, r) => ({ total: a.total + r.total, passed: a.passed + r.passed, failed: a.failed + r.failed, skipped: a.skipped + r.skipped }),
+      { total: 0, passed: 0, failed: 0, skipped: 0 });
+    const stopped = rows.filter((r) => r.status === 'stopped' || r.status === 'error').length;
 
-    // KPIs
-    $('#kpi-total').textContent = stats.totalRunsAllTime;
-    $('#kpi-total-foot').textContent = `${plural(stats.runs, 'run')} in the last ${stats.windowDays} days · ${plural(stats.failedRuns, 'failed run')}`;
-    const ct = stats.caseTotals;
-    $('#kpi-rate').textContent = stats.passRate === null ? '–' : `${stats.passRate}%`;
-    $('#kpi-rate-bar').outerHTML = `<div id="kpi-rate-bar">${ratioBar(ct.passed, ct.failed, ct.skipped)}</div>`;
-    $('#kpi-rate-foot').textContent = `${ct.passed} passed · ${ct.failed} failed · ${ct.skipped} skipped (cases, ${stats.windowDays} days)`;
-    const recent = history.slice(0, 12).reverse();
-    $('#kpi-ticks').innerHTML = recent.length
-      ? recent.map((r) => `<a href="#results" class="${esc(r.status)}" title="${esc(`${fmtDate(r.startedAt)} · ${r.suiteName} · ${r.status}`)}" aria-label="${esc(r.status)} run"></a>`).join('')
-      : '<span class="empty">No runs yet</span>';
-    const last = history[0];
-    $('#kpi-ticks-foot').innerHTML = last ? `Latest: ${statusPill(last.status)} ${esc(daysAgo(last.startedAt))}` : 'Runs appear here as they finish.';
+    // Source badge: be honest about what the numbers are built from.
+    const badge = $('#ov-source');
+    if (!all.length) { badge.className = 'badge-soft'; badge.textContent = 'No runs yet'; }
+    else if (all.every((r) => r.projectId === 'sandbox')) { badge.className = 'badge-soft'; badge.textContent = 'Sandbox data'; }
+    else { badge.className = 'badge-soft blue'; badge.textContent = 'Local history'; }
 
-    // Launch context
-    const r = stats.lastRun;
-    if (r && !state.lastSelection) state.lastSelection = { projectId: r.projectId, suiteId: r.suiteId, tool: r.tool, caseIds: [] };
-    $('#launch-context').textContent = r
-      ? `Opens the runner with your last selection: ${r.projectName} / ${r.suiteName} with ${toolLabel(r.tool)}.`
-      : 'Opens the runner so you can choose a project, suite and tool.';
+    // Outcome cards
+    $('#o-total').textContent = t.total;
+    $('#o-total-foot').textContent = rows.length ? `Across ${plural(rows.length, 'run')}` : 'In the selected view';
+    $('#o-pass').textContent = t.passed;
+    $('#o-pass-foot').textContent = t.total ? `${Math.round((t.passed / t.total) * 100)}% pass rate` : 'No cases in view';
+    $('#o-fail').textContent = t.failed;
+    $('#o-fail-foot').textContent = t.failed ? 'Require investigation' : 'Nothing failing';
+    $('#o-review').textContent = t.skipped;
+    $('#o-review-foot').textContent = stopped ? `Skipped cases · ${plural(stopped, 'stopped run')}` : 'Skipped or unclear outcome';
+    $('#ov-in-view').textContent = `${plural(t.total, 'case')} in view`;
 
-    // Most recently integrated
-    $('#ov-recent-meta').textContent = recentScenarios.length ? plural(recentScenarios.length, 'scenario') : '';
-    $('#ov-recent').innerHTML = recentScenarios.length ? recentScenarios.map((c, i) => {
+    // Hero: latest run + launch context
+    const latest = rows[0];
+    $('#ov-latest').innerHTML = latest
+      ? `<span class="dot ${esc(latest.status)}"></span><span>Latest run ${fmtDate(latest.startedAt)}</span>`
+      : '<span class="dot"></span><span>No runs in this view</span>';
+    const lastAll = all[0];
+    $('#launch-context').textContent = state.live && state.live.status === 'running'
+      ? 'A run is in progress. Slide to open the live monitor.'
+      : lastAll ? `Opens the runner with your last selection: ${lastAll.projectName} / ${lastAll.suiteName} with ${toolLabel(lastAll.tool)}.`
+        : 'Opens the runner so you can choose a project, suite and tool.';
+
+    // Runs and retests
+    const recent = rows.slice(0, 16).reverse();
+    $('#ov-ticks').innerHTML = recent.map((r) =>
+      `<a href="#results" class="${esc(r.status)}" title="${esc(`${fmtDate(r.startedAt)} · ${r.suiteName} · ${r.status}`)}" aria-label="${esc(r.status)} run"></a>`).join('');
+    const CYCLE = { initial: 'Initial', retest: 'Retest', rerun: 'Rerun' };
+    $('#ov-runs').innerHTML = rows.length ? rows.slice(0, 6).map((r) => {
+      const cyc = overview.cycles.get(r.runId) || 'initial';
+      return `<li>
+        <span class="run-bar ${esc(r.status)}"></span>
+        <div><span class="run-title">${esc(r.projectName)} / ${esc(r.suiteName)}</span><span class="cycle ${cyc}">${CYCLE[cyc]}</span>
+          <span class="run-meta2">${esc(toolLabel(r.tool))} · ${plural(r.total, 'case')} · ${fmtDuration(r.actualSec)}</span></div>
+        <div class="run-right"><div class="counts"><span class="p">${r.passed}<small>pass</small></span><span class="f">${r.failed}<small>fail</small></span><span class="s">${r.skipped}<small>review</small></span></div>
+          <time datetime="${esc(r.startedAt)}">${fmtDate(r.startedAt)}</time></div>
+      </li>`;
+    }).join('') : '<li class="empty">No runs match this view. Widen the period or clear the search.</li>';
+
+    renderConcerns(rows);
+    renderRecentScenarios();
+    renderLatestRun(latest);
+    renderHandoff();
+  }
+
+  /** Pull issue details for the most recent runs that raised any. */
+  async function renderConcerns(rows) {
+    const token = ++overview.token;
+    const withIssues = rows.filter((r) => r.issueCount > 0);
+    const total = withIssues.reduce((a, r) => a + r.issueCount, 0);
+    const badge = $('#ov-concern-count');
+    badge.textContent = String(total);
+    badge.className = `count-badge ${total ? '' : 'zero'}`;
+    const list = $('#ov-concerns');
+    if (!withIssues.length) { list.innerHTML = '<li class="empty">No concerns raised in this view.</li>'; return; }
+
+    const targets = withIssues.slice(0, 5);
+    await Promise.all(targets.filter((r) => !overview.details.has(r.runId)).map(async (r) => {
+      try { overview.details.set(r.runId, (await api(`/api/runs/${encodeURIComponent(r.runId)}`)).issues || []); } catch { overview.details.set(r.runId, []); }
+    }));
+    if (token !== overview.token) return; // a newer render started
+
+    // Group repeats (e.g. the same timeout across runs) so the panel stays short.
+    const groups = new Map();
+    for (const r of targets) {
+      for (const i of overview.details.get(r.runId) || []) {
+        const key = `${i.severity}|${i.label || i.severity}`;
+        const g = groups.get(key) || { label: i.label || i.severity, severity: i.severity, count: 0, latest: null, runs: new Set() };
+        g.count += 1;
+        g.runs.add(r.runId);
+        if (!g.latest || String(i.ts) > String(g.latest.ts)) g.latest = { ...i, run: r };
+        groups.set(key, g);
+      }
+    }
+    const sorted = [...groups.values()].sort((a, b) => (a.severity === 'error' ? 0 : 1) - (b.severity === 'error' ? 0 : 1) || b.count - a.count);
+    list.innerHTML = sorted.slice(0, 5).map((g) => `<li>
+        <span class="sev-dot ${esc(g.severity)}"></span>
+        <div><span class="c-label">${esc(g.label)}</span>${g.count > 1 ? `<span class="c-count">×${g.count}</span>` : ''}
+          <span class="c-msg" title="${esc(g.latest.message)}">${esc(g.latest.message)}</span>
+          <span class="c-where">${g.runs.size > 1 ? `${g.runs.size} runs · latest ` : ''}${esc(g.latest.run.suiteName)} · ${esc(toolLabel(g.latest.run.tool))} · ${fmtDate(g.latest.ts || g.latest.run.startedAt)}</span></div>
+      </li>`).join('') + (sorted.length > 5 || withIssues.length > targets.length ? '<li class="empty"><a href="#results">See every run in the Results sheet</a></li>' : '');
+  }
+
+  function renderRecentScenarios() {
+    const project = $('#hdr-project').value;
+    const q = $('#ov-q').value.trim().toLowerCase();
+    const list = overview.recentScenarios.filter((c) =>
+      (!project || c.projectId === project) && (!q || `${c.name} ${c.suiteName}`.toLowerCase().includes(q)));
+    $('#ov-recent-meta').textContent = list.length ? plural(list.length, 'scenario') : '';
+    $('#ov-recent').innerHTML = list.length ? list.map((c) => {
       const fresh = (Date.now() - Date.parse(c.addedAt)) / 86400000 <= 3;
+      const idx = overview.recentScenarios.indexOf(c);
       return `<li>
         <div><span class="sc-name">${esc(c.name)}</span>${c.negative ? '<span class="tag neg">negative</span>' : ''}
           <span class="sc-meta">${esc(c.projectName)} / ${esc(c.suiteName)}</span></div>
         <div class="sc-right">
           <span class="sc-date">${fresh ? '<span class="sc-new">New · </span>' : ''}${esc(c.addedAt)}</span>
-          <button class="load-btn" data-load="${i}" title="Load this scenario into the runner">Load</button>
+          <button class="load-btn" data-load="${idx}" title="Load this scenario into the runner">Load</button>
         </div></li>`;
-    }).join('') : '<li class="empty">Add an "addedAt" date to cases in ecosystem.config.json to list them here.</li>';
+    }).join('') : '<li class="empty">No recently added scenarios in this view. Add an "addedAt" date to cases in ecosystem.config.json.</li>';
+  }
 
-    // Latest run
-    if (r) {
-      $('#ov-last-meta').textContent = fmtDate(r.finishedAt);
-      const delta = Number.isFinite(r.actualSec) && Number.isFinite(r.estimatedSec) ? r.actualSec - r.estimatedSec : null;
-      $('#ov-last-run').innerHTML = `
-        <div class="lr-top"><div><div class="lr-title">${esc(r.projectName)} / ${esc(r.suiteName)}</div>
-          <div class="lr-sub">${esc(toolLabel(r.tool))} · <span class="mono">${esc(r.runId)}</span></div></div>${statusPill(r.status)}</div>
-        <div class="lr-stats">
-          <div class="p"><b>${r.passed}</b><span>Passed</span></div>
-          <div class="f"><b>${r.failed}</b><span>Failed</span></div>
-          <div class="s"><b>${r.skipped}</b><span>Skipped</span></div>
-          <div><b>${fmtDuration(r.actualSec)}</b><span>${delta === null ? 'Duration' : `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fmtDuration(Math.abs(delta))} vs est.`}</span></div>
-        </div>
-        ${ratioBar(r.passed, r.failed, r.skipped)}
-        <div class="lr-foot"><span>${r.issueCount ? plural(r.issueCount, 'issue') + ' detected' : 'No issues detected'}</span>
-          ${r.reportUrl ? `<a href="${esc(r.reportUrl)}">Excel report</a>` : ''}</div>`;
-    } else {
+  function renderLatestRun(r) {
+    if (!r) {
       $('#ov-last-meta').textContent = '';
-      $('#ov-last-run').innerHTML = '<p class="empty">No runs yet. Slide to start automation to record the first one.</p>';
+      $('#ov-last-run').innerHTML = '<p class="empty">No runs in this view yet. Slide to start automation to record one.</p>';
+      return;
     }
-    renderHandoff();
+    $('#ov-last-meta').textContent = fmtDate(r.finishedAt || r.startedAt);
+    const delta = Number.isFinite(r.actualSec) && Number.isFinite(r.estimatedSec) ? r.actualSec - r.estimatedSec : null;
+    $('#ov-last-run').innerHTML = `
+      <div class="lr-top"><div><div class="lr-title">${esc(r.projectName)} / ${esc(r.suiteName)}</div>
+        <div class="lr-sub">${esc(toolLabel(r.tool))} · <span class="mono">${esc(r.runId)}</span></div></div>${statusPill(r.status)}</div>
+      <div class="lr-stats">
+        <div class="p"><b>${r.passed}</b><span>Passed</span></div>
+        <div class="f"><b>${r.failed}</b><span>Failed</span></div>
+        <div class="s"><b>${r.skipped}</b><span>Needs review</span></div>
+        <div><b>${fmtDuration(r.actualSec)}</b><span>${delta === null ? 'Duration' : `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fmtDuration(Math.abs(delta))} vs est.`}</span></div>
+      </div>
+      ${ratioBar(r.passed, r.failed, r.skipped)}
+      <div class="lr-foot"><span>${r.issueCount ? `${plural(r.issueCount, 'issue')} detected` : 'No issues detected'}</span>
+        ${r.reportUrl ? `<a href="${esc(r.reportUrl)}">Excel report</a>` : ''}</div>`;
   }
 
   function renderHandoff() {
@@ -185,13 +336,14 @@
       <h3>Handoff${h.lastUpdated ? ` · ${esc(h.lastUpdated)}` : ''}${h.lastAgent ? ` · ${esc(h.lastAgent)}` : ''}</h3>
       ${h.latestSection ? `<p>Latest entry: ${esc(h.latestSection)}</p>` : ''}
       ${h.openItems && h.openItems.length ? `<ul>${h.openItems.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
-      ${!h.openItems?.length && h.nextStep ? `<p>Next step: ${esc(h.nextStep)}</p>` : ''}`;
+      ${!(h.openItems && h.openItems.length) && h.nextStep ? `<p>Next step: ${esc(h.nextStep)}</p>` : ''}`;
   }
 
   $('#ov-recent').addEventListener('click', (e) => {
     const i = e.target.dataset.load;
-    if (i === undefined || !overviewData) return;
-    const c = overviewData.recentScenarios[Number(i)];
+    if (i === undefined) return;
+    const c = overview.recentScenarios[Number(i)];
+    if (!c) return;
     loadSelection({ projectId: c.projectId, suiteId: c.suiteId, caseIds: [c.caseId], tool: state.lastSelection && state.lastSelection.tool });
     location.hash = 'configure';
   });
@@ -243,8 +395,18 @@
   const sel = { projectId: null, suiteId: null, tool: null };
   const project = () => state.config.projects.find((p) => p.id === sel.projectId);
   const suite = () => (project() ? project().suites.find((s) => s.id === sel.suiteId) : null);
-  const checkedCases = () => [...document.querySelectorAll('#sel-cases input:checked')].map((i) => i.value);
-  const TOOL_HINT = { playwright: 'Web', appium: 'Android', both: 'Web + Android', k6: 'Load' };
+  const caseBoxes = () => [...document.querySelectorAll('#sel-cases input[type="checkbox"]')];
+  const visibleBoxes = () => caseBoxes().filter((b) => !b.closest('.case-row').hidden);
+  const checkedCases = () => caseBoxes().filter((b) => b.checked).map((b) => b.value);
+  const TOOL_HINT = { playwright: 'Web browsers', appium: 'Android device', both: 'Web + Android', k6: 'Load & performance' };
+  const ICON = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
+  const ENGINE_ICON = {
+    playwright: ICON('<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 9h18M6.5 6.8h.01M9 6.8h.01"/>'),
+    appium: ICON('<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.2h2"/>'),
+    both: ICON('<rect x="2" y="5" width="13" height="11" rx="1.6"/><path d="M6 19.5h5"/><rect x="16.5" y="8" width="5.5" height="11.5" rx="1.3"/>'),
+    k6: ICON('<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>'),
+  };
+  const runnerCtx = { key: null, rows: [], details: new Map(), token: 0 };
 
   function fillProjects(preferred) {
     const ps = state.config.projects;
@@ -258,36 +420,125 @@
     sel.suiteId = preferred && ss.some((s) => s.id === preferred) ? preferred : (ss[0] ? ss[0].id : null);
     $('#sel-suite').value = sel.suiteId || '';
   }
+
+  function renderSuiteDesc() {
+    const s = suite();
+    if (!s) { $('#suite-desc').textContent = ''; return; }
+    const neg = s.cases.filter((c) => c.negative).length;
+    const tags = [...new Set(s.cases.flatMap((c) => c.tags || []))].filter((t) => t !== 'negative');
+    $('#suite-desc').innerHTML = `${plural(s.cases.length, 'case')}${neg ? ` · ${neg} negative` : ''}${s.rotatesCredential ? ' · rotates the test password' : ''}
+      ${tags.length ? `<br>${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}` : ''}`;
+  }
+
+  function renderEngines() {
+    const s = suite();
+    const allowed = s ? s.allowedTools : [];
+    $('#sel-tools').innerHTML = Object.entries(state.config.tools).map(([id, t]) => {
+      const ok = allowed.includes(id);
+      const last = runnerCtx.rows.find((r) => r.tool === id);
+      const lastTxt = !ok ? 'Not set up for this suite'
+        : last ? `<span class="d ${esc(last.status)}"></span>${esc(last.status)} · ${esc(daysAgo(last.startedAt))}` : 'No runs yet';
+      return `<label class="engine ${ok ? '' : 'disabled'}" title="${ok ? esc(t.label) : 'Not available for this suite'}">
+        <input type="radio" name="tool" value="${esc(id)}" ${ok ? '' : 'disabled'} ${sel.tool === id ? 'checked' : ''}>
+        <span class="e-icon">${ENGINE_ICON[id] || ENGINE_ICON.playwright}</span>
+        <span class="e-name">${esc(t.label)}</span><span class="e-hint">${esc(TOOL_HINT[id] || '')}</span>
+        <span class="e-last">${lastTxt}</span></label>`;
+    }).join('');
+    $('#tool-note').textContent = `${allowed.length} of ${Object.keys(state.config.tools).length} available for this suite`;
+  }
+
+  function renderCases(caseIds) {
+    const s = suite();
+    const only = caseIds && caseIds.length ? new Set(caseIds) : null;
+    $('#case-search').value = '';
+    $('#sel-cases').innerHTML = s && s.cases.length ? s.cases.map((c) => {
+      const hay = `${c.name} ${(c.tags || []).join(' ')} ${c.negative ? 'negative' : ''}`.toLowerCase();
+      const tags = (c.negative ? '<span class="tag neg">negative</span>' : '') +
+        (c.tags || []).filter((t) => t !== 'negative').map((t) => `<span class="tag">${esc(t)}</span>`).join('');
+      return `<label class="case-row ${only && only.has(c.id) ? 'flash' : ''}" data-search="${esc(hay)}">
+        <input type="checkbox" value="${esc(c.id)}" ${!only || only.has(c.id) ? 'checked' : ''}>
+        <span><span class="c-name">${esc(c.name)}</span>${tags ? `<span class="c-tags">${tags}</span>` : ''}</span>
+        <span class="last-res" data-case="${esc(c.id)}"></span></label>`;
+    }).join('') : '<p class="empty" style="padding:.8rem">This suite lists no cases; the whole suite will run.</p>';
+    if (only) setTimeout(() => document.querySelectorAll('#sel-cases .flash').forEach((l) => l.classList.remove('flash')), 1600);
+  }
+
   function fillToolsAndCases(preferredTool, caseIds) {
     const s = suite();
     const allowed = s ? s.allowedTools : [];
     if (preferredTool && allowed.includes(preferredTool)) sel.tool = preferredTool;
     if (!allowed.includes(sel.tool)) sel.tool = allowed[0] || null;
-    $('#sel-tools').innerHTML = Object.entries(state.config.tools).map(([id, t]) => {
-      const ok = allowed.includes(id);
-      return `<label class="${ok ? '' : 'disabled'}" title="${ok ? '' : 'Not available for this suite'}">
-        <input type="radio" name="tool" value="${esc(id)}" ${ok ? '' : 'disabled'} ${sel.tool === id ? 'checked' : ''}>
-        ${esc(t.label)}<small>${esc(TOOL_HINT[id] || '')}</small></label>`;
-    }).join('');
-    const only = caseIds && caseIds.length ? new Set(caseIds) : null;
-    $('#sel-cases').innerHTML = s && s.cases.length ? s.cases.map((c) => `
-      <label class="${only && only.has(c.id) ? 'flash' : ''}"><input type="checkbox" value="${esc(c.id)}" ${!only || only.has(c.id) ? 'checked' : ''}>
-      <span>${esc(c.name)}${c.negative ? '<span class="tag neg">negative</span>' : ''}</span></label>`).join('')
-      : '<p class="empty" style="padding:.7rem">This suite lists no cases; the whole suite will run.</p>';
-    if (only) setTimeout(() => document.querySelectorAll('#sel-cases .flash').forEach((l) => l.classList.remove('flash')), 1600);
+    renderSuiteDesc();
+    renderEngines();
+    renderCases(caseIds);
     updateCaseCount();
     refreshPreview();
     loadCredentialStatus();
+    loadRunnerContext();
   }
+
   function updateCaseCount() {
     const s = suite();
     const total = s ? s.cases.length : 0;
     const n = checkedCases().length;
-    $('#case-count').textContent = total ? `${n} of ${total} selected` : '';
-    $('#btn-toggle-cases').textContent = n ? 'Clear all' : 'Select all';
+    const hidden = caseBoxes().length - visibleBoxes().length;
+    $('#case-count').textContent = total ? `${n} of ${total} selected${hidden ? ` · ${hidden} hidden by filter` : ''}` : '';
+    $('#btn-toggle-cases').textContent = visibleBoxes().some((b) => b.checked) ? 'Clear all' : 'Select all';
   }
 
-  /** Pre-select project/suite/tool/cases (used by Start automation and Load). */
+  /** History for the chosen project + suite: drives engine "last run", per-case results and recent runs. */
+  async function loadRunnerContext() {
+    if (!sel.projectId || !sel.suiteId) return;
+    const key = `${sel.projectId}|${sel.suiteId}`;
+    const token = ++runnerCtx.token;
+    if (runnerCtx.key !== key) {
+      try {
+        const { rows } = await api(`/api/history?${new URLSearchParams({ projectId: sel.projectId, suiteId: sel.suiteId })}`);
+        if (token !== runnerCtx.token) return;
+        runnerCtx.rows = rows;
+        runnerCtx.key = key;
+      } catch { runnerCtx.rows = []; }
+      renderEngines();
+    }
+    renderSelRecent();
+    updateCaseResults(token);
+  }
+
+  async function updateCaseResults(token = runnerCtx.token) {
+    const last = runnerCtx.rows.find((r) => r.tool === sel.tool);
+    document.querySelectorAll('#sel-cases .last-res').forEach((el) => { el.innerHTML = ''; });
+    if (!last) { $('#case-legend').textContent = sel.tool ? `No previous results with ${toolLabel(sel.tool)}.` : ''; return; }
+    if (!runnerCtx.details.has(last.runId)) {
+      try { runnerCtx.details.set(last.runId, await api(`/api/runs/${encodeURIComponent(last.runId)}`)); } catch { return; }
+    }
+    if (token !== runnerCtx.token) return;
+    const run = runnerCtx.details.get(last.runId);
+    const BADGE = { passed: 'PASS', failed: 'FAIL', skipped: 'SKIP' };
+    const rank = { failed: 0, skipped: 1, passed: 2 };
+    let found = 0;
+    document.querySelectorAll('#sel-cases .last-res').forEach((el) => {
+      const recs = (run.cases || []).filter((c) => c.caseId === el.dataset.case);
+      if (!recs.length) return;
+      found += 1;
+      const worst = recs.slice().sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3))[0];
+      const dur = recs.reduce((a, c) => a + (Number.isFinite(c.durationMs) ? c.durationMs : 0), 0);
+      el.innerHTML = `<span class="badge ${BADGE[worst.status] || 'LOG'}">${BADGE[worst.status] || '·'}</span><span>${dur ? `${(dur / 1000).toFixed(1)}s` : ''}</span>`;
+    });
+    $('#case-legend').textContent = found
+      ? `Last result per case from ${fmtDate(last.startedAt)} (${toolLabel(last.tool)}).`
+      : `The last ${toolLabel(sel.tool)} run recorded no per-case results.`;
+  }
+
+  function renderSelRecent() {
+    const rows = runnerCtx.rows.filter((r) => r.tool === sel.tool).slice(0, 3);
+    $('#sel-recent').innerHTML = rows.length ? rows.map((r) => `<li>
+        <span class="d ${esc(r.status)}"></span>
+        <span>${fmtDate(r.startedAt)}<span class="m"> · ${r.passed} pass · ${r.failed} fail · ${r.skipped} review</span></span>
+        <span class="r">${fmtDuration(r.estimatedSec)} → ${fmtDuration(r.actualSec)}${deltaCell(r.estimatedSec, r.actualSec)}</span>
+      </li>`).join('') : '<li class="empty">No runs of this selection yet.</li>';
+  }
+
+  /** Pre-select project/suite/tool/cases (used by Start automation, Load and the header project). */
   function loadSelection(s) {
     if (!state.config || !s) return;
     fillProjects(s.projectId);
@@ -297,14 +548,28 @@
 
   $('#sel-project').addEventListener('change', (e) => { sel.projectId = e.target.value; fillSuites(); fillToolsAndCases(); });
   $('#sel-suite').addEventListener('change', (e) => { sel.suiteId = e.target.value; fillToolsAndCases(); });
-  $('#sel-tools').addEventListener('change', (e) => { if (e.target.name === 'tool') { sel.tool = e.target.value; refreshPreview(); } });
+  $('#sel-tools').addEventListener('change', (e) => {
+    if (e.target.name !== 'tool') return;
+    sel.tool = e.target.value;
+    renderSelRecent();
+    updateCaseResults();
+    refreshPreview();
+  });
   $('#sel-cases').addEventListener('change', () => { updateCaseCount(); refreshPreview(); });
+  $('#case-search').addEventListener('input', (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('#sel-cases .case-row').forEach((row) => { row.hidden = q && !row.dataset.search.includes(q); });
+    updateCaseCount();
+  });
   $('#btn-toggle-cases').addEventListener('click', () => {
-    const boxes = [...document.querySelectorAll('#sel-cases input')];
+    const boxes = visibleBoxes();
     const anyChecked = boxes.some((b) => b.checked);
     boxes.forEach((b) => { b.checked = !anyChecked; });
     updateCaseCount();
     refreshPreview();
+  });
+  $('#hdr-project').addEventListener('change', (e) => {
+    if (!$('#screen-configure').hidden && e.target.value) loadSelection({ projectId: e.target.value });
   });
   document.querySelectorAll('input[name="pie-mode"]').forEach((r) => r.addEventListener('change', refreshPreview));
 
@@ -313,6 +578,17 @@
     const ids = checkedCases();
     const all = s && ids.length === s.cases.length;
     return new URLSearchParams({ projectId: sel.projectId || '', suiteId: sel.suiteId || '', tool: sel.tool || '', caseIds: all ? '' : ids.join(',') });
+  }
+
+  function renderSummary() {
+    const s = suite();
+    const p = project();
+    const total = s ? s.cases.length : 0;
+    $('#run-summary').innerHTML = s ? `
+      <dt>Project</dt><dd title="${esc(p.name)}">${esc(p.name)}</dd>
+      <dt>Suite</dt><dd title="${esc(s.name)}">${esc(s.name)}</dd>
+      <dt>Engine</dt><dd>${esc(toolLabel(sel.tool))}</dd>
+      <dt>Cases</dt><dd>${total ? `${checkedCases().length} of ${total}` : 'Whole suite'}</dd>` : '';
   }
 
   let previewTimer;
@@ -325,6 +601,7 @@
       const busy = state.live && state.live.status === 'running';
       $('#btn-run').disabled = noneChecked || busy;
       $('#run-error').textContent = noneChecked ? 'Select at least one test case.' : busy ? 'A run is in progress. Open Live Monitor to follow it.' : '';
+      renderSummary();
       const mode = document.querySelector('input[name="pie-mode"]:checked').value;
       try {
         const q = selectionQuery();
@@ -357,7 +634,7 @@
 
   function drawPie(b) {
     const c = COLORS();
-    const parts = [['passed', 'Passed'], ['failed', 'Failed'], ['skipped', 'Skipped']];
+    const parts = [['passed', 'Passed'], ['failed', 'Failed'], ['skipped', 'Needs review']];
     const svg = $('#pie');
     if (!b.total) {
       svg.innerHTML = `<circle cx="60" cy="60" r="44" fill="none" stroke="${c.track}" stroke-width="20"/>
@@ -368,20 +645,20 @@
     }
     const R = 44, C = 2 * Math.PI * R, GAP = b.total > 1 ? 1.5 : 0;
     let offset = 0;
-    svg.innerHTML = `<circle cx="60" cy="60" r="${R}" fill="none" stroke="${c.track}" stroke-width="20"/>` + parts.map(([k]) => {
+    svg.innerHTML = `<circle cx="60" cy="60" r="${R}" fill="none" stroke="${c.track}" stroke-width="20"/>` + parts.map(([k, label]) => {
       const len = (b[k] / b.total) * C;
       const seg = b[k] ? `<circle cx="60" cy="60" r="${R}" fill="none" stroke="${c[k]}" stroke-width="20"
-        stroke-dasharray="${Math.max(len - GAP, 0.01)} ${C - len + GAP}" stroke-dashoffset="${-offset}" transform="rotate(-90 60 60)"><title>${k}: ${b[k]}</title></circle>` : '';
+        stroke-dasharray="${Math.max(len - GAP, 0.01)} ${C - len + GAP}" stroke-dashoffset="${-offset}" transform="rotate(-90 60 60)"><title>${label}: ${b[k]}</title></circle>` : '';
       offset += len;
       return seg;
     }).join('') +
-      `<text x="60" y="62" text-anchor="middle" font-size="22" font-weight="650" fill="${css('--ink')}">${Math.round((b.passed / b.total) * 100)}%</text>
+      `<text x="60" y="62" text-anchor="middle" font-size="22" font-weight="800" fill="${css('--ink')}">${Math.round((b.passed / b.total) * 100)}%</text>
        <text x="60" y="77" text-anchor="middle" font-size="9" fill="${css('--muted')}">passed</text>`;
     $('#pie-legend').innerHTML = parts.map(([k, label]) =>
       `<li><span class="sw" style="background:${c[k]}"></span>${label}<span class="n">${b[k]}</span><span class="pct">${Math.round((b[k] / b.total) * 100)}%</span></li>`).join('');
     $('#pie-note').textContent = b.mode === 'all'
       ? `Every case execution across ${plural(b.runsConsidered, 'run')}.`
-      : `Latest result per case and tool, across ${plural(b.runsConsidered, 'run')}.`;
+      : `Latest result per case and engine, across ${plural(b.runsConsidered, 'run')}.`;
   }
 
   async function loadCredentialStatus() {
@@ -392,7 +669,7 @@
       const rotate = suite() && suite().rotatesCredential ? ' This suite rotates the password; the workbook updates only after the test confirms it.' : '';
       el.className = c.available ? 'cred' : 'cred warn';
       el.textContent = c.available
-        ? `Credential: ${c.username} (${c.source}${c.lastChangedAt ? `, changed ${fmtDate(c.lastChangedAt)}` : ''}).${rotate}`
+        ? `Signs in as ${c.username} (${c.source} credential${c.lastChangedAt ? `, changed ${fmtDate(c.lastChangedAt)}` : ''}).${rotate}`
         : `Credential not loaded: ${c.message}`;
     } catch (err) {
       el.className = 'cred warn';
@@ -408,11 +685,27 @@
     try {
       const snap = await api('/api/runs', { method: 'POST', body: JSON.stringify(body) });
       state.lastSelection = body;
+      runnerCtx.key = null; // history changes after this run
       resetMonitor(snap);
       location.hash = 'monitor';
     } catch (err) {
       $('#run-error').textContent = err.message;
       $('#btn-run').disabled = false;
+    }
+  });
+
+  $('#sel-environment').addEventListener('change', async (e) => {
+    const select = e.currentTarget;
+    const before = state.config.environment.name;
+    select.disabled = true;
+    $('#run-error').textContent = '';
+    try {
+      await api('/api/environment', { method: 'POST', body: JSON.stringify({ environment: select.value }) });
+      location.reload();
+    } catch (err) {
+      select.value = before;
+      $('#run-error').textContent = err.message;
+      select.disabled = false;
     }
   });
 
@@ -426,6 +719,9 @@
       if (/not written|failed|error|stop requested/i.test(m)) return 'WARN';
       return m.startsWith('>') ? 'RUN' : 'LOG';
     }
+    // Playwright progress lines ("[3/19] [chromium] › ... › <test title>") only announce which test starts.
+    // Test titles often contain words like "error", "rejected" or "wrong password", so they must not be FAIL.
+    if (/^\[\d+\/\d+\]\s/.test(m.trim())) return 'RUN';
     const failCount = m.match(/\b(\d+)\s+fail(?:ed|ing|ures?)\b/i);
     if (failCount) return Number(failCount[1]) > 0 ? 'FAIL' : 'PASS';
     if (l.level === 'error' || /(^|\s)(x|✘|✗|×)\s|\bfail(ed|ure)?\b|\berror\b|exception|\btimeout\b.*exceeded/i.test(m)) return 'FAIL';
@@ -437,6 +733,7 @@
 
   function resetMonitor(snap) {
     state.live = snap;
+    if (snap && snap.selection) state.lastSelection = snap.selection;
     state.issues = new Map();
     state.logCounts = { all: 0, PASS: 0, WARN: 0, FAIL: 0 };
     $('#mon-log').innerHTML = '';
@@ -450,23 +747,35 @@
     renderMonitor(snap);
   }
 
+  const STATE_LABEL = { running: 'Running', passed: 'Passed', failed: 'Failed', stopped: 'Stopped', error: 'Error', skipped: 'Skipped' };
+
   function renderMonitor(s) {
     const running = s && s.status === 'running';
+    const idle = !s || s.status === 'idle' || !s.runId;
     $('#nav-live').hidden = !running;
+    $('#btn-stop').hidden = !running;
     $('#btn-stop').disabled = !running;
+    $('#mon-to-runner').hidden = running;
+    $('#mon-to-runner').textContent = idle ? 'Open the Runner' : 'Run again';
+    $('#screen-monitor').classList.toggle('monitor-idle', idle);
     renderLockPill();
-    if (!s || s.status === 'idle' || !s.runId) {
-      $('#mon-meta').innerHTML = '<span class="muted">No run in progress. Start one from the Runner.</span>';
+    const st = $('#mon-state');
+    if (idle) {
+      st.className = 'run-state';
+      st.textContent = 'Idle';
+      $('#mon-title').textContent = 'No run in progress.';
+      $('#mon-sub').textContent = 'Start one from the Runner. Progress, console output and issues appear here as they happen.';
+      $('#mon-eta-note').textContent = '';
       return;
     }
+    st.className = `run-state ${esc(s.status)}`;
+    st.textContent = STATE_LABEL[s.status] || s.status;
+    $('#mon-title').textContent = `${s.projectName} / ${s.suiteName}`;
+    const envLabel = s.environment && s.environment.name === 'prod' ? 'Production' : 'Development + Test';
+    $('#mon-sub').innerHTML = `${esc(envLabel)} · ${esc(s.toolLabel)} · ${plural(s.caseCount, 'case')} · started ${fmtDate(s.startedAt)} <span class="mono">${esc(s.runId)}</span>`;
+    $('#mon-started').textContent = `Since ${new Date(s.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+    $('#mon-eta-note').textContent = Number.isFinite(s.etaSec) ? `Estimated ${fmtDuration(s.etaSec)}` : '';
     $('#mon-fill').classList.toggle('running', running);
-    $('#mon-meta').innerHTML = `
-      <span class="badge ${running ? 'RUN' : esc(s.status)}">${running ? 'RUN' : esc(String(s.status).toUpperCase().slice(0, 4))}</span>
-      <span><span class="k">Suite</span>${esc(s.projectName)} / ${esc(s.suiteName)}</span>
-      <span><span class="k">Tool</span>${esc(s.toolLabel)}</span>
-      <span><span class="k">Cases</span>${s.caseCount}</span>
-      <span><span class="k">Started</span>${fmtDate(s.startedAt)}</span>
-      <span class="muted mono">${esc(s.runId)}</span>`;
     updateClock(s);
   }
 
@@ -487,13 +796,19 @@
     $('#mon-remaining').textContent = status === 'running' ? (over ? `+${fmtDuration(elapsed - eta)}` : fmtDuration(t.remainingSec)) : '0:00';
     $('#mon-remaining').classList.toggle('overrun', over);
     $('#mon-remaining-label').textContent = over ? 'Over estimate' : 'Remaining';
+    $('#mon-eta-foot').textContent = done ? `Estimated ${fmtDuration(eta)}, took ${fmtDuration(elapsed)}`
+      : over ? 'Running longer than estimated' : 'Based on the estimate and progress';
 
     const steps = t.steps || live.steps || [];
     const idx = t.stepIndex ?? live.stepIndex;
     $('#mon-steps').innerHTML = steps.length > 1 ? steps.map((st, i) => {
-      const cls = status === 'running' && i === idx ? 'active' : st.exitCode !== null && st.exitCode !== undefined ? 'done' : '';
-      return `<span style="width:${(st.weight * 100).toFixed(1)}%" class="${cls}">${esc(toolLabel(st.tool))}${st.exitCode !== null && st.exitCode !== undefined ? (st.exitCode === 0 ? ' ✓' : ' ✗') : ''}</span>`;
+      const finished = st.exitCode !== null && st.exitCode !== undefined;
+      const cls = status === 'running' && i === idx ? 'active' : finished ? 'done' : '';
+      return `<span style="width:${(st.weight * 100).toFixed(1)}%" class="${cls}">${esc(toolLabel(st.tool))}${finished ? (st.exitCode === 0 ? ' ✓' : ' ✗') : ''}</span>`;
     }).join('') : '';
+    const cur = steps[idx];
+    $('#mon-step-foot').textContent = status === 'running' && steps.length > 1 && cur
+      ? `Step ${idx + 1} of ${steps.length}: ${toolLabel(cur.tool)}` : 'Of the selected run';
   }
 
   function updateLogCounts() {
@@ -545,18 +860,38 @@
     for (const g of state.issues.values()) { if (g.severity === 'error') err += g.items.length; else warn += g.items.length; }
     $('#sev-error').textContent = `${err} error${err === 1 ? '' : 's'}`;
     $('#sev-warning').textContent = `${warn} warning${warn === 1 ? '' : 's'}`;
+    $('#mon-issue-total').textContent = String(err + warn);
+    $('#mon-issue-total').classList.toggle('has-errors', err > 0);
+    $('#mon-issue-foot').textContent = err + warn ? `${err} error${err === 1 ? '' : 's'} · ${warn} warning${warn === 1 ? '' : 's'}` : 'Errors and warnings so far';
   }
 
   function renderFinished(s) {
     const sum = s.summary || {};
     const box = $('#mon-finished');
     box.hidden = false;
+    box.className = `panel result-banner ${esc(s.status)}`;
     $('#mon-fill').className = `fill ${s.status}`;
-    box.innerHTML = `<h3>Run ${esc(s.status)}</h3>
-      <p>${sum.passed ?? 0} passed, ${sum.failed ?? 0} failed, ${sum.skipped ?? 0} skipped in ${fmtDuration(s.elapsedSec)} (estimated ${fmtDuration(s.etaSec)}).</p>
-      ${s.credential && s.credential.rotation ? `<p>Password rotation: ${esc(s.credential.rotation.note)}</p>` : ''}
+    const icon = { passed: '✓', failed: '✗', error: '!', stopped: '■' }[s.status] || '·';
+    // "Run failed" is reserved for runs that did not complete. A run that finished every test but had
+    // some failing tests is "completed with failures" (status stays "failed" for history and filters).
+    const counted = (sum.passed || 0) + (sum.failed || 0) + (sum.skipped || 0);
+    const completed = s.status === 'failed' && (sum.total ? counted >= sum.total : counted > 0);
+    const title = completed
+      ? `Run completed with ${sum.failed || 0} failed test${sum.failed === 1 ? '' : 's'}`
+      : `Run ${esc(STATE_LABEL[s.status] || s.status).toLowerCase()}`;
+    box.innerHTML = `<span class="rb-icon" aria-hidden="true">${icon}</span>
+      <div><h2>${title}</h2>
+        <p>${sum.passed ?? 0} passed · ${sum.failed ?? 0} failed · ${sum.skipped ?? 0} need review · ${fmtDuration(s.elapsedSec)} (estimated ${fmtDuration(s.etaSec)})</p>
+        ${s.credential && s.credential.rotation ? `<p>Password rotation: ${esc(s.credential.rotation.note)}</p>` : ''}</div>
       <div class="actions">${s.reportUrl ? `<a class="button" href="${esc(s.reportUrl)}">Excel report</a>` : ''}<a class="button" href="#results">Results sheet</a></div>`;
   }
+
+  $('#mon-to-runner').addEventListener('click', (e) => {
+    if (!state.lastSelection) return; // plain link to the Runner
+    e.preventDefault();
+    loadSelection(state.lastSelection);
+    location.hash = 'configure';
+  });
 
   $('#btn-stop').addEventListener('click', async () => {
     $('#btn-stop').disabled = true;
@@ -606,6 +941,9 @@
   }
 
   // ---------------------------------------------------------- results sheet
+  const results = { rows: [], all: [], cycles: new Map(), sort: { key: 'startedAt', dir: 'desc' }, limit: 50, open: new Set(), details: new Map() };
+  const PAGE = 50;
+
   function filterParams() {
     const fd = new FormData($('#res-filters'));
     const p = new URLSearchParams();
@@ -627,37 +965,158 @@
     $('#btn-export-csv').href = `/api/export?format=csv&${p}`;
     $('#btn-export-xlsx').href = `/api/export?format=xlsx&${p}`;
     try {
-      const { rows } = await api(`/api/history?${p}`);
-      $('#res-count').textContent = `${plural(rows.length, 'run')}${[...p.keys()].length ? ' match these filters' : ''}`;
-      $('#res-rows').innerHTML = rows.length ? rows.map((r) => `
-        <tr>
-          <td>${fmtDate(r.startedAt)}<span class="small mono">${esc(r.runId)}</span></td>
-          <td>${esc(r.projectName)}<span class="small">${esc(r.suiteName)}</span></td>
-          <td>${esc(toolLabel(r.tool))}</td>
-          <td>${statusPill(r.status)}</td>
-          <td><div class="res-cell">${ratioBar(r.passed, r.failed, r.skipped)}
-            <div class="res-nums"><span class="p">${r.passed} pass</span><span class="f">${r.failed} fail</span><span class="s">${r.skipped} skip</span></div></div></td>
-          <td class="num">${fmtDuration(r.estimatedSec)} → ${fmtDuration(r.actualSec)}${deltaCell(r.estimatedSec, r.actualSec)}</td>
-          <td class="num"><span class="issue-count ${r.issueCount ? '' : 'zero'}" title="${plural(r.issueCount, 'issue')}">${r.issueCount || '0'}</span></td>
-          <td>${r.reportUrl ? `<a href="${esc(r.reportUrl)}">Excel</a>` : `<button class="link" data-report="${esc(r.runId)}">Create report</button>`}</td>
-        </tr>`).join('')
-        : '<tr><td colspan="8" class="empty">No runs match these filters. Clear a filter or start a run from the Runner.</td></tr>';
+      const [filtered, all] = await Promise.all([api(`/api/history?${p}`), api('/api/history')]);
+      results.rows = filtered.rows;
+      results.all = all.rows;
+      results.cycles = computeCycles(all.rows);
+      results.limit = PAGE;
+      renderResultsSummary(p);
+      renderResultsTable();
     } catch (err) {
       $('#res-rows').innerHTML = `<tr><td colspan="8" class="error-text">${esc(err.message)}</td></tr>`;
     }
   }
+
+  function renderResultsSummary(p) {
+    const rows = results.rows;
+    const filtered = [...p.keys()].length > 0;
+    $('#res-count').textContent = `${plural(results.all.length, 'run')} recorded`;
+    const t = rows.reduce((a, r) => ({ total: a.total + r.total, passed: a.passed + r.passed, failed: a.failed + r.failed, skipped: a.skipped + r.skipped, issues: a.issues + (r.issueCount || 0) }),
+      { total: 0, passed: 0, failed: 0, skipped: 0, issues: 0 });
+    const failedRuns = rows.filter((r) => r.status === 'failed' || r.status === 'error').length;
+    $('#r-runs').textContent = rows.length;
+    $('#r-runs-foot').textContent = rows.length ? `${rows.length - failedRuns} passed · ${failedRuns} failed${filtered ? ' · filtered' : ''}` : 'No runs match';
+    $('#r-rate').textContent = t.total ? `${Math.round((t.passed / t.total) * 100)}%` : '–';
+    $('#r-rate-foot').textContent = t.total ? `${t.passed} of ${plural(t.total, 'case')} passed` : 'No cases in view';
+    const gaps = rows.filter((r) => Number.isFinite(r.estimatedSec) && r.estimatedSec > 0 && Number.isFinite(r.actualSec))
+      .map((r) => Math.abs(r.actualSec - r.estimatedSec) / r.estimatedSec).sort((a, b) => a - b);
+    const med = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null;
+    $('#r-acc').textContent = med === null ? '–' : `±${Math.round(med * 100)}%`;
+    $('#r-acc-foot').textContent = med === null ? 'Needs runs with an estimate' : `Median gap between estimate and actual (${plural(gaps.length, 'run')})`;
+    $('#r-issues').textContent = t.issues;
+    $('#r-issues-foot').textContent = t.issues ? `Across ${plural(rows.filter((r) => r.issueCount).length, 'run')}` : 'Nothing flagged';
+    if (rows.length) {
+      const first = rows[rows.length - 1].startedAt;
+      const last = rows[0].startedAt;
+      $('#res-range').textContent = `${new Date(first).toLocaleDateString([], { month: 'short', day: 'numeric' })} – ${new Date(last).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}`;
+    } else $('#res-range').textContent = '';
+  }
+
+  function sortedRows() {
+    const { key, dir } = results.sort;
+    const val = (r) => (key === 'startedAt' ? Date.parse(r.startedAt) : Number(r[key]) || 0);
+    return results.rows.slice().sort((a, b) => (dir === 'asc' ? val(a) - val(b) : val(b) - val(a)));
+  }
+
+  function renderResultsTable() {
+    document.querySelectorAll('.sort').forEach((b) => {
+      if (b.dataset.sort === results.sort.key) b.dataset.dir = results.sort.dir; else delete b.dataset.dir;
+    });
+    const rows = sortedRows();
+    const shown = rows.slice(0, results.limit);
+    const CYCLE = { initial: 'Initial', retest: 'Retest', rerun: 'Rerun' };
+    $('#res-rows').innerHTML = shown.length ? shown.map((r) => {
+      const open = results.open.has(r.runId);
+      const cyc = results.cycles.get(r.runId) || 'initial';
+      const main = `<tr class="run-row ${open ? 'open' : ''}" data-run="${esc(r.runId)}" tabindex="0" aria-expanded="${open}">
+        <td class="c-started"><span class="chev" aria-hidden="true">›</span> ${fmtDate(r.startedAt)}<span class="small mono">${esc(r.runId)}</span></td>
+        <td class="c-suite">${esc(r.projectName)} / ${esc(r.suiteName)}<span class="cycle ${cyc}">${CYCLE[cyc]}</span></td>
+        <td class="c-tool" data-label="Engine">${esc(toolLabel(r.tool))}</td>
+        <td class="c-status">${statusPill(r.status)}</td>
+        <td class="c-results"><div class="res-cell">${ratioBar(r.passed, r.failed, r.skipped)}
+          <div class="res-nums"><span class="p">${r.passed} pass</span><span class="f">${r.failed} fail</span><span class="s">${r.skipped} review</span></div></div></td>
+        <td class="num c-time" data-label="Est. → actual">${fmtDuration(r.estimatedSec)} → ${fmtDuration(r.actualSec)}${deltaCell(r.estimatedSec, r.actualSec)}</td>
+        <td class="num c-issues"><span class="issue-count ${r.issueCount ? '' : 'zero'}" title="${plural(r.issueCount, 'issue')}">${r.issueCount ? `${r.issueCount} ${r.issueCount === 1 ? 'issue' : 'issues'}` : 'No issues'}</span></td>
+        <td class="c-report">${r.reportUrl ? `<a href="${esc(r.reportUrl)}" data-stop>Excel report</a>` : `<button class="link" data-report="${esc(r.runId)}" data-stop type="button">Create report</button>`}</td>
+      </tr>`;
+      return open ? main + `<tr class="detail-row" data-detail="${esc(r.runId)}"><td colspan="8">${detailHtml(r.runId)}</td></tr>` : main;
+    }).join('')
+      : '<tr><td colspan="8" class="empty" style="padding:1.2rem">No runs match these filters. Clear a filter or start a run from the Runner.</td></tr>';
+    $('#res-shown').textContent = rows.length ? `Showing ${shown.length} of ${plural(rows.length, 'run')}` : '';
+    $('#res-more').hidden = rows.length <= results.limit;
+  }
+
+  function detailHtml(runId) {
+    const run = results.details.get(runId);
+    if (!run) return '<div class="run-detail"><p class="empty">Loading run details…</p></div>';
+    if (run.error) return `<div class="run-detail"><p class="error-text">${esc(run.error)}</p></div>`;
+    const BADGE = { passed: 'PASS', failed: 'FAIL', skipped: 'SKIP' };
+    const cases = (run.cases || []).map((c) => `<li>
+        <span class="badge ${BADGE[c.status] || 'LOG'}">${BADGE[c.status] || '·'}</span>
+        <span>${esc(c.name || c.caseId)}${c.tool && run.tool === 'both' ? ` <span class="tag">${esc(SHORT_TOOL[c.tool] || c.tool)}</span>` : ''}
+          ${c.error && c.error.message ? `<span class="d-err">${esc(c.error.message)}</span>` : ''}
+          ${c.negative && c.negative.expectedError ? `<span class="d-neg">Expected message: “${esc(c.negative.expectedError)}”${c.negative.matched === false ? ' · not matched' : ''}</span>` : ''}</span>
+        <span class="d-dur">${Number.isFinite(c.durationMs) ? `${(c.durationMs / 1000).toFixed(1)}s` : ''}</span>
+      </li>`).join('');
+    const issues = (run.issues || []).slice(0, 8).map((i) => `<li class="${esc(i.severity)}"><b>${esc(i.label || i.severity)}</b><span>${esc(i.message)}</span></li>`).join('');
+    const steps = (run.steps || []).map((s) => `<li><span class="${s.exitCode === 0 ? 'ok' : 'bad'}">${s.exitCode === 0 ? '✓' : '✗'} exit ${esc(s.exitCode)}</span> · ${esc(s.command)}</li>`).join('');
+    const cred = run.credential;
+    return `<div class="run-detail">
+      <div><h3>Cases</h3>${cases ? `<ul class="d-cases">${cases}</ul>` : `<p class="empty">No per-case results recorded (summary came from ${esc((run.summary && run.summary.source) || 'the exit code')}).</p>`}</div>
+      <div>
+        <h3>Issues</h3>${issues ? `<ul class="d-issues">${issues}</ul>` : '<p class="empty">No issues detected.</p>'}
+        <h3>Commands</h3><ul class="d-steps">${steps || '<li>—</li>'}</ul>
+        <div class="d-meta">
+          ${cred && cred.username ? `<div>Signed in as ${esc(cred.username)} (${esc(cred.source)})</div>` : ''}
+          ${cred && cred.rotation ? `<div>Password rotation: ${esc(cred.rotation.note || '')}</div>` : ''}
+          ${run.environment && run.environment.machine ? `<div>Ran on ${esc(run.environment.machine)}</div>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  async function toggleRun(runId) {
+    if (results.open.has(runId)) { results.open.delete(runId); renderResultsTable(); return; }
+    results.open.add(runId);
+    renderResultsTable();
+    if (!results.details.has(runId)) {
+      try { results.details.set(runId, await api(`/api/runs/${encodeURIComponent(runId)}`)); } catch (err) { results.details.set(runId, { error: err.message }); }
+      const row = document.querySelector(`tr[data-detail="${CSS.escape(runId)}"] td`);
+      if (row) row.innerHTML = detailHtml(runId);
+    }
+  }
+
   $('#res-filters').addEventListener('input', () => { clearTimeout(historyTimer); historyTimer = setTimeout(loadHistory, 200); });
   $('#res-filters').addEventListener('submit', (e) => e.preventDefault());
+  $('#f-project').addEventListener('change', (e) => { $('#hdr-project').value = e.target.value; });
+  $('#hdr-project').addEventListener('change', (e) => {
+    if ($('#screen-results').hidden) return;
+    $('#f-project').value = e.target.value;
+    loadHistory();
+  });
+  $('#res-clear').addEventListener('click', () => {
+    $('#res-filters').reset();
+    $('#hdr-project').value = '';
+    loadHistory();
+  });
+  $('#res-more').addEventListener('click', () => { results.limit += PAGE; renderResultsTable(); });
+  document.querySelectorAll('.sort').forEach((b) => b.addEventListener('click', () => {
+    const key = b.dataset.sort;
+    results.sort = { key, dir: results.sort.key === key && results.sort.dir === 'desc' ? 'asc' : 'desc' };
+    renderResultsTable();
+  }));
+
   $('#res-rows').addEventListener('click', async (e) => {
-    const id = e.target.dataset.report;
-    if (!id) return;
-    e.target.textContent = 'Creating…';
-    try {
-      const r = await api(`/api/runs/${encodeURIComponent(id)}/report`, { method: 'POST' });
-      e.target.outerHTML = `<a href="${esc(r.reportUrl)}">Excel</a>`;
-    } catch (err) {
-      e.target.textContent = err.message;
+    const reportBtn = e.target.closest('[data-report]');
+    if (reportBtn) {
+      reportBtn.textContent = 'Creating…';
+      try {
+        const r = await api(`/api/runs/${encodeURIComponent(reportBtn.dataset.report)}/report`, { method: 'POST' });
+        const row = results.rows.find((x) => x.runId === reportBtn.dataset.report);
+        if (row) { row.reportUrl = r.reportUrl; row.reportPath = r.reportPath; }
+        reportBtn.outerHTML = `<a href="${esc(r.reportUrl)}" data-stop>Excel report</a>`;
+      } catch (err) {
+        reportBtn.textContent = err.message;
+      }
+      return;
     }
+    if (e.target.closest('[data-stop], a, button')) return;
+    const tr = e.target.closest('tr.run-row');
+    if (tr) toggleRun(tr.dataset.run);
+  });
+  $('#res-rows').addEventListener('keydown', (e) => {
+    const tr = e.target.closest('tr.run-row');
+    if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleRun(tr.dataset.run); }
   });
 
   // ---------------------------------------------------------- boot
@@ -668,12 +1127,23 @@
       document.querySelector('main').innerHTML = `<p class="error-text">Could not load configuration: ${esc(err.message)}</p>`;
       return;
     }
+    $('#sel-environment').value = state.config.environment.name === 'prod' ? 'prod' : 'dev';
     if (state.config.warnings.length) {
       const b = $('#config-warnings');
       b.hidden = false;
       b.innerHTML = `<strong>Config warnings:</strong> ${state.config.warnings.map(esc).join(' · ')}`;
     }
-    $('#f-project').insertAdjacentHTML('beforeend', state.config.projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''));
+    const projOpts = state.config.projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+    $('#f-project').insertAdjacentHTML('beforeend', projOpts);
+    $('#hdr-project').insertAdjacentHTML('beforeend', projOpts);
+    renderToolSegment();
+    // Very small phones: shorten the header's "All projects" so the selector stays readable.
+    const narrow = window.matchMedia('(max-width: 350px)');
+    const fitProjectLabel = () => { $('#hdr-project').options[0].textContent = narrow.matches ? 'All' : 'All projects'; };
+    fitProjectLabel();
+    (narrow.addEventListener ? narrow.addEventListener('change', fitProjectLabel) : narrow.addListener(fitProjectLabel));
+    tickClock();
+    setInterval(tickClock, 15000);
     $('#f-tool').insertAdjacentHTML('beforeend', Object.entries(state.config.tools).map(([id, t]) => `<option value="${esc(id)}">${esc(t.label)}</option>`).join(''));
     fillProjects();
     fillSuites();

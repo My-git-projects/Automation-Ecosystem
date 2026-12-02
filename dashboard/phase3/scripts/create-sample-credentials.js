@@ -11,6 +11,7 @@ const ExcelJS = require('exceljs');
 const { loadConfig } = require('../src/config');
 const { ensureDir } = require('../src/lib/fs-safe');
 const { _internals } = require('../src/credential-sync');
+const { projectAllowed } = require('../src/environment');
 
 const cfg = loadConfig(process.env.ECOSYSTEM_CONFIG || path.resolve(__dirname, '..', 'ecosystem.config.json'));
 const target = cfg.paths.credentialWorkbook;
@@ -29,6 +30,12 @@ const headerStyle = (row) => {
 
 (async () => {
   const wb = new ExcelJS.Workbook();
+  const environment = wb.addWorksheet('_Environment');
+  environment.state = 'veryHidden';
+  environment.getCell('A1').value = 'Environment';
+  environment.getCell('B1').value = cfg.environment.name;
+  environment.getCell('A2').value = 'Data scope';
+  environment.getCell('B2').value = cfg.environment.dataScope;
   const index = wb.addWorksheet('Index', { views: [{ state: 'frozen', ySplit: 1 }] });
   index.columns = [
     { header: 'Project ID', key: 'id', width: 18 },
@@ -38,7 +45,7 @@ const headerStyle = (row) => {
   ];
   headerStyle(index.getRow(1));
 
-  for (const project of cfg.projects) {
+  for (const project of cfg.projects.filter((p) => projectAllowed(p, cfg.environment))) {
     const sheetName = (project.credentialSheet || project.id).slice(0, 31); // Excel tab name limit
     index.addRow({ id: project.id, sheet: sheetName, desc: project.name, enabled: 'yes' });
 
@@ -51,7 +58,7 @@ const headerStyle = (row) => {
     roles.forEach((role, i) => {
       const r = i + 2;
       const row = ws.getRow(r);
-      row.values = [role, '', '', '', '', null, '', '', 0, 'Add local QA account values here; do not use production credentials'];
+      row.values = [role, '', '', '', '', null, '', '', 0, cfg.environment.name === 'prod' ? 'Add only production-approved account values.' : 'Add local QA account values here; do not use production credentials'];
       row.getCell(cols['active password']).value = { formula: _internals.activeFormula(cols, r), result: '' };
       row.commit();
     });

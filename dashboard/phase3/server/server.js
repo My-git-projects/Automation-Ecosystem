@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Local dashboard server. Binds to 127.0.0.1 only.
+ * Local dashboard server. Binds to configured host (0.0.0.0 by default); non-loopback access requires a per-device key.
  *
  *   GET  /api/config                     projects, suites, cases, tools (no commands' secrets)
  *   GET  /api/overview                   stats, latest run, recent scenarios
@@ -16,6 +16,9 @@
  *   GET  /api/export?format=csv|xlsx&... download filtered history
  *   GET  /reports/...                    generated report files
  *   POST /api/config/reload
+ *
+ * LAN mode (phones on the same Wi-Fi): `node server.js --lan` or DASHBOARD_LAN=1.
+ * Other devices need the recovery/first-authorization link printed at startup once per browser profile.
  *   GET  /api/system/status              branch, Appium, ADB, locks, HANDOFF digest (read-only; server/system-status.js)
  */
 const path = require('path');
@@ -27,12 +30,18 @@ const hist = require('../src/eta-and-history');
 const creds = require('../src/credential-sync');
 const { generateProjectReport, exportHistory } = require('../src/excel-reporter');
 const { RunManager } = require('../src/runner');
+const { projectAllowed, assertProductionReady } = require('../src/environment');
 
 const CONFIG_PATH = process.env.ECOSYSTEM_CONFIG || path.resolve(__dirname, '..', 'ecosystem.config.json');
 let config = loadConfig(CONFIG_PATH);
+assertProductionReady(config);
 const runner = new RunManager(config);
 
 const app = express();
+const { setupLanAccess } = require('./lan-access');
+const LAN = process.argv.includes('--lan') || process.env.DASHBOARD_LAN === '1';
+// Must run before static files and API routes so every LAN request is checked.
+const lanAccess = setupLanAccess(app, { configHost: config.server.host, port: config.server.port, lan: LAN, preferredLanIp: config.server.preferredLanIp });
 app.use(express.json({ limit: '1mb' }));
 require('./system-status').mountSystemStatus(app, { getConfig: () => config, runner }); // read-only status for top-bar pills
 app.use(express.static(path.resolve(__dirname, '..', 'public')));
@@ -65,8 +74,9 @@ function reportUrl(p) {
 /** Config for the browser: drop command strings and compiled regexes. */
 function publicConfig() {
   return {
+    environment: config.environment,
     tools: Object.fromEntries(Object.entries(config.tools).map(([id, t]) => [id, { label: t.label || id, composite: t.composite || null }])),
-    projects: config.projects.map((p) => ({
+    projects: config.projects.filter((p) => projectAllowed(p, config.environment)).map((p) => ({
       id: p.id,
       name: p.name,
       description: p.description || '',
@@ -113,10 +123,21 @@ app.get('/api/stream', (req, res) => {
 app.get('/api/config', (req, res) => res.json(publicConfig()));
 
 app.post('/api/config/reload', wrap((req, res) => {
-  const next = loadConfig(CONFIG_PATH);
+  const next = loadConfig(CONFIG_PATH, { environmentName: config.environment.name });
   runner.setConfig(next);
   config = next;
   res.json({ ok: true, warnings: config._warnings });
+}));
+
+app.post('/api/environment', wrap((req, res) => {
+  if (runner.isBusy()) return res.status(409).json({ error: 'Environment cannot change while a dashboard run is active.' });
+  const requested = String((req.body || {}).environment || '').toLowerCase();
+  if (!['dev', 'test', 'prod'].includes(requested)) return res.status(400).json({ error: 'Choose dev, test, or prod.' });
+  const next = loadConfig(CONFIG_PATH, { environmentName: requested });
+  assertProductionReady(next);
+  runner.setConfig(next);
+  config = next;
+  res.json({ ok: true, environment: config.environment, config: publicConfig() });
 }));
 
 app.get('/api/overview', wrap((req, res) => {
@@ -125,7 +146,7 @@ app.get('/api/overview', wrap((req, res) => {
   if (stats.lastRun) stats.lastRun.reportUrl = reportUrl(stats.lastRun.reportPath);
   res.json({
     stats,
-    recentScenarios: hist.recentScenarios(config, 6),
+    recentScenarios: hist.recentScenarios({ ...config, projects: config.projects.filter((p) => projectAllowed(p, config.environment)) }, 6),
     current: runner.isRunning() ? runner.snapshot({ logTail: 0 }) : null,
   });
 }));
@@ -148,6 +169,7 @@ app.get('/api/credentials/status', wrap(async (req, res) => {
     pendingFile: config.paths.pendingCredentials,
     role: (suite && suite.credentialRole) || 'default',
     sheet: project.credentialSheet,
+    ...creds.sourceOptions(project, CONFIG_PATH), // project-info.csv when credentialSource is "project-info"
   }));
 }));
 
@@ -155,7 +177,7 @@ app.post('/api/runs', wrap(async (req, res) => {
   try {
     res.status(202).json(await runner.start(selectionFrom(req.body || {})));
   } catch (err) {
-    res.status(runner.isRunning() ? 409 : 400).json({ error: err.message });
+    res.status(runner.isBusy() ? 409 : 400).json({ error: err.message });
   }
 }));
 
@@ -194,9 +216,24 @@ app.get('/api/export', wrap(async (req, res) => {
 
 // ------------------------------------------------------------ start
 
-const { host, port } = config.server;
+const { port } = config.server;
+const host = lanAccess.host;
 const server = app.listen(port, host, () => {
-  console.log(`Test dashboard running at http://${host}:${port}`);
+  console.log(`Local dashboard: http://127.0.0.1:${port}`);
+  console.log(`Environment: ${config.environment.name} (data scope: ${config.environment.dataScope})`);
+  console.log(`Persistent run/report/credential data: ${config.paths.environmentRoot}`);
+  if (lanAccess.lan) {
+    console.log('Phone dashboard URLs (use the Wi-Fi/Ethernet address for this PC):');
+    if (!lanAccess.addresses.length) console.log('  (no private IPv4 address found; check Wi-Fi/Ethernet, or set DASHBOARD_LAN_INCLUDE_VIRTUAL=1)');
+    for (const address of lanAccess.addresses) {
+      console.log(`  LAN URL: ${address.url}  (${address.name})`);
+      console.log(`  First-time or recovery authorization link: ${address.accessUrl}`);
+    }
+    console.log('After authorizing a browser once, use/bookmark the plain LAN URL; the browser cookie lasts one year.');
+    console.log(`Access key stored in ${lanAccess.keyFile}. Keep the authorization link private.`);
+  }
+  const infoProjects = config.projects.filter((p) => p.credentialSource === creds.PROJECT_INFO).map((p) => p.id);
+  if (infoProjects.length) console.log(`Credentials from project-info.csv: ${infoProjects.join(', ')}`);
   if (!fs.existsSync(config.paths.credentialWorkbook)) {
     console.log('No credential workbook yet. Run "npm run sample:credentials" to create a template.');
   }

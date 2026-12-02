@@ -117,6 +117,8 @@
     "environment": {
       "type": "object",
       "properties": {
+        "name": { "enum": ["dev", "test", "prod"] },
+        "dataScope": { "enum": ["dev-test", "prod"] },
         "baseUrl": { "type": "string" },
         "machine": { "type": "string" },
         "node": { "type": "string" },

@@ -1,3 +1,0 @@
-[ 2670349ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://127.0.0.1:8765/api/health:1
-[ 2672083ms] [ERROR] WebSocket connection to 'ws://127.0.0.1:8765/ws/voice' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://127.0.0.1:8765/:51
-[ 2676086ms] [ERROR] WebSocket connection to 'ws://127.0.0.1:8765/ws/voice' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://127.0.0.1:8765/:51

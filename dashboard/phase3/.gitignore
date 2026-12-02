@@ -2,6 +2,9 @@ node_modules/
 data/runs/
 data/logs/
 data/credentials/
+data/environments/prod/
+data/environments/archives/
+data/environments/quarantine/
 reports/
 shared-state/STATUS.json
 *.tmp

@@ -22,6 +22,8 @@ const { validateSelection, buildCommands, isFullSuite } = require('./config');
 const hist = require('./eta-and-history');
 const creds = require('./credential-sync');
 const { generateProjectReport } = require('./excel-reporter');
+const { assertProductionReady, buildRunnerEnvironment } = require('./environment');
+const runLock = require('./run-lock');
 
 const LIVE_LOG_CAP = 20000;
 const MAX_ISSUES = 500;
@@ -43,12 +45,17 @@ class RunManager extends EventEmitter {
     return Boolean(this.current && this.current.status === 'running');
   }
 
+  isBusy() {
+    return this.isRunning() || runLock.inspect(this.config).busy;
+  }
+
   // ------------------------------------------------------------ start / stop
 
   /** Validate, prepare and kick off a run. Resolves immediately with the first snapshot. */
   async start(selection = {}) {
-    if (this.isRunning()) throw new Error('A run is already in progress.');
+    if (this.isBusy()) throw new Error('A run is already in progress on this dashboard or another dashboard instance.');
     const cfg = this.config;
+    assertProductionReady(cfg);
     const sel = {
       projectId: selection.projectId,
       suiteId: selection.suiteId,
@@ -61,7 +68,9 @@ class RunManager extends EventEmitter {
     const eta = hist.estimateEta(hist.loadHistory(cfg.paths.historyDir), sel, cfg);
     const runId = hist.newRunId();
 
-    ensureDir(cfg.paths.logsDir);
+    const heldLock = runLock.acquire(cfg, runId);
+
+    try { ensureDir(cfg.paths.logsDir); } catch (err) { runLock.release(heldLock); throw err; }
     const totalEta = eta.parts.reduce((a, p) => a + (p.etaSec || 0), 0) || steps.length;
     const state = {
       runId,
@@ -71,6 +80,7 @@ class RunManager extends EventEmitter {
       cases: v.cases,
       fullSuite: isFullSuite(v.suite, sel.caseIds),
       status: 'running',
+      environment: { ...cfg.environment },
       startedAt: new Date(),
       finishedAt: null,
       eta,
@@ -97,8 +107,10 @@ class RunManager extends EventEmitter {
       credential: null,
       rotation: null,
       run: null,
+      runLock: heldLock,
     };
     this.current = state;
+    this._log(state, 'system', 'environment', `environment=${cfg.environment.name}; dataScope=${cfg.environment.dataScope}`);
     this.emit('status', this.snapshot());
 
     this._execute(state).catch(async (err) => {
@@ -129,7 +141,10 @@ class RunManager extends EventEmitter {
       pendingFile: cfg.paths.pendingCredentials,
       backupDir: cfg.paths.credentialBackups,
       sheet: project.credentialSheet,
+      ...creds.sourceOptions(project, cfg._configPath), // project-info.csv when credentialSource is "project-info"
     };
+
+    if (cfg.environment.name === 'prod') await creds.assertWorkbookEnvironment(cfg.paths.credentialWorkbook, 'prod');
 
     // Write any rotations that were blocked by a locked workbook last time.
     if (fs.existsSync(cfg.paths.pendingCredentials) && fs.existsSync(cfg.paths.credentialWorkbook)) {
@@ -143,16 +158,16 @@ class RunManager extends EventEmitter {
       cred = await creds.getActiveCredential(project.id, { ...credOpts, role });
       state.secrets.push(cred.password);
       state.baseUrl = cred.baseUrl;
-      state.credential = { role, username: cred.username, source: cred.source, rotation: null };
-      this._log(state, 'system', 'credentials', `Using ${cred.source} credential for ${cred.username || '(no username)'} (role: ${role}).`);
+      const shownUser = cred.displayUser || cred.username;
+      state.credential = { role, username: shownUser, source: cred.source, rotation: null };
+      this._log(state, 'system', 'credentials', `Using ${cred.source} credential for ${shownUser || '(no username)'} (role: ${role}).`);
     } catch (err) {
       state.credential = { role, username: '', source: 'none', rotation: null };
       this._issue(state, 'warning', `No credential loaded: ${err.message}`, 'Credentials', 'credentials');
     }
 
     const env = {
-      ...process.env,
-      ...creds.credentialEnv(cred),
+      ...buildRunnerEnvironment(process.env, cfg.environment, creds.credentialEnv(cred)),
       RUN_ID: state.runId,
       RUN_RESULT_FILE: state.resultFile,
       TEST_PROJECT_ID: project.id,
@@ -165,7 +180,11 @@ class RunManager extends EventEmitter {
 
     // Rotation: generate the candidate up front and park it as "unconfirmed" before the test runs.
     if (suite.rotatesCredential) {
-      if (cred) {
+      if (cred && cred.rotationSupported === false) {
+        // project-info.csv is read-only: never change a password that could not be written back.
+        state.rotation = { attempted: false, confirmed: false, workbookUpdated: false, role, note: `Skipped: ${cred.source} credentials cannot be rotated.` };
+        this._issue(state, 'warning', state.rotation.note, 'Credentials', 'credentials');
+      } else if (cred) {
         const candidate = creds.generateCandidatePassword();
         creds.storeUnconfirmedCandidate(cfg.paths.pendingCredentials, project.id, role, candidate, state.runId);
         state.secrets.push(candidate);
@@ -305,6 +324,7 @@ class RunManager extends EventEmitter {
     return {
       runId: s.runId,
       status: s.status,
+      environment: { name: s.environment.name, dataScope: s.environment.dataScope },
       selection: s.selection,
       projectName: s.project.name,
       suiteName: s.suite.name,
@@ -453,6 +473,8 @@ class RunManager extends EventEmitter {
       logs: state.logs.slice(-cfg.defaults.maxLogLinesInRun),
       credential: state.credential,
       environment: {
+        name: state.environment.name,
+        dataScope: state.environment.dataScope,
         baseUrl: state.baseUrl || '',
         machine: os.hostname(),
         node: process.version,
@@ -476,6 +498,8 @@ class RunManager extends EventEmitter {
     state.logStream.end();
     state.run = run;
     state.status = status;
+    runLock.release(state.runLock);
+    state.runLock = null;
     this.emit('finished', this.snapshot());
   }
 }

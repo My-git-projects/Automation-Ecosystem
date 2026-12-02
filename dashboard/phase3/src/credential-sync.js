@@ -19,6 +19,10 @@
  *   4. If Excel has the workbook open (Windows file lock), the pending entry stays and
  *      getActiveCredential() serves it until flushPending() writes it to the workbook.
  *
+ * Alternative source (per project, opt-in): `"credentialSource": "project-info"` in ecosystem.config.json reads
+ * the login from the project's own projects/<projectId>/project-info.csv (Category,Key,Value,... rows with
+ * auth_email / auth_password / web_app_url / auth_login_url). Read-only: rotation is not supported for it.
+ *
  * NOTE: the workbook and pending file hold plaintext test passwords. Keep them out of
  * git (see .gitignore) and use dedicated low-privilege test accounts only.
  */
@@ -102,6 +106,17 @@ async function loadWorkbook(workbookPath) {
   return wb;
 }
 
+/** Refuse a copied/unmarked development workbook in production runs. */
+async function assertWorkbookEnvironment(workbookPath, expectedEnvironment) {
+  const wb = await loadWorkbook(workbookPath);
+  const marker = wb.getWorksheet('_Environment');
+  const actual = marker && String(marker.getCell('B1').value || '').trim().toLowerCase();
+  if (actual !== expectedEnvironment) {
+    throw new CredentialError('ENVIRONMENT_MISMATCH', `Credential workbook is not marked for ${expectedEnvironment}. Create a separate workbook with ECOSYSTEM_ENV=${expectedEnvironment} and "npm run sample:credentials".`);
+  }
+  return true;
+}
+
 /** Sheet name for a project: Index tab first, then a sheet named like the project. */
 function resolveSheet(wb, projectId, sheetHint) {
   const index = wb.getWorksheet(INDEX_SHEET);
@@ -169,6 +184,105 @@ function discardUnconfirmedCandidate(pendingFile, projectId, role) {
   writePending(pendingFile, data);
 }
 
+// ---------------------------------------------------------------- project-info source
+
+const PROJECT_INFO = 'project-info';
+
+/** Minimal CSV parser (quotes, escaped quotes, CRLF, BOM). */
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  const src = String(text).replace(/^\uFEFF/, '');
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') { field += '"'; i++; } else if (ch === '"') quoted = false; else field += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { row.push(field); field = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && src[i + 1] === '\n') i++;
+      row.push(field); field = '';
+      if (row.some((c) => c.trim() !== '')) rows.push(row);
+      row = [];
+    } else field += ch;
+  }
+  row.push(field);
+  if (row.some((c) => c.trim() !== '')) rows.push(row);
+  return rows.map((r) => r.map((c) => c.trim()));
+}
+
+/** key -> value from project-info.csv (Category,Key,Value,... layout, or plain key,value rows). */
+function readProjectInfo(file) {
+  if (!file || !fs.existsSync(file)) {
+    throw new CredentialError('PROJECT_INFO_MISSING', `Project info file not found: ${file}`);
+  }
+  const rows = parseCsv(fs.readFileSync(file, 'utf8'));
+  const header = (rows[0] || []).map((h) => h.toLowerCase());
+  const keyCol = header.indexOf('key');
+  const valueCol = header.indexOf('value');
+  const out = {};
+  if (keyCol >= 0 && valueCol >= 0) {
+    for (const r of rows.slice(1)) if (r[keyCol] && r[valueCol]) out[r[keyCol].toLowerCase()] = r[valueCol];
+  } else {
+    for (const r of rows) if (r.length >= 2 && r[0] && r[1]) out[r[0].toLowerCase()] = r[1];
+  }
+  return out;
+}
+
+const pick = (info, keys) => keys.map((k) => info[k]).find(Boolean) || '';
+
+/** Masked e-mail for logs/UI/reports: "a***@domain". */
+function maskUser(user) {
+  const s = String(user || '');
+  const at = s.indexOf('@');
+  return at > 0 ? `${s.slice(0, 1)}***${s.slice(at)}` : maskSecret(s);
+}
+
+function getProjectInfoCredential(projectId, { projectInfoFile, role = 'default' } = {}) {
+  const info = readProjectInfo(projectInfoFile);
+  const username = pick(info, ['auth_email', 'email', 'username', 'login', 'auth_username']);
+  const password = pick(info, ['auth_password', 'password', 'pass', 'pwd']);
+  if (!username || !password) {
+    throw new CredentialError('EMPTY_PASSWORD', `project-info.csv for "${projectId}" has no auth_email/auth_password values.`);
+  }
+  const loginUrl = pick(info, ['auth_login_url', 'login_url']);
+  let baseUrl = pick(info, ['web_app_url', 'base_url']);
+  if (!baseUrl && loginUrl) { try { baseUrl = new URL(loginUrl).origin; } catch { baseUrl = loginUrl; } }
+  return {
+    projectId,
+    role,
+    baseUrl,
+    username,
+    displayUser: maskUser(username),
+    password,
+    source: PROJECT_INFO,
+    lastChangedAt: null,
+    rotationCount: 0,
+    rotationSupported: false,
+  };
+}
+
+/**
+ * Path of a project's project-info.csv: project.projectInfoFile (relative to the repository root) or
+ * projects/<projectId>/project-info.csv. Repository root = ECOSYSTEM_REPO_ROOT, else two levels above the
+ * folder holding ecosystem.config.json (dashboard/phase3 -> repo).
+ */
+function resolveProjectInfoFile(project, configPath) {
+  const repoRoot = process.env.ECOSYSTEM_REPO_ROOT || path.resolve(path.dirname(configPath || '.'), '..', '..');
+  const rel = project.projectInfoFile || path.join('projects', project.id, 'project-info.csv');
+  return path.isAbsolute(rel) ? rel : path.join(repoRoot, rel);
+}
+
+/** Options for getActiveCredential/describeCredential derived from a project entry. */
+function sourceOptions(project, configPath) {
+  if (project && project.credentialSource === PROJECT_INFO) {
+    return { credentialSource: PROJECT_INFO, projectInfoFile: resolveProjectInfoFile(project, configPath) };
+  }
+  return {};
+}
+
 // ---------------------------------------------------------------- public API
 
 /**
@@ -176,7 +290,8 @@ function discardUnconfirmedCandidate(pendingFile, projectId, role) {
  * Priority: pending rotation (not yet written to workbook) > dynamic > baseline.
  * @returns {Promise<{projectId, role, baseUrl, username, password, source, lastChangedAt, rotationCount}>}
  */
-async function getActiveCredential(projectId, { workbookPath, pendingFile, role = 'default', sheet } = {}) {
+async function getActiveCredential(projectId, { workbookPath, pendingFile, role = 'default', sheet, credentialSource, projectInfoFile } = {}) {
+  if (credentialSource === PROJECT_INFO) return getProjectInfoCredential(projectId, { projectInfoFile, role });
   const wb = await loadWorkbook(workbookPath);
   const ws = resolveSheet(wb, projectId, sheet);
   const cols = headerMap(ws);
@@ -203,6 +318,7 @@ async function getActiveCredential(projectId, { workbookPath, pendingFile, role 
     role,
     baseUrl: get(COLS.baseUrl),
     username: get(COLS.username),
+    displayUser: get(COLS.username),
     password,
     source,
     lastChangedAt,
@@ -214,7 +330,7 @@ async function getActiveCredential(projectId, { workbookPath, pendingFile, role 
 async function describeCredential(projectId, opts = {}) {
   try {
     const c = await getActiveCredential(projectId, opts);
-    return { available: true, projectId, role: c.role, username: c.username, baseUrl: c.baseUrl, source: c.source, lastChangedAt: c.lastChangedAt, rotationCount: c.rotationCount };
+    return { available: true, projectId, role: c.role, username: c.displayUser || c.username, baseUrl: c.baseUrl, source: c.source, lastChangedAt: c.lastChangedAt, rotationCount: c.rotationCount };
   } catch (err) {
     return { available: false, projectId, code: err.code || 'ERROR', message: err.message };
   }
@@ -376,8 +492,12 @@ const maskSecret = (s) => (s ? `${String(s).slice(0, 1)}${'•'.repeat(Math.min(
 
 module.exports = {
   CredentialError,
+  assertWorkbookEnvironment,
   getActiveCredential,
   describeCredential,
+  resolveProjectInfoFile,
+  sourceOptions,
+  PROJECT_INFO,
   listProjects,
   recordRotation,
   commitCandidate,
@@ -387,5 +507,5 @@ module.exports = {
   credentialEnv,
   generateCandidatePassword,
   maskSecret,
-  _internals: { cellText, headerMap, colLetter, activeFormula, COLS, INDEX_SHEET },
+  _internals: { cellText, headerMap, colLetter, activeFormula, COLS, INDEX_SHEET, parseCsv, readProjectInfo, maskUser },
 };

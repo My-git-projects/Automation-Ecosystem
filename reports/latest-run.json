@@ -3,7 +3,11 @@
     "argv": [
       "C:\\Program Files\\nodejs\\node.exe",
       "D:\\Automation-Ecosystem\\node_modules\\@playwright\\test\\cli.js",
-      "test"
+      "test",
+      "tests/pulse-scenarios/S07-ui-10-items-upi.spec.ts",
+      "--project=chromium",
+      "--workers=1",
+      "--headed"
     ],
     "configFile": "D:\\Automation-Ecosystem\\playwright.config.ts",
     "rootDir": "D:/Automation-Ecosystem/tests",
@@ -17,7 +21,7 @@
     "grepInvert": null,
     "maxFailures": 0,
     "metadata": {
-      "actualWorkers": 6
+      "actualWorkers": 1
     },
     "preserveOutput": "always",
     "projects": [
@@ -26,7 +30,7 @@
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
-          "actualWorkers": 6
+          "actualWorkers": 1
         },
         "id": "chromium",
         "name": "chromium",
@@ -45,7 +49,7 @@
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
-          "actualWorkers": 6
+          "actualWorkers": 1
         },
         "id": "firefox",
         "name": "firefox",
@@ -64,7 +68,7 @@
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
-          "actualWorkers": 6
+          "actualWorkers": 1
         },
         "id": "webkit",
         "name": "webkit",
@@ -83,7 +87,7 @@
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
-          "actualWorkers": 6
+          "actualWorkers": 1
         },
         "id": "android-usb",
         "name": "android-usb",
@@ -99,7 +103,7 @@
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
-          "actualWorkers": 6
+          "actualWorkers": 1
         },
         "id": "e2e-sync",
         "name": "e2e-sync",
@@ -119,7 +123,7 @@
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
-          "actualWorkers": 6
+          "actualWorkers": 1
         },
         "name": "chromium",
         "testDir": "D:\\Automation-Ecosystem\\tests",
@@ -144,131 +148,12 @@
           "deviceScaleFactor": 1,
           "isMobile": false,
           "hasTouch": false,
-          "defaultBrowserType": "chromium"
+          "defaultBrowserType": "chromium",
+          "headless": false
         },
         "dependencies": [],
         "ignoreSnapshots": false,
         "__projectId": "chromium"
-      },
-      {
-        "grep": {},
-        "grepInvert": null,
-        "outputDir": "D:\\Automation-Ecosystem\\test-results",
-        "repeatEach": 1,
-        "retries": 0,
-        "metadata": {
-          "actualWorkers": 6
-        },
-        "name": "firefox",
-        "testDir": "D:\\Automation-Ecosystem\\tests",
-        "snapshotDir": "D:\\Automation-Ecosystem\\tests",
-        "testIgnore": [
-          "**/android-functional/**",
-          "**/e2e-cross-platform/**"
-        ],
-        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
-        "timeout": 30000,
-        "use": {
-          "trace": "on-first-retry",
-          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:159.0) Gecko/20100101 Firefox/159.0",
-          "viewport": {
-            "width": 1280,
-            "height": 720
-          },
-          "screen": {
-            "width": 1920,
-            "height": 1080
-          },
-          "deviceScaleFactor": 1,
-          "isMobile": false,
-          "hasTouch": false,
-          "defaultBrowserType": "firefox"
-        },
-        "dependencies": [],
-        "ignoreSnapshots": false,
-        "__projectId": "firefox"
-      },
-      {
-        "grep": {},
-        "grepInvert": null,
-        "outputDir": "D:\\Automation-Ecosystem\\test-results",
-        "repeatEach": 1,
-        "retries": 0,
-        "metadata": {
-          "actualWorkers": 6
-        },
-        "name": "webkit",
-        "testDir": "D:\\Automation-Ecosystem\\tests",
-        "snapshotDir": "D:\\Automation-Ecosystem\\tests",
-        "testIgnore": [
-          "**/android-functional/**",
-          "**/e2e-cross-platform/**"
-        ],
-        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
-        "timeout": 30000,
-        "use": {
-          "trace": "on-first-retry",
-          "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
-          "viewport": {
-            "width": 1280,
-            "height": 720
-          },
-          "screen": {
-            "width": 1792,
-            "height": 1120
-          },
-          "deviceScaleFactor": 2,
-          "isMobile": false,
-          "hasTouch": false,
-          "defaultBrowserType": "webkit"
-        },
-        "dependencies": [],
-        "ignoreSnapshots": false,
-        "__projectId": "webkit"
-      },
-      {
-        "grep": {},
-        "grepInvert": null,
-        "outputDir": "D:\\Automation-Ecosystem\\test-results",
-        "repeatEach": 1,
-        "retries": 0,
-        "metadata": {
-          "actualWorkers": 6
-        },
-        "name": "android-usb",
-        "testDir": "D:\\Automation-Ecosystem\\tests",
-        "snapshotDir": "D:\\Automation-Ecosystem\\tests",
-        "testIgnore": [],
-        "testMatch": "**/android-functional/**/*.spec.ts",
-        "timeout": 30000,
-        "use": {
-          "trace": "on-first-retry"
-        },
-        "dependencies": [],
-        "ignoreSnapshots": false,
-        "__projectId": "android-usb"
-      },
-      {
-        "grep": {},
-        "grepInvert": null,
-        "outputDir": "D:\\Automation-Ecosystem\\test-results",
-        "repeatEach": 1,
-        "retries": 0,
-        "metadata": {
-          "actualWorkers": 6
-        },
-        "name": "e2e-sync",
-        "testDir": "D:\\Automation-Ecosystem\\tests",
-        "snapshotDir": "D:\\Automation-Ecosystem\\tests",
-        "testIgnore": [],
-        "testMatch": "**/e2e-cross-platform/**/*.spec.ts",
-        "timeout": 30000,
-        "use": {
-          "trace": "on-first-retry"
-        },
-        "dependencies": [],
-        "ignoreSnapshots": false,
-        "__projectId": "e2e-sync"
       }
     ],
     "quiet": false,
@@ -297,1611 +182,445 @@
     "updateSnapshots": "default",
     "updateSourceMethod": "patch",
     "version": "1.65.1",
-    "workers": 6,
+    "workers": 1,
     "webServer": null
   },
   "suites": [
     {
-      "title": "bdl-login.spec.ts",
-      "file": "bdl-login.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [],
-      "suites": [
-        {
-          "title": "BDL login - UI and API",
-          "file": "bdl-login.spec.ts",
-          "line": 47,
-          "column": 6,
-          "specs": [
-            {
-              "title": "login page renders its form controls",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "chromium",
-                  "projectName": "chromium",
-                  "results": [
-                    {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 23459,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:15:57.750Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                },
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "firefox",
-                  "projectName": "firefox",
-                  "results": [
-                    {
-                      "workerIndex": 5,
-                      "parallelIndex": 5,
-                      "status": "passed",
-                      "duration": 15361,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:15:59.176Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                },
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "webkit",
-                  "projectName": "webkit",
-                  "results": [
-                    {
-                      "workerIndex": 9,
-                      "parallelIndex": 1,
-                      "status": "passed",
-                      "duration": 7967,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:41.322Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                }
-              ],
-              "id": "bbdf3a5bc8339aff660d-2d5ab7de8bb51c9a9009",
-              "file": "bdl-login.spec.ts",
-              "line": 53,
-              "column": 3
-            },
-            {
-              "title": "show password toggles the field visibility",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "chromium",
-                  "projectName": "chromium",
-                  "results": [
-                    {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 7114,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:27.119Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                },
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "firefox",
-                  "projectName": "firefox",
-                  "results": [
-                    {
-                      "workerIndex": 5,
-                      "parallelIndex": 5,
-                      "status": "passed",
-                      "duration": 5142,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:20.851Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                },
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "webkit",
-                  "projectName": "webkit",
-                  "results": [
-                    {
-                      "workerIndex": 9,
-                      "parallelIndex": 1,
-                      "status": "passed",
-                      "duration": 2964,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:50.316Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                }
-              ],
-              "id": "bbdf3a5bc8339aff660d-cdbad7e30106a2801c8a",
-              "file": "bdl-login.spec.ts",
-              "line": 63,
-              "column": 3
-            },
-            {
-              "title": "empty submit shows validation and does not call the API",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "chromium",
-                  "projectName": "chromium",
-                  "results": [
-                    {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 7540,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:34.462Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                },
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "firefox",
-                  "projectName": "firefox",
-                  "results": [
-                    {
-                      "workerIndex": 5,
-                      "parallelIndex": 5,
-                      "status": "passed",
-                      "duration": 4809,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:26.092Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                },
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "webkit",
-                  "projectName": "webkit",
-                  "results": [
-                    {
-                      "workerIndex": 9,
-                      "parallelIndex": 1,
-                      "status": "passed",
-                      "duration": 2108,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:53.459Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                }
-              ],
-              "id": "bbdf3a5bc8339aff660d-b0a4b5b1f4664a8e2c79",
-              "file": "bdl-login.spec.ts",
-              "line": 70,
-              "column": 3
-            },
-            {
-              "title": "invalid credentials -> API 401 INVALID_CREDENTIALS and error shown in UI",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "chromium",
-                  "projectName": "chromium",
-                  "results": [
-                    {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 9865,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:42.161Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                },
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "firefox",
-                  "projectName": "firefox",
-                  "results": [
-                    {
-                      "workerIndex": 5,
-                      "parallelIndex": 5,
-                      "status": "passed",
-                      "duration": 6481,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:31.232Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                },
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "webkit",
-                  "projectName": "webkit",
-                  "results": [
-                    {
-                      "workerIndex": 9,
-                      "parallelIndex": 1,
-                      "status": "passed",
-                      "duration": 2357,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:55.622Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                }
-              ],
-              "id": "bbdf3a5bc8339aff660d-ae33b1268b17131cef60",
-              "file": "bdl-login.spec.ts",
-              "line": 83,
-              "column": 3
-            },
-            {
-              "title": "valid login -> API responses, dashboard UI, then logout",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Set BDL_EMAIL and BDL_PASSWORD to run the authenticated flow",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 108,
-                        "column": 10
-                      }
-                    }
-                  ],
-                  "expectedStatus": "skipped",
-                  "projectId": "chromium",
-                  "projectName": "chromium",
-                  "results": [
-                    {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "skipped",
-                      "duration": 5254,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:52.086Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        },
-                        {
-                          "type": "skip",
-                          "description": "Set BDL_EMAIL and BDL_PASSWORD to run the authenticated flow",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 108,
-                            "column": 10
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "skipped"
-                },
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Set BDL_EMAIL and BDL_PASSWORD to run the authenticated flow",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 108,
-                        "column": 10
-                      }
-                    }
-                  ],
-                  "expectedStatus": "skipped",
-                  "projectId": "firefox",
-                  "projectName": "firefox",
-                  "results": [
-                    {
-                      "workerIndex": 5,
-                      "parallelIndex": 5,
-                      "status": "skipped",
-                      "duration": 4212,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:37.869Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        },
-                        {
-                          "type": "skip",
-                          "description": "Set BDL_EMAIL and BDL_PASSWORD to run the authenticated flow",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 108,
-                            "column": 10
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "skipped"
-                },
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Set BDL_EMAIL and BDL_PASSWORD to run the authenticated flow",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 108,
-                        "column": 10
-                      }
-                    }
-                  ],
-                  "expectedStatus": "skipped",
-                  "projectId": "webkit",
-                  "projectName": "webkit",
-                  "results": [
-                    {
-                      "workerIndex": 9,
-                      "parallelIndex": 1,
-                      "status": "skipped",
-                      "duration": 1584,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:58.029Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        },
-                        {
-                          "type": "skip",
-                          "description": "Set BDL_EMAIL and BDL_PASSWORD to run the authenticated flow",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 108,
-                            "column": 10
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "skipped"
-                }
-              ],
-              "id": "bbdf3a5bc8339aff660d-81574023a03b8e50843c",
-              "file": "bdl-login.spec.ts",
-              "line": 107,
-              "column": 3
-            },
-            {
-              "title": "unauthenticated visit to a protected page redirects to login",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "chromium",
-                  "projectName": "chromium",
-                  "results": [
-                    {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 5386,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:57.397Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                },
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "firefox",
-                  "projectName": "firefox",
-                  "results": [
-                    {
-                      "workerIndex": 5,
-                      "parallelIndex": 5,
-                      "status": "passed",
-                      "duration": 6418,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:42.265Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                },
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "webkit",
-                  "projectName": "webkit",
-                  "results": [
-                    {
-                      "workerIndex": 9,
-                      "parallelIndex": 1,
-                      "status": "passed",
-                      "duration": 2220,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T12:16:59.676Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\Automation-Ecosystem\\tests\\bdl-login.spec.ts",
-                            "line": 0,
-                            "column": 0
-                          }
-                        }
-                      ],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                }
-              ],
-              "id": "bbdf3a5bc8339aff660d-dc2308391a38c60d748e",
-              "file": "bdl-login.spec.ts",
-              "line": 201,
-              "column": 3
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "title": "bdl-masters.spec.ts",
-      "file": "bdl-masters.spec.ts",
+      "title": "pulse-scenarios\\S07-ui-10-items-upi.spec.ts",
+      "file": "pulse-scenarios/S07-ui-10-items-upi.spec.ts",
       "column": 0,
       "line": 0,
       "specs": [
         {
-          "title": "create a client with random data",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [
-                {
-                  "type": "serial",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                    "line": 0,
-                    "column": 0
-                  }
-                },
-                {
-                  "type": "skip",
-                  "description": "Set BDL_EMAIL and BDL_PASSWORD",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                    "line": 28,
-                    "column": 8
-                  }
-                }
-              ],
-              "expectedStatus": "skipped",
-              "projectId": "chromium",
-              "projectName": "chromium",
-              "results": [
-                {
-                  "workerIndex": 1,
-                  "parallelIndex": 1,
-                  "status": "skipped",
-                  "duration": 1,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:15:57.795Z",
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Set BDL_EMAIL and BDL_PASSWORD",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                        "line": 28,
-                        "column": 8
-                      }
-                    }
-                  ],
-                  "attachments": []
-                }
-              ],
-              "status": "skipped"
-            },
-            {
-              "timeout": 30000,
-              "annotations": [
-                {
-                  "type": "serial",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                    "line": 0,
-                    "column": 0
-                  }
-                },
-                {
-                  "type": "skip",
-                  "description": "Set BDL_EMAIL and BDL_PASSWORD",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                    "line": 28,
-                    "column": 8
-                  }
-                }
-              ],
-              "expectedStatus": "skipped",
-              "projectId": "firefox",
-              "projectName": "firefox",
-              "results": [
-                {
-                  "workerIndex": 6,
-                  "parallelIndex": 1,
-                  "status": "skipped",
-                  "duration": 20,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:16:19.083Z",
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Set BDL_EMAIL and BDL_PASSWORD",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                        "line": 28,
-                        "column": 8
-                      }
-                    }
-                  ],
-                  "attachments": []
-                }
-              ],
-              "status": "skipped"
-            },
-            {
-              "timeout": 30000,
-              "annotations": [
-                {
-                  "type": "serial",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                    "line": 0,
-                    "column": 0
-                  }
-                },
-                {
-                  "type": "skip",
-                  "description": "Set BDL_EMAIL and BDL_PASSWORD",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                    "line": 28,
-                    "column": 8
-                  }
-                }
-              ],
-              "expectedStatus": "skipped",
-              "projectId": "webkit",
-              "projectName": "webkit",
-              "results": [
-                {
-                  "workerIndex": 10,
-                  "parallelIndex": 4,
-                  "status": "skipped",
-                  "duration": 2,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:16:42.909Z",
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Set BDL_EMAIL and BDL_PASSWORD",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                        "line": 28,
-                        "column": 8
-                      }
-                    }
-                  ],
-                  "attachments": []
-                }
-              ],
-              "status": "skipped"
-            }
-          ],
-          "id": "fbaa37369ea79e997b99-67f2287fba194726ad50",
-          "file": "bdl-masters.spec.ts",
-          "line": 51,
-          "column": 1
-        },
-        {
-          "title": "create a vendor with random data",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [
-                {
-                  "type": "serial",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                    "line": 0,
-                    "column": 0
-                  }
-                },
-                {
-                  "type": "skip",
-                  "description": "Set BDL_EMAIL and BDL_PASSWORD",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                    "line": 28,
-                    "column": 8
-                  }
-                }
-              ],
-              "expectedStatus": "skipped",
-              "projectId": "chromium",
-              "projectName": "chromium",
-              "results": [
-                {
-                  "workerIndex": 1,
-                  "parallelIndex": 1,
-                  "status": "skipped",
-                  "duration": 0,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:16:03.647Z",
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Set BDL_EMAIL and BDL_PASSWORD",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                        "line": 28,
-                        "column": 8
-                      }
-                    }
-                  ],
-                  "attachments": []
-                }
-              ],
-              "status": "skipped"
-            },
-            {
-              "timeout": 30000,
-              "annotations": [
-                {
-                  "type": "serial",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                    "line": 0,
-                    "column": 0
-                  }
-                },
-                {
-                  "type": "skip",
-                  "description": "Set BDL_EMAIL and BDL_PASSWORD",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                    "line": 28,
-                    "column": 8
-                  }
-                }
-              ],
-              "expectedStatus": "skipped",
-              "projectId": "firefox",
-              "projectName": "firefox",
-              "results": [
-                {
-                  "workerIndex": 6,
-                  "parallelIndex": 1,
-                  "status": "skipped",
-                  "duration": 0,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:16:22.108Z",
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Set BDL_EMAIL and BDL_PASSWORD",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                        "line": 28,
-                        "column": 8
-                      }
-                    }
-                  ],
-                  "attachments": []
-                }
-              ],
-              "status": "skipped"
-            },
-            {
-              "timeout": 30000,
-              "annotations": [
-                {
-                  "type": "serial",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                    "line": 0,
-                    "column": 0
-                  }
-                },
-                {
-                  "type": "skip",
-                  "description": "Set BDL_EMAIL and BDL_PASSWORD",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                    "line": 28,
-                    "column": 8
-                  }
-                }
-              ],
-              "expectedStatus": "skipped",
-              "projectId": "webkit",
-              "projectName": "webkit",
-              "results": [
-                {
-                  "workerIndex": 10,
-                  "parallelIndex": 4,
-                  "status": "skipped",
-                  "duration": 0,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:16:43.540Z",
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                        "line": 0,
-                        "column": 0
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Set BDL_EMAIL and BDL_PASSWORD",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\bdl-masters.spec.ts",
-                        "line": 28,
-                        "column": 8
-                      }
-                    }
-                  ],
-                  "attachments": []
-                }
-              ],
-              "status": "skipped"
-            }
-          ],
-          "id": "fbaa37369ea79e997b99-03fa28920d78133781f0",
-          "file": "bdl-masters.spec.ts",
-          "line": 81,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "example.spec.ts",
-      "file": "example.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "has title",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "chromium",
-              "projectName": "chromium",
-              "results": [
-                {
-                  "workerIndex": 2,
-                  "parallelIndex": 2,
-                  "status": "passed",
-                  "duration": 23462,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:15:57.578Z",
-                  "annotations": [],
-                  "attachments": []
-                }
-              ],
-              "status": "expected"
-            },
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "firefox",
-              "projectName": "firefox",
-              "results": [
-                {
-                  "workerIndex": 6,
-                  "parallelIndex": 1,
-                  "status": "passed",
-                  "duration": 10336,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:16:22.220Z",
-                  "annotations": [],
-                  "attachments": []
-                }
-              ],
-              "status": "expected"
-            },
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "webkit",
-              "projectName": "webkit",
-              "results": [
-                {
-                  "workerIndex": 10,
-                  "parallelIndex": 4,
-                  "status": "passed",
-                  "duration": 5634,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:16:43.652Z",
-                  "annotations": [],
-                  "attachments": []
-                }
-              ],
-              "status": "expected"
-            }
-          ],
-          "id": "a30a6eba6312f6b87ea5-b06063a3e613764d08f8",
-          "file": "example.spec.ts",
-          "line": 3,
-          "column": 1
-        },
-        {
-          "title": "get started link",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "chromium",
-              "projectName": "chromium",
-              "results": [
-                {
-                  "workerIndex": 3,
-                  "parallelIndex": 3,
-                  "status": "passed",
-                  "duration": 23829,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:15:57.547Z",
-                  "annotations": [],
-                  "attachments": []
-                }
-              ],
-              "status": "expected"
-            },
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "firefox",
-              "projectName": "firefox",
-              "results": [
-                {
-                  "workerIndex": 8,
-                  "parallelIndex": 2,
-                  "status": "passed",
-                  "duration": 12886,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:16:34.821Z",
-                  "annotations": [],
-                  "attachments": []
-                }
-              ],
-              "status": "expected"
-            },
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "webkit",
-              "projectName": "webkit",
-              "results": [
-                {
-                  "workerIndex": 11,
-                  "parallelIndex": 5,
-                  "status": "passed",
-                  "duration": 3514,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:16:54.373Z",
-                  "annotations": [],
-                  "attachments": []
-                }
-              ],
-              "status": "expected"
-            }
-          ],
-          "id": "a30a6eba6312f6b87ea5-274e97907a6e3638a22f",
-          "file": "example.spec.ts",
-          "line": 10,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "web-functional\\smoke-check.spec.ts",
-      "file": "web-functional/smoke-check.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "example.com displays the Example Domain heading",
+          "title": "S07 One customer, 10 items: inspect, process, pay by UPI, hand over, log out",
           "ok": false,
           "tags": [],
           "tests": [
             {
-              "timeout": 30000,
-              "annotations": [],
+              "timeout": 300000,
+              "annotations": [
+                {
+                  "type": "case-id",
+                  "description": "S07:SHIFT-OPEN"
+                },
+                {
+                  "type": "expected-message",
+                  "description": "An open shift for the store"
+                },
+                {
+                  "type": "observed-message",
+                  "description": "Shift 35 already open"
+                },
+                {
+                  "type": "case-id",
+                  "description": "S07:LOGIN"
+                },
+                {
+                  "type": "expected-message",
+                  "description": "Logged in to the dashboard"
+                },
+                {
+                  "type": "observed-message",
+                  "description": "HTTP 200"
+                },
+                {
+                  "type": "case-id",
+                  "description": "S07:ORD-001"
+                },
+                {
+                  "type": "input-fields",
+                  "description": "{\"customer\":\"baseline-customers.csv row 1\",\"service\":\"Clean\",\"item\":\"Shirt\",\"quantity\":10}"
+                },
+                {
+                  "type": "expected-message",
+                  "description": "Order created with 10 tags"
+                },
+                {
+                  "type": "observed-message",
+                  "description": "Order created successfully.; PANV-1226-000087; 10 tags"
+                },
+                {
+                  "type": "recovery-action",
+                  "description": "Automated interventions: Popup window opened (print window) -> closed; Taffeta labels screen -> Done"
+                },
+                {
+                  "type": "case-id",
+                  "description": "S07:ORD-003"
+                },
+                {
+                  "type": "input-fields",
+                  "description": "{\"order\":\"PANV-1226-000087\",\"garments\":10}"
+                },
+                {
+                  "type": "expected-message",
+                  "description": "Garments move to inspection"
+                },
+                {
+                  "type": "observed-message",
+                  "description": "10 inspected"
+                },
+                {
+                  "type": "case-id",
+                  "description": "S07:ORD-005"
+                },
+                {
+                  "type": "input-fields",
+                  "description": "{\"order\":\"PANV-1226-000087\",\"scanned\":\"IT00000572, IT00000566, IT00000568, IT00000574, IT00000573, IT00000567, IT00000565, IT00000569, IT00000570, IT00000571\"}"
+                },
+                {
+                  "type": "expected-message",
+                  "description": "All garments ready"
+                },
+                {
+                  "type": "observed-message",
+                  "description": "ready, ready, ready, ready, ready, ready, ready, ready, ready, ready"
+                },
+                {
+                  "type": "case-id",
+                  "description": "S07:INV-001-INVOICE"
+                },
+                {
+                  "type": "input-fields",
+                  "description": "{\"order\":\"PANV-1226-000087\"}"
+                },
+                {
+                  "type": "expected-message",
+                  "description": "Invoice generated with an amount due"
+                },
+                {
+                  "type": "observed-message",
+                  "description": "HTTP 200; due 2039"
+                },
+                {
+                  "type": "case-id",
+                  "description": "S07:INV-001-UPI"
+                },
+                {
+                  "type": "input-fields",
+                  "description": "{\"order\":\"PANV-1226-000087\",\"mode\":\"upi\",\"amount\":2039,\"reference\":\"AT_20261202_145908-UPI-1796223593197\"}"
+                },
+                {
+                  "type": "expected-message",
+                  "description": "Payment recorded; due 2039 -> 0"
+                },
+                {
+                  "type": "observed-message",
+                  "description": "HTTP 200; due now 0"
+                },
+                {
+                  "type": "case-id",
+                  "description": "S07:ORD-HANDOVER"
+                },
+                {
+                  "type": "input-fields",
+                  "description": "{\"order\":\"PANV-1226-000087\",\"collectorType\":\"self\"}"
+                },
+                {
+                  "type": "expected-message",
+                  "description": "Order handed over to the customer"
+                },
+                {
+                  "type": "observed-message",
+                  "description": "{\"message\":\"Order handed over.\",\"handover\":{\"id\":\"c0cb9f98-4702-48b5-b3f0-b574e319db9d\",\"orderId\":\"91979228-9165-41e8-b1"
+                },
+                {
+                  "type": "case-id",
+                  "description": "S07:ORD-STATUS"
+                },
+                {
+                  "type": "input-fields",
+                  "description": "{\"order\":\"PANV-1226-000087\"}"
+                },
+                {
+                  "type": "expected-message",
+                  "description": "Order delivered"
+                },
+                {
+                  "type": "observed-message",
+                  "description": "status delivered"
+                }
+              ],
               "expectedStatus": "passed",
               "projectId": "chromium",
               "projectName": "chromium",
               "results": [
                 {
-                  "workerIndex": 4,
-                  "parallelIndex": 4,
-                  "status": "failed",
-                  "duration": 26618,
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "timedOut",
+                  "duration": 300468,
                   "error": {
-                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'Example Domain' })\u001b[22m\n",
-                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'Example Domain' })\u001b[22m\n\n    at D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts:6:71",
-                    "location": {
-                      "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts",
-                      "column": 71,
-                      "line": 6
-                    },
-                    "snippet": " \u001b[90m 4 |\u001b[39m   \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgoto(\u001b[32m'https://example.com'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 5 |\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 6 |\u001b[39m   \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'heading'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Example Domain'\u001b[39m }))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\n \u001b[90m   |\u001b[39m                                                                       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 7 |\u001b[39m })\u001b[33m;\u001b[39m"
+                    "message": "\u001b[31mTest timeout of 300000ms exceeded.\u001b[39m",
+                    "stack": "\u001b[31mTest timeout of 300000ms exceeded.\u001b[39m"
                   },
                   "errors": [
                     {
+                      "message": "\u001b[31mTest timeout of 300000ms exceeded.\u001b[39m"
+                    },
+                    {
                       "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts",
-                        "column": 71,
-                        "line": 6
+                        "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\pages\\AppShell.ts",
+                        "column": 104,
+                        "line": 9
                       },
-                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'Example Domain' })\u001b[22m\n\n\n \u001b[90m 4 |\u001b[39m   \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgoto(\u001b[32m'https://example.com'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 5 |\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 6 |\u001b[39m   \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'heading'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Example Domain'\u001b[39m }))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\n \u001b[90m   |\u001b[39m                                                                       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 7 |\u001b[39m })\u001b[33m;\u001b[39m\n\u001b[2m    at D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts:6:71\u001b[22m"
+                      "message": "Error: locator.click: Test timeout of 300000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Logout' }).or(getByTitle('Logout')).first()\u001b[22m\n\n\n\u001b[90m   at \u001b[39mweb-functional\\pages\\AppShell.ts:9\n\n \u001b[90m  7 |\u001b[39m\n \u001b[90m  8 |\u001b[39m   \u001b[36masync\u001b[39m logout(log\u001b[33m?\u001b[39m\u001b[33m:\u001b[39m \u001b[33mInterventionLog\u001b[39m)\u001b[33m:\u001b[39m \u001b[33mPromise\u001b[39m\u001b[33m<\u001b[39m\u001b[36mvoid\u001b[39m\u001b[33m>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  9 |\u001b[39m     \u001b[36mawait\u001b[39m \u001b[36mthis\u001b[39m\u001b[33m.\u001b[39mpage\u001b[33m.\u001b[39mgetByRole(\u001b[32m'button'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Logout'\u001b[39m })\u001b[33m.\u001b[39mor(\u001b[36mthis\u001b[39m\u001b[33m.\u001b[39mpage\u001b[33m.\u001b[39mgetByTitle(\u001b[32m'Logout'\u001b[39m))\u001b[33m.\u001b[39mfirst()\u001b[33m.\u001b[39mclick()\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                                                        \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 10 |\u001b[39m     \u001b[36mconst\u001b[39m confirm \u001b[33m=\u001b[39m \u001b[36mthis\u001b[39m\u001b[33m.\u001b[39mpage\u001b[33m.\u001b[39mgetByRole(\u001b[32m'dialog'\u001b[39m)\u001b[33m.\u001b[39mfilter({ hasText\u001b[33m:\u001b[39m \u001b[35m/Confirm logout|Are you sure you want to log out/\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 11 |\u001b[39m     \u001b[36mif\u001b[39m (\u001b[36mawait\u001b[39m visibleWithin(confirm\u001b[33m,\u001b[39m \u001b[35m5_000\u001b[39m)) {\n \u001b[90m 12 |\u001b[39m       log\u001b[33m?.\u001b[39madd(\u001b[32m'Confirm logout'\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'Logout'\u001b[39m)\u001b[33m;\u001b[39m\n\u001b[2m    at AppShell.logout (D:\\Automation-Ecosystem\\tests\\web-functional\\pages\\AppShell.ts:9:104)\u001b[22m\n\u001b[2m    at D:\\Automation-Ecosystem\\tests\\pulse-scenarios\\S07-ui-10-items-upi.spec.ts:98:32\u001b[22m\n\u001b[2m    at D:\\Automation-Ecosystem\\tests\\pulse-scenarios\\S07-ui-10-items-upi.spec.ts:97:5\u001b[22m"
                     }
                   ],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-11-29T12:15:58.374Z",
-                  "annotations": [],
-                  "attachments": [
+                  "steps": [
                     {
-                      "name": "error-context",
-                      "contentType": "text/markdown",
-                      "path": "D:\\Automation-Ecosystem\\test-results\\web-functional-smoke-check-6aa5f--the-Example-Domain-heading-chromium\\error-context.md"
-                    }
-                  ],
-                  "errorLocation": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts",
-                    "column": 71,
-                    "line": 6
-                  }
-                }
-              ],
-              "status": "unexpected"
-            },
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "firefox",
-              "projectName": "firefox",
-              "results": [
-                {
-                  "workerIndex": 7,
-                  "parallelIndex": 3,
-                  "status": "failed",
-                  "duration": 12390,
-                  "error": {
-                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'Example Domain' })\u001b[22m\n",
-                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'Example Domain' })\u001b[22m\n\n    at D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts:6:71",
-                    "location": {
-                      "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts",
-                      "column": 71,
-                      "line": 6
+                      "title": "S07-00 Store shift is open",
+                      "duration": 171
                     },
-                    "snippet": " \u001b[90m 4 |\u001b[39m   \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgoto(\u001b[32m'https://example.com'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 5 |\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 6 |\u001b[39m   \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'heading'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Example Domain'\u001b[39m }))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\n \u001b[90m   |\u001b[39m                                                                       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 7 |\u001b[39m })\u001b[33m;\u001b[39m"
-                  },
-                  "errors": [
                     {
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts",
-                        "column": 71,
-                        "line": 6
-                      },
-                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'Example Domain' })\u001b[22m\n\n\n \u001b[90m 4 |\u001b[39m   \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgoto(\u001b[32m'https://example.com'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 5 |\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 6 |\u001b[39m   \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'heading'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Example Domain'\u001b[39m }))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\n \u001b[90m   |\u001b[39m                                                                       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 7 |\u001b[39m })\u001b[33m;\u001b[39m\n\u001b[2m    at D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts:6:71\u001b[22m"
-                    }
-                  ],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:16:33.939Z",
-                  "annotations": [],
-                  "attachments": [
-                    {
-                      "name": "error-context",
-                      "contentType": "text/markdown",
-                      "path": "D:\\Automation-Ecosystem\\test-results\\web-functional-smoke-check-6aa5f--the-Example-Domain-heading-firefox\\error-context.md"
-                    }
-                  ],
-                  "errorLocation": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts",
-                    "column": 71,
-                    "line": 6
-                  }
-                }
-              ],
-              "status": "unexpected"
-            },
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "webkit",
-              "projectName": "webkit",
-              "results": [
-                {
-                  "workerIndex": 10,
-                  "parallelIndex": 4,
-                  "status": "failed",
-                  "duration": 1916,
-                  "error": {
-                    "message": "Error: page.goto: SSL peer certificate or SSH remote key was not OK\nCall log:\n\u001b[2m  - navigating to \"https://example.com/\", waiting until \"load\"\u001b[22m\n",
-                    "stack": "Error: page.goto: SSL peer certificate or SSH remote key was not OK\nCall log:\n\u001b[2m  - navigating to \"https://example.com/\", waiting until \"load\"\u001b[22m\n\n    at D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts:4:14",
-                    "location": {
-                      "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts",
-                      "column": 14,
-                      "line": 4
+                      "title": "S07-01 Log in (UI)",
+                      "duration": 5424
                     },
-                    "snippet": " \u001b[90m 2 |\u001b[39m\n \u001b[90m 3 |\u001b[39m test(\u001b[32m'example.com displays the Example Domain heading'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({ page }) \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 4 |\u001b[39m   \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgoto(\u001b[32m'https://example.com'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m   |\u001b[39m              \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 5 |\u001b[39m\n \u001b[90m 6 |\u001b[39m   \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'heading'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Example Domain'\u001b[39m }))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\n \u001b[90m 7 |\u001b[39m })\u001b[33m;\u001b[39m"
-                  },
-                  "errors": [
                     {
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts",
-                        "column": 14,
-                        "line": 4
-                      },
-                      "message": "Error: page.goto: SSL peer certificate or SSH remote key was not OK\nCall log:\n\u001b[2m  - navigating to \"https://example.com/\", waiting until \"load\"\u001b[22m\n\n\n \u001b[90m 2 |\u001b[39m\n \u001b[90m 3 |\u001b[39m test(\u001b[32m'example.com displays the Example Domain heading'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({ page }) \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 4 |\u001b[39m   \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgoto(\u001b[32m'https://example.com'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m   |\u001b[39m              \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 5 |\u001b[39m\n \u001b[90m 6 |\u001b[39m   \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'heading'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Example Domain'\u001b[39m }))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\n \u001b[90m 7 |\u001b[39m })\u001b[33m;\u001b[39m\n\u001b[2m    at D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts:4:14\u001b[22m"
+                      "title": "S07-02 Create order: Clean / Shirt x 10 (UI)",
+                      "duration": 27865
+                    },
+                    {
+                      "title": "S07-03 Inspection",
+                      "duration": 877
+                    },
+                    {
+                      "title": "S07-04 Processing to ready",
+                      "duration": 2542
+                    },
+                    {
+                      "title": "S07-05 Invoice and full payment by UPI",
+                      "duration": 654
+                    },
+                    {
+                      "title": "S07-06 Handover to the customer",
+                      "duration": 201
+                    },
+                    {
+                      "title": "S07-07 Order page shows the delivered order (UI)",
+                      "duration": 5503
+                    },
+                    {
+                      "title": "S07-08 Log out (UI)",
+                      "duration": 256099,
+                      "error": {
+                        "message": "Error: locator.click: Test timeout of 300000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Logout' }).or(getByTitle('Logout')).first()\u001b[22m\n",
+                        "stack": "Error: locator.click: Test timeout of 300000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Logout' }).or(getByTitle('Logout')).first()\u001b[22m\n\n    at AppShell.logout (D:\\Automation-Ecosystem\\tests\\web-functional\\pages\\AppShell.ts:9:104)\n    at D:\\Automation-Ecosystem\\tests\\pulse-scenarios\\S07-ui-10-items-upi.spec.ts:98:32\n    at D:\\Automation-Ecosystem\\tests\\pulse-scenarios\\S07-ui-10-items-upi.spec.ts:97:5",
+                        "location": {
+                          "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\pages\\AppShell.ts",
+                          "column": 104,
+                          "line": 9
+                        },
+                        "snippet": "\u001b[90m   at \u001b[39mweb-functional\\pages\\AppShell.ts:9\n\n \u001b[90m  7 |\u001b[39m\n \u001b[90m  8 |\u001b[39m   \u001b[36masync\u001b[39m logout(log\u001b[33m?\u001b[39m\u001b[33m:\u001b[39m \u001b[33mInterventionLog\u001b[39m)\u001b[33m:\u001b[39m \u001b[33mPromise\u001b[39m\u001b[33m<\u001b[39m\u001b[36mvoid\u001b[39m\u001b[33m>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  9 |\u001b[39m     \u001b[36mawait\u001b[39m \u001b[36mthis\u001b[39m\u001b[33m.\u001b[39mpage\u001b[33m.\u001b[39mgetByRole(\u001b[32m'button'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Logout'\u001b[39m })\u001b[33m.\u001b[39mor(\u001b[36mthis\u001b[39m\u001b[33m.\u001b[39mpage\u001b[33m.\u001b[39mgetByTitle(\u001b[32m'Logout'\u001b[39m))\u001b[33m.\u001b[39mfirst()\u001b[33m.\u001b[39mclick()\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                                                        \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 10 |\u001b[39m     \u001b[36mconst\u001b[39m confirm \u001b[33m=\u001b[39m \u001b[36mthis\u001b[39m\u001b[33m.\u001b[39mpage\u001b[33m.\u001b[39mgetByRole(\u001b[32m'dialog'\u001b[39m)\u001b[33m.\u001b[39mfilter({ hasText\u001b[33m:\u001b[39m \u001b[35m/Confirm logout|Are you sure you want to log out/\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 11 |\u001b[39m     \u001b[36mif\u001b[39m (\u001b[36mawait\u001b[39m visibleWithin(confirm\u001b[33m,\u001b[39m \u001b[35m5_000\u001b[39m)) {\n \u001b[90m 12 |\u001b[39m       log\u001b[33m?.\u001b[39madd(\u001b[32m'Confirm logout'\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'Logout'\u001b[39m)\u001b[33m;\u001b[39m"
+                      }
                     }
                   ],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-11-29T12:16:49.456Z",
-                  "annotations": [],
+                  "startTime": "2026-12-02T14:59:08.283Z",
+                  "annotations": [
+                    {
+                      "type": "case-id",
+                      "description": "S07:SHIFT-OPEN"
+                    },
+                    {
+                      "type": "expected-message",
+                      "description": "An open shift for the store"
+                    },
+                    {
+                      "type": "observed-message",
+                      "description": "Shift 35 already open"
+                    },
+                    {
+                      "type": "case-id",
+                      "description": "S07:LOGIN"
+                    },
+                    {
+                      "type": "expected-message",
+                      "description": "Logged in to the dashboard"
+                    },
+                    {
+                      "type": "observed-message",
+                      "description": "HTTP 200"
+                    },
+                    {
+                      "type": "case-id",
+                      "description": "S07:ORD-001"
+                    },
+                    {
+                      "type": "input-fields",
+                      "description": "{\"customer\":\"baseline-customers.csv row 1\",\"service\":\"Clean\",\"item\":\"Shirt\",\"quantity\":10}"
+                    },
+                    {
+                      "type": "expected-message",
+                      "description": "Order created with 10 tags"
+                    },
+                    {
+                      "type": "observed-message",
+                      "description": "Order created successfully.; PANV-1226-000087; 10 tags"
+                    },
+                    {
+                      "type": "recovery-action",
+                      "description": "Automated interventions: Popup window opened (print window) -> closed; Taffeta labels screen -> Done"
+                    },
+                    {
+                      "type": "case-id",
+                      "description": "S07:ORD-003"
+                    },
+                    {
+                      "type": "input-fields",
+                      "description": "{\"order\":\"PANV-1226-000087\",\"garments\":10}"
+                    },
+                    {
+                      "type": "expected-message",
+                      "description": "Garments move to inspection"
+                    },
+                    {
+                      "type": "observed-message",
+                      "description": "10 inspected"
+                    },
+                    {
+                      "type": "case-id",
+                      "description": "S07:ORD-005"
+                    },
+                    {
+                      "type": "input-fields",
+                      "description": "{\"order\":\"PANV-1226-000087\",\"scanned\":\"IT00000572, IT00000566, IT00000568, IT00000574, IT00000573, IT00000567, IT00000565, IT00000569, IT00000570, IT00000571\"}"
+                    },
+                    {
+                      "type": "expected-message",
+                      "description": "All garments ready"
+                    },
+                    {
+                      "type": "observed-message",
+                      "description": "ready, ready, ready, ready, ready, ready, ready, ready, ready, ready"
+                    },
+                    {
+                      "type": "case-id",
+                      "description": "S07:INV-001-INVOICE"
+                    },
+                    {
+                      "type": "input-fields",
+                      "description": "{\"order\":\"PANV-1226-000087\"}"
+                    },
+                    {
+                      "type": "expected-message",
+                      "description": "Invoice generated with an amount due"
+                    },
+                    {
+                      "type": "observed-message",
+                      "description": "HTTP 200; due 2039"
+                    },
+                    {
+                      "type": "case-id",
+                      "description": "S07:INV-001-UPI"
+                    },
+                    {
+                      "type": "input-fields",
+                      "description": "{\"order\":\"PANV-1226-000087\",\"mode\":\"upi\",\"amount\":2039,\"reference\":\"AT_20261202_145908-UPI-1796223593197\"}"
+                    },
+                    {
+                      "type": "expected-message",
+                      "description": "Payment recorded; due 2039 -> 0"
+                    },
+                    {
+                      "type": "observed-message",
+                      "description": "HTTP 200; due now 0"
+                    },
+                    {
+                      "type": "case-id",
+                      "description": "S07:ORD-HANDOVER"
+                    },
+                    {
+                      "type": "input-fields",
+                      "description": "{\"order\":\"PANV-1226-000087\",\"collectorType\":\"self\"}"
+                    },
+                    {
+                      "type": "expected-message",
+                      "description": "Order handed over to the customer"
+                    },
+                    {
+                      "type": "observed-message",
+                      "description": "{\"message\":\"Order handed over.\",\"handover\":{\"id\":\"c0cb9f98-4702-48b5-b3f0-b574e319db9d\",\"orderId\":\"91979228-9165-41e8-b1"
+                    },
+                    {
+                      "type": "case-id",
+                      "description": "S07:ORD-STATUS"
+                    },
+                    {
+                      "type": "input-fields",
+                      "description": "{\"order\":\"PANV-1226-000087\"}"
+                    },
+                    {
+                      "type": "expected-message",
+                      "description": "Order delivered"
+                    },
+                    {
+                      "type": "observed-message",
+                      "description": "status delivered"
+                    }
+                  ],
                   "attachments": [
+                    {
+                      "name": "dashboard-metadata-S07:SHIFT-OPEN",
+                      "contentType": "application/json",
+                      "body": "ewogICJjYXNlSWQiOiAiUzA3OlNISUZULU9QRU4iLAogICJleHBlY3RlZCI6ICJBbiBvcGVuIHNoaWZ0IGZvciB0aGUgc3RvcmUiLAogICJvYnNlcnZlZCI6ICJTaGlmdCAzNSBhbHJlYWR5IG9wZW4iLAogICJ0aXRsZSI6ICJTMDcgT25lIGN1c3RvbWVyLCAxMCBpdGVtczogaW5zcGVjdCwgcHJvY2VzcywgcGF5IGJ5IFVQSSwgaGFuZCBvdmVyLCBsb2cgb3V0IiwKICAicnVuQXQiOiAiMjAyNi0xMi0wMlQxNDo1OToxNi4xMDRaIgp9"
+                    },
+                    {
+                      "name": "dashboard-metadata-S07:LOGIN",
+                      "contentType": "application/json",
+                      "body": "ewogICJjYXNlSWQiOiAiUzA3OkxPR0lOIiwKICAiZXhwZWN0ZWQiOiAiTG9nZ2VkIGluIHRvIHRoZSBkYXNoYm9hcmQiLAogICJvYnNlcnZlZCI6ICJIVFRQIDIwMCIsCiAgInRpdGxlIjogIlMwNyBPbmUgY3VzdG9tZXIsIDEwIGl0ZW1zOiBpbnNwZWN0LCBwcm9jZXNzLCBwYXkgYnkgVVBJLCBoYW5kIG92ZXIsIGxvZyBvdXQiLAogICJydW5BdCI6ICIyMDI2LTEyLTAyVDE0OjU5OjIxLjUzOVoiCn0="
+                    },
+                    {
+                      "name": "dashboard-metadata-S07:ORD-001",
+                      "contentType": "application/json",
+                      "body": "ewogICJjYXNlSWQiOiAiUzA3Ok9SRC0wMDEiLAogICJpbnB1dEZpZWxkcyI6IHsKICAgICJjdXN0b21lciI6ICJiYXNlbGluZS1jdXN0b21lcnMuY3N2IHJvdyAxIiwKICAgICJzZXJ2aWNlIjogIkNsZWFuIiwKICAgICJpdGVtIjogIlNoaXJ0IiwKICAgICJxdWFudGl0eSI6IDEwCiAgfSwKICAiZXhwZWN0ZWQiOiAiT3JkZXIgY3JlYXRlZCB3aXRoIDEwIHRhZ3MiLAogICJvYnNlcnZlZCI6ICJPcmRlciBjcmVhdGVkIHN1Y2Nlc3NmdWxseS47IFBBTlYtMTIyNi0wMDAwODc7IDEwIHRhZ3MiLAogICJyZWNvdmVyeSI6ICJBdXRvbWF0ZWQgaW50ZXJ2ZW50aW9uczogUG9wdXAgd2luZG93IG9wZW5lZCAocHJpbnQgd2luZG93KSAtPiBjbG9zZWQ7IFRhZmZldGEgbGFiZWxzIHNjcmVlbiAtPiBEb25lIiwKICAidGl0bGUiOiAiUzA3IE9uZSBjdXN0b21lciwgMTAgaXRlbXM6IGluc3BlY3QsIHByb2Nlc3MsIHBheSBieSBVUEksIGhhbmQgb3ZlciwgbG9nIG91dCIsCiAgInJ1bkF0IjogIjIwMjYtMTItMDJUMTQ6NTk6NDkuNDA0WiIKfQ=="
+                    },
+                    {
+                      "name": "dashboard-metadata-S07:ORD-003",
+                      "contentType": "application/json",
+                      "body": "ewogICJjYXNlSWQiOiAiUzA3Ok9SRC0wMDMiLAogICJpbnB1dEZpZWxkcyI6IHsKICAgICJvcmRlciI6ICJQQU5WLTEyMjYtMDAwMDg3IiwKICAgICJnYXJtZW50cyI6IDEwCiAgfSwKICAiZXhwZWN0ZWQiOiAiR2FybWVudHMgbW92ZSB0byBpbnNwZWN0aW9uIiwKICAib2JzZXJ2ZWQiOiAiMTAgaW5zcGVjdGVkIiwKICAidGl0bGUiOiAiUzA3IE9uZSBjdXN0b21lciwgMTAgaXRlbXM6IGluc3BlY3QsIHByb2Nlc3MsIHBheSBieSBVUEksIGhhbmQgb3ZlciwgbG9nIG91dCIsCiAgInJ1bkF0IjogIjIwMjYtMTItMDJUMTQ6NTk6NTAuMjgzWiIKfQ=="
+                    },
+                    {
+                      "name": "dashboard-metadata-S07:ORD-005",
+                      "contentType": "application/json",
+                      "body": "ewogICJjYXNlSWQiOiAiUzA3Ok9SRC0wMDUiLAogICJpbnB1dEZpZWxkcyI6IHsKICAgICJvcmRlciI6ICJQQU5WLTEyMjYtMDAwMDg3IiwKICAgICJzY2FubmVkIjogIklUMDAwMDA1NzIsIElUMDAwMDA1NjYsIElUMDAwMDA1NjgsIElUMDAwMDA1NzQsIElUMDAwMDA1NzMsIElUMDAwMDA1NjcsIElUMDAwMDA1NjUsIElUMDAwMDA1NjksIElUMDAwMDA1NzAsIElUMDAwMDA1NzEiCiAgfSwKICAiZXhwZWN0ZWQiOiAiQWxsIGdhcm1lbnRzIHJlYWR5IiwKICAib2JzZXJ2ZWQiOiAicmVhZHksIHJlYWR5LCByZWFkeSwgcmVhZHksIHJlYWR5LCByZWFkeSwgcmVhZHksIHJlYWR5LCByZWFkeSwgcmVhZHkiLAogICJ0aXRsZSI6ICJTMDcgT25lIGN1c3RvbWVyLCAxMCBpdGVtczogaW5zcGVjdCwgcHJvY2VzcywgcGF5IGJ5IFVQSSwgaGFuZCBvdmVyLCBsb2cgb3V0IiwKICAicnVuQXQiOiAiMjAyNi0xMi0wMlQxNDo1OTo1Mi44MjRaIgp9"
+                    },
+                    {
+                      "name": "dashboard-metadata-S07:INV-001-INVOICE",
+                      "contentType": "application/json",
+                      "body": "ewogICJjYXNlSWQiOiAiUzA3OklOVi0wMDEtSU5WT0lDRSIsCiAgImlucHV0RmllbGRzIjogewogICAgIm9yZGVyIjogIlBBTlYtMTIyNi0wMDAwODciCiAgfSwKICAiZXhwZWN0ZWQiOiAiSW52b2ljZSBnZW5lcmF0ZWQgd2l0aCBhbiBhbW91bnQgZHVlIiwKICAib2JzZXJ2ZWQiOiAiSFRUUCAyMDA7IGR1ZSAyMDM5IiwKICAidGl0bGUiOiAiUzA3IE9uZSBjdXN0b21lciwgMTAgaXRlbXM6IGluc3BlY3QsIHByb2Nlc3MsIHBheSBieSBVUEksIGhhbmQgb3ZlciwgbG9nIG91dCIsCiAgInJ1bkF0IjogIjIwMjYtMTItMDJUMTQ6NTk6NTMuMDgwWiIKfQ=="
+                    },
+                    {
+                      "name": "dashboard-metadata-S07:INV-001-UPI",
+                      "contentType": "application/json",
+                      "body": "ewogICJjYXNlSWQiOiAiUzA3OklOVi0wMDEtVVBJIiwKICAiaW5wdXRGaWVsZHMiOiB7CiAgICAib3JkZXIiOiAiUEFOVi0xMjI2LTAwMDA4NyIsCiAgICAibW9kZSI6ICJ1cGkiLAogICAgImFtb3VudCI6IDIwMzksCiAgICAicmVmZXJlbmNlIjogIkFUXzIwMjYxMjAyXzE0NTkwOC1VUEktMTc5NjIyMzU5MzE5NyIKICB9LAogICJleHBlY3RlZCI6ICJQYXltZW50IHJlY29yZGVkOyBkdWUgMjAzOSAtPiAwIiwKICAib2JzZXJ2ZWQiOiAiSFRUUCAyMDA7IGR1ZSBub3cgMCIsCiAgInRpdGxlIjogIlMwNyBPbmUgY3VzdG9tZXIsIDEwIGl0ZW1zOiBpbnNwZWN0LCBwcm9jZXNzLCBwYXkgYnkgVVBJLCBoYW5kIG92ZXIsIGxvZyBvdXQiLAogICJydW5BdCI6ICIyMDI2LTEyLTAyVDE0OjU5OjUzLjQ3NloiCn0="
+                    },
+                    {
+                      "name": "dashboard-metadata-S07:ORD-HANDOVER",
+                      "contentType": "application/json",
+                      "body": "ewogICJjYXNlSWQiOiAiUzA3Ok9SRC1IQU5ET1ZFUiIsCiAgImlucHV0RmllbGRzIjogewogICAgIm9yZGVyIjogIlBBTlYtMTIyNi0wMDAwODciLAogICAgImNvbGxlY3RvclR5cGUiOiAic2VsZiIKICB9LAogICJleHBlY3RlZCI6ICJPcmRlciBoYW5kZWQgb3ZlciB0byB0aGUgY3VzdG9tZXIiLAogICJvYnNlcnZlZCI6ICJ7XCJtZXNzYWdlXCI6XCJPcmRlciBoYW5kZWQgb3Zlci5cIixcImhhbmRvdmVyXCI6e1wiaWRcIjpcImMwY2I5Zjk4LTQ3MDItNDhiNS1iM2YwLWI1NzRlMzE5ZGI5ZFwiLFwib3JkZXJJZFwiOlwiOTE5NzkyMjgtOTE2NS00MWU4LWIxIiwKICAidGl0bGUiOiAiUzA3IE9uZSBjdXN0b21lciwgMTAgaXRlbXM6IGluc3BlY3QsIHByb2Nlc3MsIHBheSBieSBVUEksIGhhbmQgb3ZlciwgbG9nIG91dCIsCiAgInJ1bkF0IjogIjIwMjYtMTItMDJUMTQ6NTk6NTMuNjc4WiIKfQ=="
+                    },
+                    {
+                      "name": "dashboard-metadata-S07:ORD-STATUS",
+                      "contentType": "application/json",
+                      "body": "ewogICJjYXNlSWQiOiAiUzA3Ok9SRC1TVEFUVVMiLAogICJpbnB1dEZpZWxkcyI6IHsKICAgICJvcmRlciI6ICJQQU5WLTEyMjYtMDAwMDg3IgogIH0sCiAgImV4cGVjdGVkIjogIk9yZGVyIGRlbGl2ZXJlZCIsCiAgIm9ic2VydmVkIjogInN0YXR1cyBkZWxpdmVyZWQiLAogICJ0aXRsZSI6ICJTMDcgT25lIGN1c3RvbWVyLCAxMCBpdGVtczogaW5zcGVjdCwgcHJvY2VzcywgcGF5IGJ5IFVQSSwgaGFuZCBvdmVyLCBsb2cgb3V0IiwKICAicnVuQXQiOiAiMjAyNi0xMi0wMlQxNDo1OTo1OS4xODNaIgp9"
+                    },
                     {
                       "name": "error-context",
                       "contentType": "text/markdown",
-                      "path": "D:\\Automation-Ecosystem\\test-results\\web-functional-smoke-check-6aa5f--the-Example-Domain-heading-webkit\\error-context.md"
+                      "path": "D:\\Automation-Ecosystem\\test-results\\pulse-scenarios-S07-ui-10--73b8f-ay-by-UPI-hand-over-log-out-chromium\\error-context.md"
                     }
-                  ],
-                  "errorLocation": {
-                    "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts",
-                    "column": 14,
-                    "line": 4
-                  }
+                  ]
                 }
               ],
               "status": "unexpected"
             }
           ],
-          "id": "2744925cd82f5f05d35e-ca34dd55ff9acfc00ee7",
-          "file": "web-functional/smoke-check.spec.ts",
-          "line": 3,
+          "id": "100a6dacf3cbc25c8650-b2a8bf858c18194d656b",
+          "file": "pulse-scenarios/S07-ui-10-items-upi.spec.ts",
+          "line": 23,
           "column": 1
         }
       ]
@@ -1909,11 +628,11 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-11-29T12:15:52.698Z",
-    "duration": 70544.52100000001,
-    "expected": 21,
-    "skipped": 9,
-    "unexpected": 3,
+    "startTime": "2026-12-02T14:59:06.240Z",
+    "duration": 309770.587,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 1,
     "flaky": 0
   }
 }

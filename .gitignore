@@ -9,6 +9,7 @@ node_modules/
 
 # Project credentials and network captures (contain passwords/tokens); keep local only
 /projects/*/project-info.csv
+/projects/*/test-data/private/
 /projects/*/har/*
 !/projects/_template/project-info.csv
 !/projects/*/har/.gitkeep
@@ -18,3 +19,10 @@ ollama/models/
 # Phase 2A assistant (local chatbox)
 assistant/.venv/
 assistant/__pycache__/
+
+# Shared cross-process dashboard run lock (runtime only)
+shared-state/.dashboard-run.lock
+
+# Local MCP captures and intake drops are working artifacts, not project sources
+/.playwright-mcp/
+/_inbox/

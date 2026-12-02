@@ -269,6 +269,7 @@ function toHistoryRow(r) {
     suiteId: r.suiteId,
     suiteName: r.suiteName || r.suiteId,
     tool: r.tool,
+    environment: r.environment && r.environment.name ? r.environment.name : 'unmarked',
     status: r.status,
     startedAt: r.startedAt,
     finishedAt: r.finishedAt || null,

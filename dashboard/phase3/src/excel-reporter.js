@@ -123,6 +123,8 @@ async function generateProjectReport(runOrRuns, opts = {}) {
     const act = r.durations && r.durations.actualSec;
     return {
       runId: r.runId,
+      environment: r.environment && r.environment.name ? r.environment.name : 'unmarked',
+      projectId: r.projectId,
       suite: r.suiteName || r.suiteId,
       tool: r.tool,
       startedAt: r.startedAt ? new Date(r.startedAt) : '',
@@ -140,6 +142,8 @@ async function generateProjectReport(runOrRuns, opts = {}) {
   });
   const sumWs = addTableSheet(wb, 'Summary', [
     { header: 'Run ID', key: 'runId', width: 26 },
+    { header: 'Environment', key: 'environment', width: 13 },
+    { header: 'Project ID', key: 'projectId', width: 22 },
     { header: 'Suite', key: 'suite', width: 24 },
     { header: 'Tool', key: 'tool', width: 12 },
     { header: 'Started', key: 'startedAt', width: 20 },
@@ -289,7 +293,7 @@ async function generateProjectReport(runOrRuns, opts = {}) {
 // ---------------------------------------------------------------- results export
 
 const HISTORY_COLUMNS = [
-  ['runId', 'Run ID'], ['projectName', 'Project'], ['suiteName', 'Suite'], ['tool', 'Tool'],
+  ['runId', 'Run ID'], ['environment', 'Environment'], ['projectId', 'Project ID'], ['projectName', 'Project'], ['suiteName', 'Suite'], ['tool', 'Tool'],
   ['status', 'Status'], ['startedAt', 'Started'], ['finishedAt', 'Finished'],
   ['total', 'Total'], ['passed', 'Passed'], ['failed', 'Failed'], ['skipped', 'Skipped'],
   ['estimatedSec', 'Estimated (s)'], ['actualSec', 'Actual (s)'], ['issueCount', 'Issues'],

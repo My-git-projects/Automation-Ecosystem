@@ -104,7 +104,7 @@ async function collect(config, runner) {
     appium: { state: appiumUp ? 'ok' : 'down', label: appiumUp ? ':4723 listening' : 'Stopped' },
     adb,
     lock: {
-      runner: runner && runner.isRunning() ? 'locked' : 'free',
+      runner: runner && runner.isBusy() ? 'locked' : 'free',
       workbook: workbookLock(config.paths.credentialWorkbook),
       pendingRotations: pendingRotations(config.paths.pendingCredentials),
     },
@@ -123,7 +123,7 @@ function mountSystemStatus(app, { getConfig, runner }) {
         cache.at = Date.now();
       }
       // Runner lock is cheap and changes fast; never serve it from cache.
-      res.json({ ...cache.data, lock: { ...cache.data.lock, runner: runner && runner.isRunning() ? 'locked' : 'free' } });
+      res.json({ ...cache.data, lock: { ...cache.data.lock, runner: runner && runner.isBusy() ? 'locked' : 'free' } });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
