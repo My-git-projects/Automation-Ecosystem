@@ -39,33 +39,32 @@ No customer phone, customer name, password, or auth token is included in this re
 
 ## Files relevant to continuing the automation
 
-- `tests/web-functional/pages/PULSE-UI-MAP.md` — observed routes, controls, and network actions.
-- `tests/web-functional/pages/LoginPage.ts` — existing login page object to reuse.
-- `tests/helpers/pulse-config.ts` — staging URL, environment-backed/project-file credentials, customer CSV, and test settings.
-- `tests/helpers/pulse-fixtures.ts` — authenticated session, API, selected store/customer, and created-order cleanup fixture.
-- `tests/helpers/pulse-api.ts` — order, garment, invoice, payment, and handover API methods.
-- `tests/helpers/pulse-reporting.ts` — secret redaction and dashboard case metadata.
+- `tests/projects/pulse-admin-press2india/web-functional/pages/PULSE-UI-MAP.md` — observed routes, controls, and network actions.
+- `tests/projects/pulse-admin-press2india/web-functional/pages/LoginPage.ts` — Pulse login page object.
+- `tests/projects/pulse-admin-press2india/helpers/pulse-config.ts` — staging URL, environment-backed/project-file credentials, customer CSV, and test settings.
+- `tests/projects/pulse-admin-press2india/helpers/pulse-fixtures.ts` — authenticated session, API, selected store/customer, and created-order cleanup fixture.
+- `tests/projects/pulse-admin-press2india/helpers/pulse-api.ts` — order, garment, invoice, payment, and handover API methods.
+- `tests/projects/pulse-admin-press2india/helpers/pulse-reporting.ts` — secret redaction and dashboard case metadata.
 
-The UI spec `tests/web-functional/pulse-ui-order-flow.spec.ts` is now present in the checkout with page objects and the paid Order A flow. It has not been executed as a repository Playwright test in this checkpoint, so its automated result remains unknown.
+The UI spec `tests/projects/pulse-admin-press2india/web-functional/pulse-ui-order-flow.spec.ts` contains the paid Order A flow. It has since passed a headed Chromium run.
 
 ## Run script
 
-From PowerShell at the repository root:
+From PowerShell at the repository root, use the Pulse-scoped runner:
 
 ```powershell
-.\Run-Pulse-UI-Order-Flow.ps1
+.\projects\pulse-admin-press2india\scripts\run-tests.ps1 -Spec 'web-functional\pulse-ui-order-flow.spec.ts'
 ```
 
-The script lists the spec with `--list --reporter=list` first, then runs it visibly (`--headed`) in Chromium with one worker. It currently finds the spec and will execute it when invoked. The test captures the UI order response, registers the order in `createdOrders`, reads garment tags from the order UI, and verifies state through the API helpers. Check the dashboard staging workflow configuration before relying on dashboard-triggered execution.
+The project runner defaults to visible Chromium with one worker. Use `-ListOnly` to list tests without running them, or `-Headless` for a headless run. `run-ui-order-flow.ps1` is the focused Pulse launcher for this spec.
 
 Manual equivalent commands:
 
 ```powershell
-npx playwright test tests/web-functional/pulse-ui-order-flow.spec.ts --list --reporter=list
-npx playwright test tests/web-functional/pulse-ui-order-flow.spec.ts --project=chromium --workers=1 --headed
+npx playwright test tests/projects/pulse-admin-press2india/web-functional/pulse-ui-order-flow.spec.ts --project=pulse-admin --workers=1 --headed
 ```
 
 ## Next verification steps
 
-1. Review the existing page objects/spec against the live map and confirm the project staging workflow points to it.
-2. Run the test using `Run-Pulse-UI-Order-Flow.ps1`; record failures and manual interventions. Do not add the skipped on-account branch without a separately approved customer and recon.
+1. Run Pulse checks with `npm run test:pulse` or BDL checks with `npm run test:bdl`; each command is restricted to its own Playwright project.
+2. Use `npm run test:all` only when intentionally running the entire automation ecosystem. Do not add the skipped on-account branch without a separately approved customer and recon.

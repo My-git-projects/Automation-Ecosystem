@@ -4,7 +4,7 @@
       "C:\\Program Files\\nodejs\\node.exe",
       "D:\\Automation-Ecosystem\\node_modules\\@playwright\\test\\cli.js",
       "test",
-      "tests/pulse-scenarios/S07-ui-10-items-upi.spec.ts",
+      "tests/web-functional/pulse-shift-close-open.spec.ts",
       "--project=chromium",
       "--workers=1",
       "--headed"
@@ -187,451 +187,255 @@
   },
   "suites": [
     {
-      "title": "pulse-scenarios\\S07-ui-10-items-upi.spec.ts",
-      "file": "pulse-scenarios/S07-ui-10-items-upi.spec.ts",
+      "title": "web-functional\\pulse-shift-close-open.spec.ts",
+      "file": "web-functional/pulse-shift-close-open.spec.ts",
       "column": 0,
       "line": 0,
-      "specs": [
+      "specs": [],
+      "suites": [
         {
-          "title": "S07 One customer, 10 items: inspect, process, pay by UPI, hand over, log out",
-          "ok": false,
-          "tags": [],
-          "tests": [
+          "title": "Pulse Admin - shift close and open (opt-in)",
+          "file": "web-functional/pulse-shift-close-open.spec.ts",
+          "line": 87,
+          "column": 6,
+          "specs": [
             {
-              "timeout": 300000,
-              "annotations": [
+              "title": "SHIFT-01 Close the open shift (if prompted) and open the next one",
+              "ok": false,
+              "tags": [],
+              "tests": [
                 {
-                  "type": "case-id",
-                  "description": "S07:SHIFT-OPEN"
-                },
-                {
-                  "type": "expected-message",
-                  "description": "An open shift for the store"
-                },
-                {
-                  "type": "observed-message",
-                  "description": "Shift 35 already open"
-                },
-                {
-                  "type": "case-id",
-                  "description": "S07:LOGIN"
-                },
-                {
-                  "type": "expected-message",
-                  "description": "Logged in to the dashboard"
-                },
-                {
-                  "type": "observed-message",
-                  "description": "HTTP 200"
-                },
-                {
-                  "type": "case-id",
-                  "description": "S07:ORD-001"
-                },
-                {
-                  "type": "input-fields",
-                  "description": "{\"customer\":\"baseline-customers.csv row 1\",\"service\":\"Clean\",\"item\":\"Shirt\",\"quantity\":10}"
-                },
-                {
-                  "type": "expected-message",
-                  "description": "Order created with 10 tags"
-                },
-                {
-                  "type": "observed-message",
-                  "description": "Order created successfully.; PANV-1226-000087; 10 tags"
-                },
-                {
-                  "type": "recovery-action",
-                  "description": "Automated interventions: Popup window opened (print window) -> closed; Taffeta labels screen -> Done"
-                },
-                {
-                  "type": "case-id",
-                  "description": "S07:ORD-003"
-                },
-                {
-                  "type": "input-fields",
-                  "description": "{\"order\":\"PANV-1226-000087\",\"garments\":10}"
-                },
-                {
-                  "type": "expected-message",
-                  "description": "Garments move to inspection"
-                },
-                {
-                  "type": "observed-message",
-                  "description": "10 inspected"
-                },
-                {
-                  "type": "case-id",
-                  "description": "S07:ORD-005"
-                },
-                {
-                  "type": "input-fields",
-                  "description": "{\"order\":\"PANV-1226-000087\",\"scanned\":\"IT00000572, IT00000566, IT00000568, IT00000574, IT00000573, IT00000567, IT00000565, IT00000569, IT00000570, IT00000571\"}"
-                },
-                {
-                  "type": "expected-message",
-                  "description": "All garments ready"
-                },
-                {
-                  "type": "observed-message",
-                  "description": "ready, ready, ready, ready, ready, ready, ready, ready, ready, ready"
-                },
-                {
-                  "type": "case-id",
-                  "description": "S07:INV-001-INVOICE"
-                },
-                {
-                  "type": "input-fields",
-                  "description": "{\"order\":\"PANV-1226-000087\"}"
-                },
-                {
-                  "type": "expected-message",
-                  "description": "Invoice generated with an amount due"
-                },
-                {
-                  "type": "observed-message",
-                  "description": "HTTP 200; due 2039"
-                },
-                {
-                  "type": "case-id",
-                  "description": "S07:INV-001-UPI"
-                },
-                {
-                  "type": "input-fields",
-                  "description": "{\"order\":\"PANV-1226-000087\",\"mode\":\"upi\",\"amount\":2039,\"reference\":\"AT_20261202_145908-UPI-1796223593197\"}"
-                },
-                {
-                  "type": "expected-message",
-                  "description": "Payment recorded; due 2039 -> 0"
-                },
-                {
-                  "type": "observed-message",
-                  "description": "HTTP 200; due now 0"
-                },
-                {
-                  "type": "case-id",
-                  "description": "S07:ORD-HANDOVER"
-                },
-                {
-                  "type": "input-fields",
-                  "description": "{\"order\":\"PANV-1226-000087\",\"collectorType\":\"self\"}"
-                },
-                {
-                  "type": "expected-message",
-                  "description": "Order handed over to the customer"
-                },
-                {
-                  "type": "observed-message",
-                  "description": "{\"message\":\"Order handed over.\",\"handover\":{\"id\":\"c0cb9f98-4702-48b5-b3f0-b574e319db9d\",\"orderId\":\"91979228-9165-41e8-b1"
-                },
-                {
-                  "type": "case-id",
-                  "description": "S07:ORD-STATUS"
-                },
-                {
-                  "type": "input-fields",
-                  "description": "{\"order\":\"PANV-1226-000087\"}"
-                },
-                {
-                  "type": "expected-message",
-                  "description": "Order delivered"
-                },
-                {
-                  "type": "observed-message",
-                  "description": "status delivered"
-                }
-              ],
-              "expectedStatus": "passed",
-              "projectId": "chromium",
-              "projectName": "chromium",
-              "results": [
-                {
-                  "workerIndex": 0,
-                  "parallelIndex": 0,
-                  "status": "timedOut",
-                  "duration": 300468,
-                  "error": {
-                    "message": "\u001b[31mTest timeout of 300000ms exceeded.\u001b[39m",
-                    "stack": "\u001b[31mTest timeout of 300000ms exceeded.\u001b[39m"
-                  },
-                  "errors": [
-                    {
-                      "message": "\u001b[31mTest timeout of 300000ms exceeded.\u001b[39m"
-                    },
-                    {
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\pages\\AppShell.ts",
-                        "column": 104,
-                        "line": 9
-                      },
-                      "message": "Error: locator.click: Test timeout of 300000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Logout' }).or(getByTitle('Logout')).first()\u001b[22m\n\n\n\u001b[90m   at \u001b[39mweb-functional\\pages\\AppShell.ts:9\n\n \u001b[90m  7 |\u001b[39m\n \u001b[90m  8 |\u001b[39m   \u001b[36masync\u001b[39m logout(log\u001b[33m?\u001b[39m\u001b[33m:\u001b[39m \u001b[33mInterventionLog\u001b[39m)\u001b[33m:\u001b[39m \u001b[33mPromise\u001b[39m\u001b[33m<\u001b[39m\u001b[36mvoid\u001b[39m\u001b[33m>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  9 |\u001b[39m     \u001b[36mawait\u001b[39m \u001b[36mthis\u001b[39m\u001b[33m.\u001b[39mpage\u001b[33m.\u001b[39mgetByRole(\u001b[32m'button'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Logout'\u001b[39m })\u001b[33m.\u001b[39mor(\u001b[36mthis\u001b[39m\u001b[33m.\u001b[39mpage\u001b[33m.\u001b[39mgetByTitle(\u001b[32m'Logout'\u001b[39m))\u001b[33m.\u001b[39mfirst()\u001b[33m.\u001b[39mclick()\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                                                        \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 10 |\u001b[39m     \u001b[36mconst\u001b[39m confirm \u001b[33m=\u001b[39m \u001b[36mthis\u001b[39m\u001b[33m.\u001b[39mpage\u001b[33m.\u001b[39mgetByRole(\u001b[32m'dialog'\u001b[39m)\u001b[33m.\u001b[39mfilter({ hasText\u001b[33m:\u001b[39m \u001b[35m/Confirm logout|Are you sure you want to log out/\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 11 |\u001b[39m     \u001b[36mif\u001b[39m (\u001b[36mawait\u001b[39m visibleWithin(confirm\u001b[33m,\u001b[39m \u001b[35m5_000\u001b[39m)) {\n \u001b[90m 12 |\u001b[39m       log\u001b[33m?.\u001b[39madd(\u001b[32m'Confirm logout'\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'Logout'\u001b[39m)\u001b[33m;\u001b[39m\n\u001b[2m    at AppShell.logout (D:\\Automation-Ecosystem\\tests\\web-functional\\pages\\AppShell.ts:9:104)\u001b[22m\n\u001b[2m    at D:\\Automation-Ecosystem\\tests\\pulse-scenarios\\S07-ui-10-items-upi.spec.ts:98:32\u001b[22m\n\u001b[2m    at D:\\Automation-Ecosystem\\tests\\pulse-scenarios\\S07-ui-10-items-upi.spec.ts:97:5\u001b[22m"
-                    }
-                  ],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "steps": [
-                    {
-                      "title": "S07-00 Store shift is open",
-                      "duration": 171
-                    },
-                    {
-                      "title": "S07-01 Log in (UI)",
-                      "duration": 5424
-                    },
-                    {
-                      "title": "S07-02 Create order: Clean / Shirt x 10 (UI)",
-                      "duration": 27865
-                    },
-                    {
-                      "title": "S07-03 Inspection",
-                      "duration": 877
-                    },
-                    {
-                      "title": "S07-04 Processing to ready",
-                      "duration": 2542
-                    },
-                    {
-                      "title": "S07-05 Invoice and full payment by UPI",
-                      "duration": 654
-                    },
-                    {
-                      "title": "S07-06 Handover to the customer",
-                      "duration": 201
-                    },
-                    {
-                      "title": "S07-07 Order page shows the delivered order (UI)",
-                      "duration": 5503
-                    },
-                    {
-                      "title": "S07-08 Log out (UI)",
-                      "duration": 256099,
-                      "error": {
-                        "message": "Error: locator.click: Test timeout of 300000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Logout' }).or(getByTitle('Logout')).first()\u001b[22m\n",
-                        "stack": "Error: locator.click: Test timeout of 300000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Logout' }).or(getByTitle('Logout')).first()\u001b[22m\n\n    at AppShell.logout (D:\\Automation-Ecosystem\\tests\\web-functional\\pages\\AppShell.ts:9:104)\n    at D:\\Automation-Ecosystem\\tests\\pulse-scenarios\\S07-ui-10-items-upi.spec.ts:98:32\n    at D:\\Automation-Ecosystem\\tests\\pulse-scenarios\\S07-ui-10-items-upi.spec.ts:97:5",
-                        "location": {
-                          "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\pages\\AppShell.ts",
-                          "column": 104,
-                          "line": 9
-                        },
-                        "snippet": "\u001b[90m   at \u001b[39mweb-functional\\pages\\AppShell.ts:9\n\n \u001b[90m  7 |\u001b[39m\n \u001b[90m  8 |\u001b[39m   \u001b[36masync\u001b[39m logout(log\u001b[33m?\u001b[39m\u001b[33m:\u001b[39m \u001b[33mInterventionLog\u001b[39m)\u001b[33m:\u001b[39m \u001b[33mPromise\u001b[39m\u001b[33m<\u001b[39m\u001b[36mvoid\u001b[39m\u001b[33m>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  9 |\u001b[39m     \u001b[36mawait\u001b[39m \u001b[36mthis\u001b[39m\u001b[33m.\u001b[39mpage\u001b[33m.\u001b[39mgetByRole(\u001b[32m'button'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Logout'\u001b[39m })\u001b[33m.\u001b[39mor(\u001b[36mthis\u001b[39m\u001b[33m.\u001b[39mpage\u001b[33m.\u001b[39mgetByTitle(\u001b[32m'Logout'\u001b[39m))\u001b[33m.\u001b[39mfirst()\u001b[33m.\u001b[39mclick()\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                                                        \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 10 |\u001b[39m     \u001b[36mconst\u001b[39m confirm \u001b[33m=\u001b[39m \u001b[36mthis\u001b[39m\u001b[33m.\u001b[39mpage\u001b[33m.\u001b[39mgetByRole(\u001b[32m'dialog'\u001b[39m)\u001b[33m.\u001b[39mfilter({ hasText\u001b[33m:\u001b[39m \u001b[35m/Confirm logout|Are you sure you want to log out/\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 11 |\u001b[39m     \u001b[36mif\u001b[39m (\u001b[36mawait\u001b[39m visibleWithin(confirm\u001b[33m,\u001b[39m \u001b[35m5_000\u001b[39m)) {\n \u001b[90m 12 |\u001b[39m       log\u001b[33m?.\u001b[39madd(\u001b[32m'Confirm logout'\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'Logout'\u001b[39m)\u001b[33m;\u001b[39m"
-                      }
-                    }
-                  ],
-                  "startTime": "2026-12-02T14:59:08.283Z",
+                  "timeout": 120000,
                   "annotations": [
                     {
-                      "type": "case-id",
-                      "description": "S07:SHIFT-OPEN"
-                    },
-                    {
-                      "type": "expected-message",
-                      "description": "An open shift for the store"
-                    },
-                    {
-                      "type": "observed-message",
-                      "description": "Shift 35 already open"
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\pulse-shift-close-open.spec.ts",
+                        "line": 87,
+                        "column": 6
+                      }
                     },
                     {
                       "type": "case-id",
-                      "description": "S07:LOGIN"
-                    },
-                    {
-                      "type": "expected-message",
-                      "description": "Logged in to the dashboard"
-                    },
-                    {
-                      "type": "observed-message",
-                      "description": "HTTP 200"
+                      "description": "SHIFT-01",
+                      "location": {
+                        "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\pulse-shift-close-open.spec.ts",
+                        "line": 91,
+                        "column": 3
+                      }
                     },
                     {
                       "type": "case-id",
-                      "description": "S07:ORD-001"
+                      "description": "SHIFT-CLOSE"
                     },
                     {
                       "type": "input-fields",
-                      "description": "{\"customer\":\"baseline-customers.csv row 1\",\"service\":\"Clean\",\"item\":\"Shirt\",\"quantity\":10}"
+                      "description": "{\"shiftNo\":36,\"actualCashInTill\":4948,\"currClosureBanking\":2948,\"pettyActualBalance\":2150,\"cardUpiActualSettlement\":0,\"remarks\":\"ok\"}"
                     },
                     {
                       "type": "expected-message",
-                      "description": "Order created with 10 tags"
+                      "description": "Shift 36 closed."
                     },
                     {
                       "type": "observed-message",
-                      "description": "Order created successfully.; PANV-1226-000087; 10 tags"
+                      "description": "HTTP 400 \"Card & UPI Settlement difference must be zero before closing.\""
+                    },
+                    {
+                      "type": "error",
+                      "description": "Card & UPI Settlement difference must be zero before closing."
                     },
                     {
                       "type": "recovery-action",
-                      "description": "Automated interventions: Popup window opened (print window) -> closed; Taffeta labels screen -> Done"
-                    },
-                    {
-                      "type": "case-id",
-                      "description": "S07:ORD-003"
-                    },
-                    {
-                      "type": "input-fields",
-                      "description": "{\"order\":\"PANV-1226-000087\",\"garments\":10}"
-                    },
-                    {
-                      "type": "expected-message",
-                      "description": "Garments move to inspection"
-                    },
-                    {
-                      "type": "observed-message",
-                      "description": "10 inspected"
-                    },
-                    {
-                      "type": "case-id",
-                      "description": "S07:ORD-005"
-                    },
-                    {
-                      "type": "input-fields",
-                      "description": "{\"order\":\"PANV-1226-000087\",\"scanned\":\"IT00000572, IT00000566, IT00000568, IT00000574, IT00000573, IT00000567, IT00000565, IT00000569, IT00000570, IT00000571\"}"
-                    },
-                    {
-                      "type": "expected-message",
-                      "description": "All garments ready"
-                    },
-                    {
-                      "type": "observed-message",
-                      "description": "ready, ready, ready, ready, ready, ready, ready, ready, ready, ready"
-                    },
-                    {
-                      "type": "case-id",
-                      "description": "S07:INV-001-INVOICE"
-                    },
-                    {
-                      "type": "input-fields",
-                      "description": "{\"order\":\"PANV-1226-000087\"}"
-                    },
-                    {
-                      "type": "expected-message",
-                      "description": "Invoice generated with an amount due"
-                    },
-                    {
-                      "type": "observed-message",
-                      "description": "HTTP 200; due 2039"
-                    },
-                    {
-                      "type": "case-id",
-                      "description": "S07:INV-001-UPI"
-                    },
-                    {
-                      "type": "input-fields",
-                      "description": "{\"order\":\"PANV-1226-000087\",\"mode\":\"upi\",\"amount\":2039,\"reference\":\"AT_20261202_145908-UPI-1796223593197\"}"
-                    },
-                    {
-                      "type": "expected-message",
-                      "description": "Payment recorded; due 2039 -> 0"
-                    },
-                    {
-                      "type": "observed-message",
-                      "description": "HTTP 200; due now 0"
-                    },
-                    {
-                      "type": "case-id",
-                      "description": "S07:ORD-HANDOVER"
-                    },
-                    {
-                      "type": "input-fields",
-                      "description": "{\"order\":\"PANV-1226-000087\",\"collectorType\":\"self\"}"
-                    },
-                    {
-                      "type": "expected-message",
-                      "description": "Order handed over to the customer"
-                    },
-                    {
-                      "type": "observed-message",
-                      "description": "{\"message\":\"Order handed over.\",\"handover\":{\"id\":\"c0cb9f98-4702-48b5-b3f0-b574e319db9d\",\"orderId\":\"91979228-9165-41e8-b1"
-                    },
-                    {
-                      "type": "case-id",
-                      "description": "S07:ORD-STATUS"
-                    },
-                    {
-                      "type": "input-fields",
-                      "description": "{\"order\":\"PANV-1226-000087\"}"
-                    },
-                    {
-                      "type": "expected-message",
-                      "description": "Order delivered"
-                    },
-                    {
-                      "type": "observed-message",
-                      "description": "status delivered"
+                      "description": "Shift left open; close it from the UI and review the rejected field"
                     }
                   ],
-                  "attachments": [
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
                     {
-                      "name": "dashboard-metadata-S07:SHIFT-OPEN",
-                      "contentType": "application/json",
-                      "body": "ewogICJjYXNlSWQiOiAiUzA3OlNISUZULU9QRU4iLAogICJleHBlY3RlZCI6ICJBbiBvcGVuIHNoaWZ0IGZvciB0aGUgc3RvcmUiLAogICJvYnNlcnZlZCI6ICJTaGlmdCAzNSBhbHJlYWR5IG9wZW4iLAogICJ0aXRsZSI6ICJTMDcgT25lIGN1c3RvbWVyLCAxMCBpdGVtczogaW5zcGVjdCwgcHJvY2VzcywgcGF5IGJ5IFVQSSwgaGFuZCBvdmVyLCBsb2cgb3V0IiwKICAicnVuQXQiOiAiMjAyNi0xMi0wMlQxNDo1OToxNi4xMDRaIgp9"
-                    },
-                    {
-                      "name": "dashboard-metadata-S07:LOGIN",
-                      "contentType": "application/json",
-                      "body": "ewogICJjYXNlSWQiOiAiUzA3OkxPR0lOIiwKICAiZXhwZWN0ZWQiOiAiTG9nZ2VkIGluIHRvIHRoZSBkYXNoYm9hcmQiLAogICJvYnNlcnZlZCI6ICJIVFRQIDIwMCIsCiAgInRpdGxlIjogIlMwNyBPbmUgY3VzdG9tZXIsIDEwIGl0ZW1zOiBpbnNwZWN0LCBwcm9jZXNzLCBwYXkgYnkgVVBJLCBoYW5kIG92ZXIsIGxvZyBvdXQiLAogICJydW5BdCI6ICIyMDI2LTEyLTAyVDE0OjU5OjIxLjUzOVoiCn0="
-                    },
-                    {
-                      "name": "dashboard-metadata-S07:ORD-001",
-                      "contentType": "application/json",
-                      "body": "ewogICJjYXNlSWQiOiAiUzA3Ok9SRC0wMDEiLAogICJpbnB1dEZpZWxkcyI6IHsKICAgICJjdXN0b21lciI6ICJiYXNlbGluZS1jdXN0b21lcnMuY3N2IHJvdyAxIiwKICAgICJzZXJ2aWNlIjogIkNsZWFuIiwKICAgICJpdGVtIjogIlNoaXJ0IiwKICAgICJxdWFudGl0eSI6IDEwCiAgfSwKICAiZXhwZWN0ZWQiOiAiT3JkZXIgY3JlYXRlZCB3aXRoIDEwIHRhZ3MiLAogICJvYnNlcnZlZCI6ICJPcmRlciBjcmVhdGVkIHN1Y2Nlc3NmdWxseS47IFBBTlYtMTIyNi0wMDAwODc7IDEwIHRhZ3MiLAogICJyZWNvdmVyeSI6ICJBdXRvbWF0ZWQgaW50ZXJ2ZW50aW9uczogUG9wdXAgd2luZG93IG9wZW5lZCAocHJpbnQgd2luZG93KSAtPiBjbG9zZWQ7IFRhZmZldGEgbGFiZWxzIHNjcmVlbiAtPiBEb25lIiwKICAidGl0bGUiOiAiUzA3IE9uZSBjdXN0b21lciwgMTAgaXRlbXM6IGluc3BlY3QsIHByb2Nlc3MsIHBheSBieSBVUEksIGhhbmQgb3ZlciwgbG9nIG91dCIsCiAgInJ1bkF0IjogIjIwMjYtMTItMDJUMTQ6NTk6NDkuNDA0WiIKfQ=="
-                    },
-                    {
-                      "name": "dashboard-metadata-S07:ORD-003",
-                      "contentType": "application/json",
-                      "body": "ewogICJjYXNlSWQiOiAiUzA3Ok9SRC0wMDMiLAogICJpbnB1dEZpZWxkcyI6IHsKICAgICJvcmRlciI6ICJQQU5WLTEyMjYtMDAwMDg3IiwKICAgICJnYXJtZW50cyI6IDEwCiAgfSwKICAiZXhwZWN0ZWQiOiAiR2FybWVudHMgbW92ZSB0byBpbnNwZWN0aW9uIiwKICAib2JzZXJ2ZWQiOiAiMTAgaW5zcGVjdGVkIiwKICAidGl0bGUiOiAiUzA3IE9uZSBjdXN0b21lciwgMTAgaXRlbXM6IGluc3BlY3QsIHByb2Nlc3MsIHBheSBieSBVUEksIGhhbmQgb3ZlciwgbG9nIG91dCIsCiAgInJ1bkF0IjogIjIwMjYtMTItMDJUMTQ6NTk6NTAuMjgzWiIKfQ=="
-                    },
-                    {
-                      "name": "dashboard-metadata-S07:ORD-005",
-                      "contentType": "application/json",
-                      "body": "ewogICJjYXNlSWQiOiAiUzA3Ok9SRC0wMDUiLAogICJpbnB1dEZpZWxkcyI6IHsKICAgICJvcmRlciI6ICJQQU5WLTEyMjYtMDAwMDg3IiwKICAgICJzY2FubmVkIjogIklUMDAwMDA1NzIsIElUMDAwMDA1NjYsIElUMDAwMDA1NjgsIElUMDAwMDA1NzQsIElUMDAwMDA1NzMsIElUMDAwMDA1NjcsIElUMDAwMDA1NjUsIElUMDAwMDA1NjksIElUMDAwMDA1NzAsIElUMDAwMDA1NzEiCiAgfSwKICAiZXhwZWN0ZWQiOiAiQWxsIGdhcm1lbnRzIHJlYWR5IiwKICAib2JzZXJ2ZWQiOiAicmVhZHksIHJlYWR5LCByZWFkeSwgcmVhZHksIHJlYWR5LCByZWFkeSwgcmVhZHksIHJlYWR5LCByZWFkeSwgcmVhZHkiLAogICJ0aXRsZSI6ICJTMDcgT25lIGN1c3RvbWVyLCAxMCBpdGVtczogaW5zcGVjdCwgcHJvY2VzcywgcGF5IGJ5IFVQSSwgaGFuZCBvdmVyLCBsb2cgb3V0IiwKICAicnVuQXQiOiAiMjAyNi0xMi0wMlQxNDo1OTo1Mi44MjRaIgp9"
-                    },
-                    {
-                      "name": "dashboard-metadata-S07:INV-001-INVOICE",
-                      "contentType": "application/json",
-                      "body": "ewogICJjYXNlSWQiOiAiUzA3OklOVi0wMDEtSU5WT0lDRSIsCiAgImlucHV0RmllbGRzIjogewogICAgIm9yZGVyIjogIlBBTlYtMTIyNi0wMDAwODciCiAgfSwKICAiZXhwZWN0ZWQiOiAiSW52b2ljZSBnZW5lcmF0ZWQgd2l0aCBhbiBhbW91bnQgZHVlIiwKICAib2JzZXJ2ZWQiOiAiSFRUUCAyMDA7IGR1ZSAyMDM5IiwKICAidGl0bGUiOiAiUzA3IE9uZSBjdXN0b21lciwgMTAgaXRlbXM6IGluc3BlY3QsIHByb2Nlc3MsIHBheSBieSBVUEksIGhhbmQgb3ZlciwgbG9nIG91dCIsCiAgInJ1bkF0IjogIjIwMjYtMTItMDJUMTQ6NTk6NTMuMDgwWiIKfQ=="
-                    },
-                    {
-                      "name": "dashboard-metadata-S07:INV-001-UPI",
-                      "contentType": "application/json",
-                      "body": "ewogICJjYXNlSWQiOiAiUzA3OklOVi0wMDEtVVBJIiwKICAiaW5wdXRGaWVsZHMiOiB7CiAgICAib3JkZXIiOiAiUEFOVi0xMjI2LTAwMDA4NyIsCiAgICAibW9kZSI6ICJ1cGkiLAogICAgImFtb3VudCI6IDIwMzksCiAgICAicmVmZXJlbmNlIjogIkFUXzIwMjYxMjAyXzE0NTkwOC1VUEktMTc5NjIyMzU5MzE5NyIKICB9LAogICJleHBlY3RlZCI6ICJQYXltZW50IHJlY29yZGVkOyBkdWUgMjAzOSAtPiAwIiwKICAib2JzZXJ2ZWQiOiAiSFRUUCAyMDA7IGR1ZSBub3cgMCIsCiAgInRpdGxlIjogIlMwNyBPbmUgY3VzdG9tZXIsIDEwIGl0ZW1zOiBpbnNwZWN0LCBwcm9jZXNzLCBwYXkgYnkgVVBJLCBoYW5kIG92ZXIsIGxvZyBvdXQiLAogICJydW5BdCI6ICIyMDI2LTEyLTAyVDE0OjU5OjUzLjQ3NloiCn0="
-                    },
-                    {
-                      "name": "dashboard-metadata-S07:ORD-HANDOVER",
-                      "contentType": "application/json",
-                      "body": "ewogICJjYXNlSWQiOiAiUzA3Ok9SRC1IQU5ET1ZFUiIsCiAgImlucHV0RmllbGRzIjogewogICAgIm9yZGVyIjogIlBBTlYtMTIyNi0wMDAwODciLAogICAgImNvbGxlY3RvclR5cGUiOiAic2VsZiIKICB9LAogICJleHBlY3RlZCI6ICJPcmRlciBoYW5kZWQgb3ZlciB0byB0aGUgY3VzdG9tZXIiLAogICJvYnNlcnZlZCI6ICJ7XCJtZXNzYWdlXCI6XCJPcmRlciBoYW5kZWQgb3Zlci5cIixcImhhbmRvdmVyXCI6e1wiaWRcIjpcImMwY2I5Zjk4LTQ3MDItNDhiNS1iM2YwLWI1NzRlMzE5ZGI5ZFwiLFwib3JkZXJJZFwiOlwiOTE5NzkyMjgtOTE2NS00MWU4LWIxIiwKICAidGl0bGUiOiAiUzA3IE9uZSBjdXN0b21lciwgMTAgaXRlbXM6IGluc3BlY3QsIHByb2Nlc3MsIHBheSBieSBVUEksIGhhbmQgb3ZlciwgbG9nIG91dCIsCiAgInJ1bkF0IjogIjIwMjYtMTItMDJUMTQ6NTk6NTMuNjc4WiIKfQ=="
-                    },
-                    {
-                      "name": "dashboard-metadata-S07:ORD-STATUS",
-                      "contentType": "application/json",
-                      "body": "ewogICJjYXNlSWQiOiAiUzA3Ok9SRC1TVEFUVVMiLAogICJpbnB1dEZpZWxkcyI6IHsKICAgICJvcmRlciI6ICJQQU5WLTEyMjYtMDAwMDg3IgogIH0sCiAgImV4cGVjdGVkIjogIk9yZGVyIGRlbGl2ZXJlZCIsCiAgIm9ic2VydmVkIjogInN0YXR1cyBkZWxpdmVyZWQiLAogICJ0aXRsZSI6ICJTMDcgT25lIGN1c3RvbWVyLCAxMCBpdGVtczogaW5zcGVjdCwgcHJvY2VzcywgcGF5IGJ5IFVQSSwgaGFuZCBvdmVyLCBsb2cgb3V0IiwKICAicnVuQXQiOiAiMjAyNi0xMi0wMlQxNDo1OTo1OS4xODNaIgp9"
-                    },
-                    {
-                      "name": "error-context",
-                      "contentType": "text/markdown",
-                      "path": "D:\\Automation-Ecosystem\\test-results\\pulse-scenarios-S07-ui-10--73b8f-ay-by-UPI-hand-over-log-out-chromium\\error-context.md"
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 353,
+                      "error": {
+                        "message": "Error: POST /shifts/{id}/close: unexpected status\n{\n  \"label\": \"POST /shifts/{id}/close\",\n  \"status\": 400,\n  \"path\": \"/shifts/4bc198e8-503e-4f45-a1f5-96f2f569dfa5/close\",\n  \"body\": {\n    \"error\": {\n      \"statusCode\": 400,\n      \"name\": \"BadRequestError\",\n      \"message\": \"Card & UPI Settlement difference must be zero before closing.\"\n    }\n  }\n}\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m400\u001b[39m",
+                        "stack": "Error: POST /shifts/{id}/close: unexpected status\n{\n  \"label\": \"POST /shifts/{id}/close\",\n  \"status\": 400,\n  \"path\": \"/shifts/4bc198e8-503e-4f45-a1f5-96f2f569dfa5/close\",\n  \"body\": {\n    \"error\": {\n      \"statusCode\": 400,\n      \"name\": \"BadRequestError\",\n      \"message\": \"Card & UPI Settlement difference must be zero before closing.\"\n    }\n  }\n}\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m400\u001b[39m\n    at PulseApi.expectStatus (D:\\Automation-Ecosystem\\tests\\helpers\\pulse-api.ts:70:71)\n    at D:\\Automation-Ecosystem\\tests\\web-functional\\pulse-shift-close-open.spec.ts:118:9\n    at D:\\Automation-Ecosystem\\tests\\web-functional\\pulse-shift-close-open.spec.ts:98:7",
+                        "location": {
+                          "file": "D:\\Automation-Ecosystem\\tests\\helpers\\pulse-api.ts",
+                          "column": 71,
+                          "line": 70
+                        },
+                        "snippet": "\u001b[90m   at \u001b[39mhelpers\\pulse-api.ts:70\n\n \u001b[90m 68 |\u001b[39m       \u001b[36mconst\u001b[39m summary \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m describeResponse(res\u001b[33m,\u001b[39m label)\u001b[33m;\u001b[39m\n \u001b[90m 69 |\u001b[39m       \u001b[36mawait\u001b[39m test\u001b[33m.\u001b[39minfo()\u001b[33m.\u001b[39mattach(\u001b[32m`failed-${label}`\u001b[39m\u001b[33m,\u001b[39m { body\u001b[33m:\u001b[39m summary\u001b[33m,\u001b[39m contentType\u001b[33m:\u001b[39m \u001b[32m'application/json'\u001b[39m })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 70 |\u001b[39m       expect(res\u001b[33m.\u001b[39mstatus()\u001b[33m,\u001b[39m \u001b[32m`${label}: unexpected status\\n${summary}`\u001b[39m)\u001b[33m.\u001b[39mtoBe(allowed[\u001b[35m0\u001b[39m])\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 71 |\u001b[39m     }\n \u001b[90m 72 |\u001b[39m   }\n \u001b[90m 73 |\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\Automation-Ecosystem\\tests\\helpers\\pulse-api.ts",
+                            "column": 71,
+                            "line": 70
+                          },
+                          "message": "Error: POST /shifts/{id}/close: unexpected status\n{\n  \"label\": \"POST /shifts/{id}/close\",\n  \"status\": 400,\n  \"path\": \"/shifts/4bc198e8-503e-4f45-a1f5-96f2f569dfa5/close\",\n  \"body\": {\n    \"error\": {\n      \"statusCode\": 400,\n      \"name\": \"BadRequestError\",\n      \"message\": \"Card & UPI Settlement difference must be zero before closing.\"\n    }\n  }\n}\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m400\u001b[39m\n\n   at helpers\\pulse-api.ts:70\n\n  68 |       const summary = await describeResponse(res, label);\n  69 |       await test.info().attach(`failed-${label}`, { body: summary, contentType: 'application/json' });\n> 70 |       expect(res.status(), `${label}: unexpected status\\n${summary}`).toBe(allowed[0]);\n     |                                                                       ^\n  71 |     }\n  72 |   }\n  73 |\n    at PulseApi.expectStatus (D:\\Automation-Ecosystem\\tests\\helpers\\pulse-api.ts:70:71)\n    at D:\\Automation-Ecosystem\\tests\\web-functional\\pulse-shift-close-open.spec.ts:118:9\n    at D:\\Automation-Ecosystem\\tests\\web-functional\\pulse-shift-close-open.spec.ts:98:7"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "steps": [
+                        {
+                          "title": "SHIFT-CLOSE Close current shift with form rules",
+                          "duration": 181,
+                          "error": {
+                            "message": "Error: POST /shifts/{id}/close: unexpected status\n{\n  \"label\": \"POST /shifts/{id}/close\",\n  \"status\": 400,\n  \"path\": \"/shifts/4bc198e8-503e-4f45-a1f5-96f2f569dfa5/close\",\n  \"body\": {\n    \"error\": {\n      \"statusCode\": 400,\n      \"name\": \"BadRequestError\",\n      \"message\": \"Card & UPI Settlement difference must be zero before closing.\"\n    }\n  }\n}\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m400\u001b[39m",
+                            "stack": "Error: POST /shifts/{id}/close: unexpected status\n{\n  \"label\": \"POST /shifts/{id}/close\",\n  \"status\": 400,\n  \"path\": \"/shifts/4bc198e8-503e-4f45-a1f5-96f2f569dfa5/close\",\n  \"body\": {\n    \"error\": {\n      \"statusCode\": 400,\n      \"name\": \"BadRequestError\",\n      \"message\": \"Card & UPI Settlement difference must be zero before closing.\"\n    }\n  }\n}\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m400\u001b[39m\n    at PulseApi.expectStatus (D:\\Automation-Ecosystem\\tests\\helpers\\pulse-api.ts:70:71)\n    at D:\\Automation-Ecosystem\\tests\\web-functional\\pulse-shift-close-open.spec.ts:118:9\n    at D:\\Automation-Ecosystem\\tests\\web-functional\\pulse-shift-close-open.spec.ts:98:7",
+                            "location": {
+                              "file": "D:\\Automation-Ecosystem\\tests\\helpers\\pulse-api.ts",
+                              "column": 71,
+                              "line": 70
+                            },
+                            "snippet": "\u001b[90m   at \u001b[39mhelpers\\pulse-api.ts:70\n\n \u001b[90m 68 |\u001b[39m       \u001b[36mconst\u001b[39m summary \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m describeResponse(res\u001b[33m,\u001b[39m label)\u001b[33m;\u001b[39m\n \u001b[90m 69 |\u001b[39m       \u001b[36mawait\u001b[39m test\u001b[33m.\u001b[39minfo()\u001b[33m.\u001b[39mattach(\u001b[32m`failed-${label}`\u001b[39m\u001b[33m,\u001b[39m { body\u001b[33m:\u001b[39m summary\u001b[33m,\u001b[39m contentType\u001b[33m:\u001b[39m \u001b[32m'application/json'\u001b[39m })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 70 |\u001b[39m       expect(res\u001b[33m.\u001b[39mstatus()\u001b[33m,\u001b[39m \u001b[32m`${label}: unexpected status\\n${summary}`\u001b[39m)\u001b[33m.\u001b[39mtoBe(allowed[\u001b[35m0\u001b[39m])\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 71 |\u001b[39m     }\n \u001b[90m 72 |\u001b[39m   }\n \u001b[90m 73 |\u001b[39m"
+                          }
+                        }
+                      ],
+                      "startTime": "2026-12-03T10:49:56.333Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\pulse-shift-close-open.spec.ts",
+                            "line": 87,
+                            "column": 6
+                          }
+                        },
+                        {
+                          "type": "case-id",
+                          "description": "SHIFT-01",
+                          "location": {
+                            "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\pulse-shift-close-open.spec.ts",
+                            "line": 91,
+                            "column": 3
+                          }
+                        },
+                        {
+                          "type": "case-id",
+                          "description": "SHIFT-CLOSE"
+                        },
+                        {
+                          "type": "input-fields",
+                          "description": "{\"shiftNo\":36,\"actualCashInTill\":4948,\"currClosureBanking\":2948,\"pettyActualBalance\":2150,\"cardUpiActualSettlement\":0,\"remarks\":\"ok\"}"
+                        },
+                        {
+                          "type": "expected-message",
+                          "description": "Shift 36 closed."
+                        },
+                        {
+                          "type": "observed-message",
+                          "description": "HTTP 400 \"Card & UPI Settlement difference must be zero before closing.\""
+                        },
+                        {
+                          "type": "error",
+                          "description": "Card & UPI Settlement difference must be zero before closing."
+                        },
+                        {
+                          "type": "recovery-action",
+                          "description": "Shift left open; close it from the UI and review the rejected field"
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "dashboard-metadata-SHIFT-CLOSE",
+                          "contentType": "application/json",
+                          "body": "ewogICJjYXNlSWQiOiAiU0hJRlQtQ0xPU0UiLAogICJpbnB1dEZpZWxkcyI6IHsKICAgICJzaGlmdE5vIjogMzYsCiAgICAiYWN0dWFsQ2FzaEluVGlsbCI6IDQ5NDgsCiAgICAiY3VyckNsb3N1cmVCYW5raW5nIjogMjk0OCwKICAgICJwZXR0eUFjdHVhbEJhbGFuY2UiOiAyMTUwLAogICAgImNhcmRVcGlBY3R1YWxTZXR0bGVtZW50IjogMCwKICAgICJyZW1hcmtzIjogIm9rIgogIH0sCiAgImV4cGVjdGVkIjogIlNoaWZ0IDM2IGNsb3NlZC4iLAogICJvYnNlcnZlZCI6ICJIVFRQIDQwMCBcIkNhcmQgJiBVUEkgU2V0dGxlbWVudCBkaWZmZXJlbmNlIG11c3QgYmUgemVybyBiZWZvcmUgY2xvc2luZy5cIiIsCiAgImVycm9yIjogIkNhcmQgJiBVUEkgU2V0dGxlbWVudCBkaWZmZXJlbmNlIG11c3QgYmUgemVybyBiZWZvcmUgY2xvc2luZy4iLAogICJyZWNvdmVyeSI6ICJTaGlmdCBsZWZ0IG9wZW47IGNsb3NlIGl0IGZyb20gdGhlIFVJIGFuZCByZXZpZXcgdGhlIHJlamVjdGVkIGZpZWxkIiwKICAidGl0bGUiOiAiU0hJRlQtMDEgQ2xvc2UgdGhlIG9wZW4gc2hpZnQgKGlmIHByb21wdGVkKSBhbmQgb3BlbiB0aGUgbmV4dCBvbmUiLAogICJydW5BdCI6ICIyMDI2LTEyLTAzVDEwOjUwOjAyLjkxMVoiCn0="
+                        },
+                        {
+                          "name": "failed-POST /shifts/{id}/close",
+                          "contentType": "application/json",
+                          "body": "ewogICJsYWJlbCI6ICJQT1NUIC9zaGlmdHMve2lkfS9jbG9zZSIsCiAgInN0YXR1cyI6IDQwMCwKICAicGF0aCI6ICIvc2hpZnRzLzRiYzE5OGU4LTUwM2UtNGY0NS1hMWY1LTk2ZjJmNTY5ZGZhNS9jbG9zZSIsCiAgImJvZHkiOiB7CiAgICAiZXJyb3IiOiB7CiAgICAgICJzdGF0dXNDb2RlIjogNDAwLAogICAgICAibmFtZSI6ICJCYWRSZXF1ZXN0RXJyb3IiLAogICAgICAibWVzc2FnZSI6ICJDYXJkICYgVVBJIFNldHRsZW1lbnQgZGlmZmVyZW5jZSBtdXN0IGJlIHplcm8gYmVmb3JlIGNsb3NpbmcuIgogICAgfQogIH0KfQ=="
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\Automation-Ecosystem\\test-results\\web-functional-pulse-shift-f8375-mpted-and-open-the-next-one-chromium\\error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\Automation-Ecosystem\\tests\\helpers\\pulse-api.ts",
+                        "column": 71,
+                        "line": 70
+                      }
                     }
-                  ]
+                  ],
+                  "status": "unexpected"
                 }
               ],
-              "status": "unexpected"
+              "id": "cfdb98efc35eaff065aa-c8af078c85bfd69c33b5",
+              "file": "web-functional/pulse-shift-close-open.spec.ts",
+              "line": 91,
+              "column": 3
+            },
+            {
+              "title": "SHIFT-NEG-01 Opening a second shift while one is open is rejected",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\pulse-shift-close-open.spec.ts",
+                        "line": 87,
+                        "column": 6
+                      }
+                    },
+                    {
+                      "type": "case-id",
+                      "description": "SHIFT-NEG-01",
+                      "location": {
+                        "file": "D:\\Automation-Ecosystem\\tests\\web-functional\\pulse-shift-close-open.spec.ts",
+                        "line": 146,
+                        "column": 3
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-03T10:50:03.253Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "cfdb98efc35eaff065aa-6cfa55b840eab9dc40c6",
+              "file": "web-functional/pulse-shift-close-open.spec.ts",
+              "line": 146,
+              "column": 3
             }
-          ],
-          "id": "100a6dacf3cbc25c8650-b2a8bf858c18194d656b",
-          "file": "pulse-scenarios/S07-ui-10-items-upi.spec.ts",
-          "line": 23,
-          "column": 1
+          ]
         }
       ]
     }
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-02T14:59:06.240Z",
-    "duration": 309770.587,
+    "startTime": "2026-12-03T10:49:54.863Z",
+    "duration": 8433.305,
     "expected": 0,
-    "skipped": 0,
+    "skipped": 1,
     "unexpected": 1,
     "flaky": 0
   }

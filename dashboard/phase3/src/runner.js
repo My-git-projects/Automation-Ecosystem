@@ -324,6 +324,7 @@ class RunManager extends EventEmitter {
     return {
       runId: s.runId,
       status: s.status,
+      projectId: s.project.id,
       environment: { name: s.environment.name, dataScope: s.environment.dataScope },
       selection: s.selection,
       projectName: s.project.name,

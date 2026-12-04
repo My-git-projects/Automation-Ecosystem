@@ -4,7 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test:run": "npx playwright test & node scripts/update-dashboard.js",
+    "test:run": "npm run test:pulse & node scripts/update-dashboard.js",
+    "test:pulse": "powershell -NoProfile -ExecutionPolicy Bypass -File projects/pulse-admin-press2india/scripts/run-tests.ps1",
+    "test:bdl": "powershell -NoProfile -ExecutionPolicy Bypass -File projects/bdl-fleet-management/scripts/run-tests.ps1",
+    "test:all": "npx playwright test & node scripts/update-dashboard.js",
     "test:report": "node scripts/update-dashboard.js",
     "dashboard": "node dashboard/phase3/server/server.js",
     "dashboard:phase1": "npx serve dashboard -l 3000",

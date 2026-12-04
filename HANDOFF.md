@@ -276,3 +276,155 @@ BDL credentials are read from `projects/bdl-fleet-management/project-info.csv` (
 - Latest staging-workflows report: raw Playwright log says 16 passed, 1 failed, 2 skipped. The one failure is UI-05: the Manage Orders page loaded but `ManageOrdersPage.goto()` waited for an `Inspect` column that the current board does not expose; the captured page has a `Manage Order` heading and `Pulse Order No.` column. UI order create/inspection/processing steps passed. UI payment/handover steps did not complete in the test; fixture cleanup then paid ₹1,020 and handed the test-created order over successfully via API. Two shift tests were skipped by opt-in settings.
 - No test code was changed during this report review. Workbook review used local downloaded files; no personal customer values were copied into this handoff.
 - Exact next step: change the Manage Orders readiness locator to the visible `Manage Order` heading or `Pulse Order No.` column; fix wallet test amount to meet ₹500 minimum and use valid sales-return service type; correct the return-approval expectation; then rerun the targeted UI flow and module suite. Review reporter count semantics (19 Playwright tests vs 40 reported case rows) and report both clearly.
+
+## Dashboard Navigation and Project-Scoped Results (2026-12-02)
+- Updated `dashboard/phase3/public/app.js`, `index.html`, and `styles.css` to retain screen state while switching tabs, add a reduced-motion-aware tab transition, and avoid reloading screen data on every return. The Refresh button still forces a refresh.
+- The top project selector now scopes Overview and Results. Runner follows the selected project and requires a concrete project when the header is set to All projects. Live Monitor hides run details and stop controls when the selected project does not match the active run, with an explanation.
+- Reworded the ambiguous `Free` / `Live` pills to `Idle` / `Connected`, fixed the narrow-screen Raised concerns link wrapping, added responsive per-case screenshot evidence placement for same-origin image attachments, and changed Results to show 10 rows at a time with 10 more per click.
+- Verification: `node --check dashboard/phase3/public/app.js` passed and `git diff --check` passed. No dashboard or Playwright test suite was run; screenshots/evidence are displayed when their attachment path is served under `/reports` or is a same-origin URL/data image.
+- Exact next step: run the dashboard locally, switch among all four tabs on desktop and phone, change the project selector on each page, confirm Results adds 10 rows per click, and expand a run containing screenshot evidence to check its placement.
+
+## Pulse Admin Suite Picker Cleanup (2026-12-03)
+- Reduced the Pulse Admin dashboard suite picker from 19 overlapping entries to five clear choices: Quick check, UI journey, Order controls, Business workflows, and Full regression.
+- Removed duplicate picker entries for individual modules and individual S01–S07 scenarios. The underlying test files remain available; aggregate commands still cover the complete module and scenario folders.
+- Corrected case-count labels and separated the browser UI journey from the API lifecycle/error/shift checks.
+- Modified files: `dashboard/phase3/ecosystem.config.json`, `HANDOFF.md`.
+- Verification: parsed the updated JSON and confirmed five Pulse suites with one selectable case each. Playwright tests were not run.
+- Exact next step: open the dashboard Runner, select Pulse Admin, and confirm the five names, descriptions, and estimated run times read clearly before launching a staging run.
+
+## Wallet Top-up UI Regression (2026-12-03)
+- Added `tests/web-functional/pulse-wallet-topup.spec.ts` for WALL-TOP-01. It follows the supplied Dashboard → Wallet → Wallet Top Up click path, searches the first customer in `baseline-customers-phone.csv`, performs the top-up confirmation, checks the receipt, and verifies the wallet balance increased.
+- Covers cash, UPI, card, and net banking as separate serial cases. Uses the documented staging minimum of ₹500 as fallback and selects ₹550 by default; `PULSE_WALLET_MIN_TOPUP_AMOUNT` and `PULSE_WALLET_TOPUP_AMOUNT` can override those values.
+- The suite is opt-in via `PULSE_ENABLE_WALLET_TOPUP_TESTS=true`, expects Panvel to have an open shift, never closes a shift, and disables browser traces to keep the customer phone out of trace artifacts. Test records are financial ledger entries, so only run against approved non-production data.
+- Modified files: `tests/web-functional/pulse-wallet-topup.spec.ts`, `HANDOFF.md`.
+- Verification: no test was run. Exact next step: review the spec’s accessible locators against the current staging Wallet UI, then run only this spec with the opt-in flag and inspect each payment method’s receipt and resulting balance.
+
+## Pulse Dashboard Saved-Selection Compatibility (2026-12-03)
+- Fixed the Runner handoff for historical selections: removed module/scenario suite IDs are mapped to the current Business workflows suite, and stale case IDs are filtered so a valid suite opens with selectable cases instead of leaving Run disabled.
+- Modified file: `dashboard/phase3/public/app.js`.
+- Verification: `node --check` passed; all five Pulse suite selections validate and generate commands. The local dashboard API was not reachable on 127.0.0.1:4600, so the live UI was not confirmed. Playwright tests were not run.
+- Exact next step: restart or open the phase 3 dashboard, reload the Runner, and try the current suite selection; if run remains disabled, capture the displayed message and selected suite name.
+
+## Live Monitor Project Filter Status (2026-12-03)
+- Confirmed the shared runner lock is free; the latest saved run is finished (`Full regression — All Pulse web checks (43)`, status `failed`, 67 passed / 25 failed / 3 skipped). No Playwright test was started during this diagnosis.
+- Fixed `renderMonitor()` so the global runner badge refreshes even when the selected project filters out the current run. The filtered message now distinguishes an active run from a completed latest run.
+- Modified files: `dashboard/phase3/public/app.js`, `HANDOFF.md`.
+- Verification: JavaScript syntax check passed; lock and latest persisted run status were read from local state. The live browser could not be inspected in this environment.
+- Exact next step: refresh the Phase 3 dashboard and confirm the global badge says Idle when no run is active; then select All projects and a project-specific view to confirm the monitor and filter message stay consistent.
+
+## Regression Failure Fixes — Fix 1 (2026-12-03)
+- Applied Fix 1 in `tests/helpers/modules/wallet.ts`: wallet top-ups are raised to `PULSE_WALLET_MIN_TOPUP` (default 500), and the effective amount is used in the request, case metadata, expected balance, and balance assertion. `rg` confirmed the only direct `walletRecharge()` call site is this helper; `INV-001-WALLET` and S02 both route through `walletTopUp()`.
+- Test listing passed: `npx playwright test --list --reporter=list` (174 tests listed).
+- Wallet module suite did not reach application setup: both tests failed at browser launch because the configured Playwright Chromium executable is missing from the Codex app browser cache. No staging requests were made.
+- Modified files this turn: `tests/helpers/modules/wallet.ts`, `HANDOFF.md`. No other requested fixes were started. No credentials, tokens, or phone values were printed.
+- The initial wallet rerun could not launch until the visible Windows Chromium cache was selected. Final wallet verification is recorded in the following section.
+
+## Regression Failure Fixes — Visible Wallet Rerun (2026-12-03)
+- Playwright Chromium was already present under the normal Windows browser cache; the sandboxed install path was ephemeral. Pointed `PLAYWRIGHT_BROWSERS_PATH` at the installed cache and ran the wallet module headed with normal Windows browser-launch permissions, as requested. The browser reached staging.
+- Both CUS-002 wallet tests received an accepted recharge HTTP status, then failed the balance assertion: before = 0, expected = 500, after = 0. This differs from the reported minimum-deposit failure and the cause is not yet known.
+- User confirmed the staging recharge history contains two new ₹500 entries, one Cash and one UPI. The supplied screenshot shows the wallet UI balance at ₹10,453.75 while the helper's post-recharge `walletBalance()` read returned 0. The recharge succeeded; the current balance-reading assertion is inconsistent with the visible app state.
+- Do not rerun these wallet cases: they create additional ledger entries. No other fix was started.
+- Modified files this turn: `tests/helpers/modules/wallet.ts`, `HANDOFF.md`. No credentials, tokens, or phone values were printed. Chromium installation/cache location was not added to the repository.
+- User approved expanding scope to inspect related modules and the shared wallet helper. `tests/helpers/pulse-api.ts` now reads the verified `wallet.currentBalance` field. A visible, read-only API inspection confirmed that field and the recharge-history shape; it created no records.
+- Final headed wallet suite: CUS-002-TOPUP-CASH passed; CUS-002-TOPUP-UPI passed. Each of the two failed attempts had already created a ₹500 credit, and the passing rerun created one more per method: four new ₹500 credits total. Do not rerun these cases again.
+- Exact next step: continue with Fix 2 and its requested visible returns-module check.
+
+## Regression Failure Fixes — Fixes 2–5 (2026-12-03)
+- Fix 2: `salesReturn()` now emits only the supported service types `main` and `additional`, falling back to `main` for missing/unsupported values.
+- Fix 3: added `assertNoShiftClosure(page)` and wired it into `NewOrderPage.goto()` and ORD-09. It fails with the requested manual-close message and never closes or opens a shift.
+- Fix 4: `LoginPage.goto()` now retries navigation once with a 15-second form wait and attaches a full-page screenshot if the second attempt fails. `pulse-fixtures.ts` uses this shared method and needed no change.
+- Fix 5: the attachment showed HTTP 200 with top-level `requests`, one row, `type=return_item`, `status=pending`, `entityType=garment`, and matching `entityId`. The finder was ignoring the `requests` array. Added it as a response container; query and type/status matching were already correct. Kept the redacted diagnostic attachment only for failed/non-200 lookups.
+- Verification, all in visible Windows Chromium with one worker: test listing passed (174 tests); after Fix 1, CUS-002-TOPUP-CASH and CUS-002-TOPUP-UPI passed; final returns module passed ORD-RETURN-REQUEST, ORD-RETURN-APPROVED, and ORD-SALES-RETURN; S02 and S05 passed; S06 passed after the response-container fix. The diagnostic attachment was printed in the work session without names, phone values, or tokens.
+- S02 performs its own wallet top-up through the fixed helper, using `max(order balance due + 10, ₹500)`; this added a further test-created wallet credit. The sales-return tests also created their expected wallet refund credit.
+- Not run: ORD-09, UI-ORD-A, S07, and the final full suite. The prior-day Panvel shift is still reported open. No shift was closed or opened by this work.
+- Modified source files: `tests/helpers/modules/wallet.ts`, `tests/helpers/pulse-api.ts`, `tests/helpers/modules/returns.ts`, `tests/helpers/pulse-ui.ts`, `tests/web-functional/pages/LoginPage.ts`, `tests/web-functional/pages/NewOrderPage.ts`, `tests/web-functional/pulse-order-lifecycle.spec.ts`. Playwright also refreshed `reports/latest-run.json`; unrelated pre-existing dashboard/STATUS edits were left intact.
+- Exact next step: close the previous-day Panvel shift manually in the UI, tell me when it is closed, then run the deferred visible UI checks and final full Chromium suite. Do not auto-close the shift.
+
+## Shift Close Attempt After User Authorization (2026-12-03)
+- User authorized closing the stale shift if required. Ran `tests/web-functional/pulse-shift-close-open.spec.ts` in visible Windows Chromium with its opt-in flag.
+- SHIFT-01 close request was rejected before any state change: HTTP 400, `Card & UPI Settlement difference must be zero before closing.` The current helper submits actual settlement = ₹0 while the shift has a non-zero expected settlement. SHIFT-NEG-01 was skipped because SHIFT-01 failed.
+- No shift was closed or opened. At that point no edit had been made to the shift module.
+- Exact next step at that point: get direction whether to expand source scope to reconcile actual Card & UPI settlement from the shift's collected totals, or have the user close the shift in the UI.
+
+## Shift Settlement Scope Expansion and Retry (2026-12-03)
+- User explicitly expanded source scope to include `tests/web-functional/pulse-shift-close-open.spec.ts` because the close module blocked the remaining UI regression checks. Updated the module to submit actual Card & UPI settlement equal to its collected expected total, with zero difference, and corrected the run metadata/comment to match.
+- Visible Windows Chromium retry still failed SHIFT-01 with HTTP 400, `Card & UPI Settlement difference must be zero before closing.` SHIFT-NEG-01 was skipped. No shift state changed.
+- Exact next step: stop and get user direction before another payload/schema change. Either inspect the current shift's collected response and close API contract read-only, or have the user close the shift in the UI using the actual settlement values. After successful closure, run deferred UI checks and the full suite visibly.
+
+## Shift Settlement Diagnosis and Targeted Correction (2026-12-03)
+- Further scope expansion, explicitly authorized by the user: inspect the staging Shift Closure form in visible Windows Chromium. The previous correction still returned HTTP 400, and the close shift blocked the deferred order regression checks.
+- Read-only UI inspection of Panvel shift 36 showed the form's expected UPI settlement is ₹1,000 (difference displayed as -₹1,000 while actual settlement was blank). The collected API response showed direct card/UPI were zero and wallet card/UPI collections were ₹0/₹1,000. This confirms the form aggregates card/UPI from wallet collections as well as order collections.
+- Updated `tests/web-functional/pulse-shift-close-open.spec.ts` so expected card/UPI settlement sums direct and wallet collection totals. No staging records were changed during diagnosis; next step is the already-authorized close/open test.
+- Modified files in this scope expansion: `tests/web-functional/pulse-shift-close-open.spec.ts`, `HANDOFF.md`. Temporary read-only inspection specs were removed. No credentials, staff details, or customer data were recorded here.
+- Verification pending: test listing, then visible headed shift close/open; if successful, run the deferred UI checks and final full Chromium suite.
+
+## Deferred UI Regression Findings (2026-12-03)
+- User-authorized scope expansion to address failures exposed by the deferred visible UI checks: S07's login wait only recognized `/auth/login`, while the configured app entry uses `/auth/jwt/login`; widened the response matcher to support both route forms. The failed run showed the app remained on its login screen and the helper timed out waiting for the response.
+- UI-ORD-A still waited for the retired `Inspect` column label despite prior staging evidence showing the current board is identified by the `Manage Order` heading / `Pulse Order No.` column. Updated `ManageOrdersPage.goto()` to wait for those current markers.
+- First deferred run: ORD-E2E passed; S07 failed during login response wait; UI-ORD-A failed at Manage Orders board readiness. Cleanup/test execution completed. Retest these targeted checks before the final suite.
+- Modified files in this scope expansion: `tests/web-functional/pages/LoginPage.ts`, `tests/web-functional/pages/ManageOrdersPage.ts`, `HANDOFF.md`.
+- Retest outcome: S07 and ORD-E2E passed. UI-ORD-A reached the current invoice/payment modal but timed out because staging presents a `Mode` combobox defaulted to Wallet, not a Cash button/radio. Updated `OrderDetailsPage.recordCashPayment()` to choose Cash from that combobox, with the older button/radio behavior as fallback. This is an additional user-authorized scope expansion based on the captured dialog controls.
+- Modified files in this additional scope: `tests/web-functional/pages/OrderDetailsPage.ts`, `HANDOFF.md`. Retest UI-ORD-A before full-suite execution.
+- UI-ORD-A retest passed in visible Chromium (1 test, 1.6 minutes); the Cash option was selected, payment recorded, and the order flow completed.
+- Exact next step at that checkpoint: refresh the test list, then run the full Chromium suite visibly with one worker and without shift opt-in. Both were completed; final suite and follow-up outcomes are recorded below.
+- Full Chromium run: 58 tests, 45 passed, 4 failed, 7 skipped, 2 did not run. Failures: two unrelated BDL setup/login timeouts; ORD-006 encountered an API `ECONNRESET`; UI-ORD-A timed out because its explicit Taffeta Done click was intercepted by a duplicate global locator handler. The UI-ORD-A isolated rerun had passed before this full-suite-only Taffeta collision.
+- Additional user-authorized scope expansion: removed the duplicate Taffeta locator handler from `tests/helpers/pulse-ui.ts`; S07 and UI-ORD-A already explicitly dismiss that screen. This avoids the full-run handler intercepting the test's own click. Redacted bearer-token material from generated Playwright run artifacts; a scan confirms none remains in `test-results` or `reports`.
+- Post-fix targeted verification: UI-ORD-A and S07 both passed in visible Chromium after removing the duplicate Taffeta handler. ORD-006 passed on a single retry after its initial full-suite `ECONNRESET`. SHIFT-01 and SHIFT-NEG-01 passed during the approved headed close/open run. The regression test listing remained 174 tests across all projects; `git diff --check` passed. Final file/artifact scan found no bearer token strings in generated `test-results` or `reports`.
+- Final disposition: Pulse failure cases from the combined run were all cleared by targeted reruns. Two BDL tests remain failed in the combined 58-test Chromium run (valid BDL login timed out waiting for its user API response; BDL client creation could not find the authenticated Clients navigation). They are outside the Pulse Admin fixes and were not modified. Seven checks were skipped by existing opt-in/precondition rules: four wallet-top-up UI payment methods, two shift tests in the general run, and petty-cash entry. The shift tests were separately run and passed with the explicit opt-in.
+- Exact next step: confirm the BDL staging login/API configuration only if all-project `npx playwright test --project=chromium --workers=1 --headed` must be fully green. For Pulse Admin, the shift, UI, scenario, module and negative-flow checks completed successfully, with optional browser wallet top-ups intentionally skipped.
+
+## Project Test and Runner Separation (2026-12-03)
+- User requested Pulse Admin and BDL Fleet Management tests/scripts be separated in the folder hierarchy so a Pulse run cannot pick up BDL tests.
+- Moved Pulse fixtures/helpers into `tests/projects/pulse-admin-press2india/helpers/`, module specs into `modules/`, S01–S07 into `scenarios/`, and Pulse UI specs/page objects into `web-functional/`. Moved BDL specs into `tests/projects/bdl-fleet-management/web-functional/`. Generic `tests/web-functional/smoke-check.spec.ts` remains outside application project folders.
+- Added Playwright project selectors `pulse-admin` and `bdl-fleet-management`; generic browser projects ignore `tests/projects/**`. Updated the Phase 3 Pulse suite commands to use the new Pulse paths and selector.
+- Added project-local PowerShell runners under `projects/pulse-admin-press2india/scripts/` and `projects/bdl-fleet-management/scripts/`, plus root npm shortcuts `test:pulse` and `test:bdl`. `test:run` now runs Pulse only; `test:all` is the explicit cross-project command. Moved the focused Pulse UI order-flow launcher into the Pulse project's scripts folder.
+- Updated `AGENTS.md`, `PULSE-UI-Run-Record.md`, the Pulse UI map, shared status, and `tests/projects/README.md` to document the separation. Folder/config changes are explicit per the repository's AGENTS rule.
+- Verification (discovery only; no staging tests executed): `npx playwright test --project=pulse-admin --list --reporter=list` listed 47 tests in 24 files; `--project=bdl-fleet-management` listed only 8 tests in 2 BDL files; generic `--project=chromium` listed only 3 framework smoke/example tests. `package.json` and dashboard ecosystem JSON parsed; all three PowerShell runner scripts parsed; `git diff --check` passed.
+- Exact next step: use `npm run test:pulse` or `npm run test:bdl` for isolated visible runs. Use `npm run test:all` only when a combined ecosystem run is intended.
+
+## Dashboard Pulse Full Regression Readiness (2026-12-03)
+- Confirmed the dashboard's `pulse-admin-press2india` project has a `full-regression` suite whose command uses only `tests/projects/pulse-admin-press2india/**` paths and `--project=pulse-admin`; it does not include BDL.
+- The exact configured command lists **43 tests in 23 files**. The dashboard estimate is 1,500 seconds (about 25 minutes); the suite is explicitly labeled as the longest Pulse regression and creates staging data.
+- The local dashboard API at `127.0.0.1:3000` was not reachable from this session, so the currently displayed browser Runner could not be checked for a loaded/reloaded config. No regression run was started.
+- Modified file: `HANDOFF.md` only. Discovery command used Playwright `--list`; no tests executed.
+- Exact next step: start or restart the dashboard with `npm run dashboard`, then select **Pulse Admin (staging)** → **Full regression — All Pulse web checks (43)** → **Playwright**. Confirm the estimated duration and case count in the Runner before starting.
+
+## Dashboard Monitoring Project Filter Fix (2026-12-03)
+- User reported that Monitoring showed runs in **All projects** but showed no test running for an individually selected project.
+- Root cause: `RunManager.snapshot()` omitted `projectId`, while the Monitoring UI filters its global live-run snapshot using that field. With All projects selected the filter was bypassed; with a specific project selected the live run was incorrectly treated as out of scope.
+- Added `projectId` to the snapshot from the same resolved project used for `projectName`. This restores project-specific monitoring without changing the global single-run behavior or project isolation.
+- The user then started the dashboard. A live browser check showed the previous completed Pulse run still filtered out for Pulse Admin, indicating the long-lived runner process can continue emitting a snapshot without the new field. Added a client compatibility fallback to `selection.projectId`, which is already present in those older snapshots, so project filtering works without relying on a server restart.
+- Scope expanded to `dashboard/phase3/src/runner.js` because the dashboard display defect originated in the shared runner payload. Recorded here per the dashboard scope note requirement.
+- Scope also expanded to `dashboard/phase3/public/app.js` for compatibility with an already-running process that cannot be replaced while port 3000 is occupied.
+- Verification: before the fallback, the visible dashboard under All projects showed the completed Pulse run, but under Pulse Admin showed “No recent run for this project.” After reloading the updated browser script, the same completed Pulse run appeared with Pulse Admin selected. The top status pill showed the runner idle, so no live-in-progress run was available for observation. No test suite was run in this turn.
+- Exact next step: on the next authorized Pulse run, confirm the in-progress state appears under Pulse Admin; then continue scenario planning for additional paid-customer return paths.
+
+## Project Documentation and Command Center UX Preview (2026-12-03)
+- Added a root README as a documentation landing page and `docs/PROJECT-GUIDE.md` covering architecture, phased history, current status, dependencies, setup/operations, the local/LAN deployment model, data handling, and a staged future Docker plan.
+- Added `docs/COMMAND-CENTER-UX-PREVIEW.md` describing the existing screens and prioritized UI improvements for launch review, quick actions, live-run operation, status diagnostics, results follow-up, environment impact, and phone/accessibility use. The wireframe is explicitly a proposal, not implemented UI.
+- Documented that the assistant/chat/voice prototype is separate and incomplete, Android/k6/JMeter test implementations are pending, and current deployment is local/private-LAN rather than public hosting.
+- Modified files: `README.md`, `docs/PROJECT-GUIDE.md`, `docs/COMMAND-CENTER-UX-PREVIEW.md`, `HANDOFF.md`.
+- Verification: documentation was compared against the current package manifests, Playwright configuration, Phase 3 README/config/server, project map and handoff entries. No tests were requested or run; no code/configuration behavior was changed.
+- Exact next step: review the docs and choose which UX improvement to implement first; for a portable install path, implement and validate the dashboard container separately from Android/Appium and assistant/model services.
+
+## Future Run-Aware AI Assistant Planning (2026-12-03)
+- Added a planned AI Assistant tab between Live Monitor and Results to the UX roadmap and project guide. Defined a read-only triage flow using bounded/redacted run context, local Ollama by default, and an optional explicit external GenAI route only for current-information questions.
+- Documented structured triage output, evidence pointers, versioned playbook/schema templates, normalized error-fingerprint result caching, cache invalidation, data minimization, and human review boundaries. Clarified that caching templates does not guarantee model prompt-token savings unless the runtime supports prefix/prompt caching.
+- Modified files: `docs/PROJECT-GUIDE.md`, `docs/COMMAND-CENTER-UX-PREVIEW.md`, `HANDOFF.md`.
+- Verification: documentation update only; no app code or tests changed/run.
+- Exact next step: when implementation is authorized, prototype local-only triage against Local Sandbox and sanitized saved failures, then review quality and privacy before enabling other project data or an external provider.
+
+## Project Journey and Phase 3 Closeout PDFs (2026-12-03)
+- Created two Gemini-upload-ready PDF records under `output/pdf/`: `Automation_Ecosystem_Project_Journey.pdf` and `Automation_Ecosystem_Phase_3_Closeout.pdf`.
+- The journey document consolidates the Phase 1 through Phase 3 evolution, dated checkpoints, dashboard/assistant/test architecture, Command Center micro-modules, local and LAN operations, dependencies, staging fixes, pauses, blockers, project isolation, future UX/evidence/AI/Docker/mobile/performance scope, and GitHub/data handling.
+- The Phase 3 closeout captures delivered scope, module inventory, commands and deployment model, test evidence, defect resolutions, limitations and next-phase backlog. It closes the delivered Command Center/Pulse web foundation while explicitly disclosing that the latest combined Chromium run left two BDL failures and skips; it does not state that all-project testing is green.
+- Personal customer details and local network identifiers were omitted from the PDFs.
+- Verification: PDFs generated with ReportLab; metadata/text extraction confirmed 8 pages and 6 pages with expected content. All pages were rendered to PNG contact sheets and visually reviewed. No application tests were requested or run.
+- Exact next step: upload the two PDFs from `output/pdf/` to Gemini. If a broader closeout definition requires every project green, resolve/recheck the two BDL staging failures before changing that disposition.
+
+## Plain-Text Gemini Source Files (2026-12-04)
+- Added plain UTF-8 text versions of both consolidated project records under `output/txt/`, as requested for user-managed PDF conversion: `Automation_Ecosystem_Project_Journey.txt` and `Automation_Ecosystem_Phase_3_Closeout.txt`.
+- Preserved headings, section order, command/architecture blocks and table rows using pipe-delimited text. Existing PDFs were retained; this follow-up adds the two TXT deliverables.
+- Modified files: `output/txt/Automation_Ecosystem_Project_Journey.txt`, `output/txt/Automation_Ecosystem_Phase_3_Closeout.txt`, `HANDOFF.md`.
+- Verification: both files are non-empty UTF-8 text and include the architecture, dated checkpoint, dependency, closeout evidence and future backlog sections. No application tests were run.
+- Exact next step: upload the two files in `output/txt/` to Gemini and create PDFs there or in the user's preferred editor.

@@ -13,6 +13,8 @@
     logCounts: { all: 0, PASS: 0, WARN: 0, FAIL: 0 },
     systemRoute: true,
     system: null,
+    screen: null,
+    visited: new Set(),
   };
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const COLORS = () => ({ passed: css('--emerald'), failed: css('--rose'), skipped: css('--amber'), track: css('--raised') });
@@ -48,9 +50,15 @@
 
   // ---------------------------------------------------------- routing (hash names kept for compatibility)
   const SCREENS = ['overview', 'configure', 'monitor', 'results'];
-  function show(screen) {
+  function show(screen, force = false) {
     if (!SCREENS.includes(screen)) screen = 'overview';
+    if (state.screen === screen && !force) return;
+    state.screen = screen;
     for (const s of SCREENS) $(`#screen-${s}`).hidden = s !== screen;
+    const activeScreen = $(`#screen-${screen}`);
+    activeScreen.classList.remove('screen-enter');
+    void activeScreen.offsetWidth;
+    activeScreen.classList.add('screen-enter');
     document.querySelectorAll('.tabs a').forEach((a) => {
       if (a.dataset.screen === screen) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
@@ -62,9 +70,20 @@
       const ar = active.getBoundingClientRect();
       if (ar.left < tr.left || ar.right > tr.right) tabs.scrollTo({ left: Math.max(0, tabs.scrollLeft + ar.left - tr.left - 8), behavior: 'smooth' });
     }
-    if (screen === 'overview') loadOverview();
-    if (screen === 'configure') { runnerCtx.key = null; loadRunnerContext(); refreshPreview(); }
-    if (screen === 'results') { $('#f-project').value = $('#hdr-project').value; loadHistory(); }
+    if (screen === 'overview' && (!state.visited.has(screen) || force)) loadOverview();
+    if (screen === 'configure') {
+      const projectChanged = sel.projectId !== ($('#hdr-project').value || null);
+      if (projectChanged) syncRunnerProject($('#hdr-project').value);
+      if (!state.visited.has(screen) || force) {
+        if (!projectChanged) loadRunnerContext();
+        refreshPreview();
+      }
+    }
+    if (screen === 'results' && (!state.visited.has(screen) || force)) {
+      $('#f-project').value = $('#hdr-project').value;
+      loadHistory();
+    }
+    state.visited.add(screen);
   }
   window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 
@@ -84,7 +103,7 @@
     if (runLocked) setPill('#pill-lock', 'live', 'Run active', 'Runner is locked while a run is in progress.');
     else if (wb === 'locked') setPill('#pill-lock', 'warn', 'Workbook open', 'The credential workbook is open in another program. Rotations are kept as pending until it closes.');
     else if (pending) setPill('#pill-lock', 'warn', `${pending} pending`, 'Credential rotations waiting to be written to the workbook.');
-    else setPill('#pill-lock', 'ok', 'Free', `Runner free. Workbook: ${wb || 'not checked'}.`);
+    else setPill('#pill-lock', 'ok', 'Idle', `No test run is active. The runner is available. Workbook: ${wb || 'not checked'}.`);
   }
 
   async function loadSystemStatus() {
@@ -122,12 +141,12 @@
   }
   $('#btn-refresh').addEventListener('click', () => {
     loadSystemStatus();
-    show(location.hash.slice(1) || 'overview');
+    show(location.hash.slice(1) || 'overview', true);
   });
 
   // ---------------------------------------------------------- overview
   const SHORT_TOOL = { playwright: 'Playwright', appium: 'Mobile', both: 'Both', k6: 'k6' };
-  const overview = { all: [], rows: [], recentScenarios: [], details: new Map(), cycles: new Map(), token: 0 };
+  const overview = { all: [], rows: [], recentScenarios: [], details: new Map(), cycles: new Map(), token: 0, viewToken: 0 };
 
   function renderToolSegment() {
     const tools = [['', 'All tools'], ...Object.keys(state.config.tools).map((id) => [id, SHORT_TOOL[id] || toolLabel(id)])];
@@ -163,7 +182,9 @@
 
   async function loadOverview() {
     try {
-      const [ov, hist] = await Promise.all([api('/api/overview'), api('/api/history')]);
+      const projectId = $('#hdr-project').value;
+      const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
+      const [ov, hist] = await Promise.all([api(`/api/overview${query}`), api(`/api/history${query}`)]);
       overview.all = hist.rows;
       overview.recentScenarios = ov.recentScenarios;
       overview.cycles = computeCycles(hist.rows);
@@ -177,14 +198,15 @@
 
   let ovTimer;
   const queueOverview = () => { clearTimeout(ovTimer); ovTimer = setTimeout(refreshOverviewView, 180); };
-  $('#hdr-project').addEventListener('change', () => { if (!$('#screen-overview').hidden) refreshOverviewView(); });
   $('#ov-period').addEventListener('change', refreshOverviewView);
   $('#ov-q').addEventListener('input', queueOverview);
   $('#ov-tool').addEventListener('change', refreshOverviewView);
 
   async function refreshOverviewView() {
+    const token = ++overview.viewToken;
     const p = overviewParams();
     const { rows } = [...p.keys()].length ? await api(`/api/history?${p}`) : { rows: overview.all };
+    if (token !== overview.viewToken) return;
     overview.rows = rows;
     renderOverview();
   }
@@ -410,13 +432,15 @@
 
   function fillProjects(preferred) {
     const ps = state.config.projects;
-    $('#sel-project').innerHTML = ps.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
-    sel.projectId = preferred && ps.some((p) => p.id === preferred) ? preferred : (ps[0] ? ps[0].id : null);
+    const requested = preferred === undefined ? $('#hdr-project').value : preferred;
+    const valid = requested && ps.some((p) => p.id === requested) ? requested : '';
+    $('#sel-project').innerHTML = `<option value="">Choose a project</option>${ps.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}`;
+    sel.projectId = valid || null;
     $('#sel-project').value = sel.projectId || '';
   }
   function fillSuites(preferred) {
     const ss = project() ? project().suites : [];
-    $('#sel-suite').innerHTML = ss.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+    $('#sel-suite').innerHTML = `${ss.length ? '' : '<option value="">Choose a project first</option>'}${ss.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}`;
     sel.suiteId = preferred && ss.some((s) => s.id === preferred) ? preferred : (ss[0] ? ss[0].id : null);
     $('#sel-suite').value = sel.suiteId || '';
   }
@@ -475,6 +499,15 @@
     refreshPreview();
     loadCredentialStatus();
     loadRunnerContext();
+  }
+
+  function syncRunnerProject(projectId) {
+    if (!state.config) return;
+    if ($('#sel-project').value !== (projectId || '')) fillProjects(projectId || '');
+    fillSuites();
+    runnerCtx.key = null;
+    runnerCtx.rows = [];
+    fillToolsAndCases();
   }
 
   function updateCaseCount() {
@@ -541,12 +574,32 @@
   /** Pre-select project/suite/tool/cases (used by Start automation, Load and the header project). */
   function loadSelection(s) {
     if (!state.config || !s) return;
+    if (s.projectId) {
+      $('#hdr-project').value = s.projectId;
+      if (!$('#screen-overview').hidden) refreshOverviewView();
+    }
     fillProjects(s.projectId);
-    fillSuites(s.suiteId);
-    fillToolsAndCases(s.tool, s.caseIds);
+    const migratedSuites = new Set([
+      'mod-shift', 'mod-orders', 'mod-payments', 'mod-wallet', 'mod-returns', 'mod-petty-cash', 'mod-all',
+      'scenario-s01', 'scenario-s02', 'scenario-s03', 'scenario-s04', 'scenario-s05', 'scenario-s06', 'scenario-s07', 'scenarios',
+    ]);
+    const requestedSuite = migratedSuites.has(s.suiteId) ? 'business-workflows' : s.suiteId;
+    fillSuites(requestedSuite);
+    const availableCaseIds = new Set((suite() && suite().cases || []).map((c) => c.id));
+    const caseIds = Array.isArray(s.caseIds) ? s.caseIds.filter((id) => availableCaseIds.has(id)) : [];
+    // A removed suite/case can remain in run history. If none of its case IDs
+    // exist in the current catalog, show the whole mapped suite as selectable.
+    fillToolsAndCases(s.tool, caseIds);
   }
 
-  $('#sel-project').addEventListener('change', (e) => { sel.projectId = e.target.value; fillSuites(); fillToolsAndCases(); });
+  $('#sel-project').addEventListener('change', (e) => {
+    sel.projectId = e.target.value || null;
+    $('#hdr-project').value = sel.projectId || '';
+    runnerCtx.key = null;
+    runnerCtx.rows = [];
+    fillSuites();
+    fillToolsAndCases();
+  });
   $('#sel-suite').addEventListener('change', (e) => { sel.suiteId = e.target.value; fillToolsAndCases(); });
   $('#sel-tools').addEventListener('change', (e) => {
     if (e.target.name !== 'tool') return;
@@ -569,7 +622,9 @@
     refreshPreview();
   });
   $('#hdr-project').addEventListener('change', (e) => {
-    if (!$('#screen-configure').hidden && e.target.value) loadSelection({ projectId: e.target.value });
+    if (!$('#screen-overview').hidden) refreshOverviewView();
+    if (!$('#screen-configure').hidden) syncRunnerProject(e.target.value);
+    if (!$('#screen-monitor').hidden) renderMonitor(state.live);
   });
   document.querySelectorAll('input[name="pie-mode"]').forEach((r) => r.addEventListener('change', refreshPreview));
 
@@ -595,7 +650,15 @@
   function refreshPreview() {
     clearTimeout(previewTimer);
     previewTimer = setTimeout(async () => {
-      if (!state.config || !sel.suiteId || !sel.tool) return;
+      if (!state.config) return;
+      if (!sel.projectId || !sel.suiteId || !sel.tool) {
+        $('#btn-run').disabled = true;
+        $('#run-error').textContent = 'Choose a project, suite and tool before starting a run.';
+        $('#run-summary').innerHTML = '';
+        $('#eta-value').textContent = '–';
+        $('#eta-note').textContent = 'Choose a project, suite and tool to see an estimate.';
+        return;
+      }
       const s = suite();
       const noneChecked = s && s.cases.length && checkedCases().length === 0;
       const busy = state.live && state.live.status === 'running';
@@ -752,13 +815,35 @@
   function renderMonitor(s) {
     const running = s && s.status === 'running';
     const idle = !s || s.status === 'idle' || !s.runId;
+    const selectedProject = $('#hdr-project').value;
+    // Older/long-lived runner processes may still return snapshots without projectId.
+    // The selection already carries the canonical ID, so use it as a compatibility fallback.
+    const runProjectId = s && (s.projectId || (s.selection && s.selection.projectId));
+    const outOfScope = !idle && selectedProject && runProjectId !== selectedProject;
+    // This badge describes the global runner lock, so refresh it even when the
+    // selected project hides the run details below.
+    renderLockPill();
+    $('#mon-scope-banner').hidden = !outOfScope;
+    $('#mon-content').hidden = outOfScope;
+    if (outOfScope) {
+      $('#mon-scope-banner').textContent = running
+        ? 'The active run is hidden because it belongs to a different project than the one selected above.'
+        : 'The latest run is hidden because it belongs to a different project than the one selected above.';
+      $('#btn-stop').hidden = true;
+      $('#btn-stop').disabled = true;
+      $('#mon-to-runner').hidden = false;
+      $('#mon-state').className = 'run-state';
+      $('#mon-state').textContent = 'Filtered';
+      $('#mon-title').textContent = running ? 'No live run for this project.' : 'No recent run for this project.';
+      $('#mon-sub').textContent = `The ${running ? 'active' : 'latest'} run belongs to a different project. Choose that project above to view it.`;
+      return;
+    }
     $('#nav-live').hidden = !running;
     $('#btn-stop').hidden = !running;
     $('#btn-stop').disabled = !running;
     $('#mon-to-runner').hidden = running;
     $('#mon-to-runner').textContent = idle ? 'Open the Runner' : 'Run again';
     $('#screen-monitor').classList.toggle('monitor-idle', idle);
-    renderLockPill();
     const st = $('#mon-state');
     if (idle) {
       st.className = 'run-state';
@@ -902,7 +987,7 @@
   function connect() {
     const es = new EventSource('/api/stream');
     const conn = (cls, text) => { $('#conn-state').className = `pill quiet ${cls}`; $('#conn-state').querySelector('.pill-v').textContent = text; };
-    es.addEventListener('open', () => conn('ok', 'Live'));
+    es.addEventListener('open', () => conn('ok', 'Connected'));
     es.addEventListener('error', () => conn('warn', 'Reconnecting'));
     es.addEventListener('hello', (e) => {
       const s = JSON.parse(e.data);
@@ -941,8 +1026,8 @@
   }
 
   // ---------------------------------------------------------- results sheet
-  const results = { rows: [], all: [], cycles: new Map(), sort: { key: 'startedAt', dir: 'desc' }, limit: 50, open: new Set(), details: new Map() };
-  const PAGE = 50;
+  const results = { rows: [], all: [], cycles: new Map(), sort: { key: 'startedAt', dir: 'desc' }, limit: 10, open: new Set(), details: new Map(), request: 0 };
+  const PAGE = 10;
 
   function filterParams() {
     const fd = new FormData($('#res-filters'));
@@ -961,11 +1046,14 @@
 
   let historyTimer;
   async function loadHistory() {
+    const token = ++results.request;
     const p = filterParams();
     $('#btn-export-csv').href = `/api/export?format=csv&${p}`;
     $('#btn-export-xlsx').href = `/api/export?format=xlsx&${p}`;
     try {
-      const [filtered, all] = await Promise.all([api(`/api/history?${p}`), api('/api/history')]);
+      const projectQuery = $('#hdr-project').value ? `?projectId=${encodeURIComponent($('#hdr-project').value)}` : '';
+      const [filtered, all] = await Promise.all([api(`/api/history?${p}`), api(`/api/history${projectQuery}`)]);
+      if (token !== results.request) return;
       results.rows = filtered.rows;
       results.all = all.rows;
       results.cycles = computeCycles(all.rows);
@@ -973,6 +1061,7 @@
       renderResultsSummary(p);
       renderResultsTable();
     } catch (err) {
+      if (token !== results.request) return;
       $('#res-rows').innerHTML = `<tr><td colspan="8" class="error-text">${esc(err.message)}</td></tr>`;
     }
   }
@@ -1041,13 +1130,28 @@
     if (!run) return '<div class="run-detail"><p class="empty">Loading run details…</p></div>';
     if (run.error) return `<div class="run-detail"><p class="error-text">${esc(run.error)}</p></div>`;
     const BADGE = { passed: 'PASS', failed: 'FAIL', skipped: 'SKIP' };
-    const cases = (run.cases || []).map((c) => `<li>
+    const evidenceUrl = (value) => {
+      const raw = String(value || '').trim();
+      if (/^data:image\/(png|jpeg|webp|gif);base64,/i.test(raw)) return raw;
+      if (/^https?:\/\//i.test(raw)) {
+        try { return new URL(raw).origin === location.origin ? raw : ''; } catch { return ''; }
+      }
+      if (/^\/?reports\//i.test(raw)) return `/${raw.replace(/^\//, '')}`;
+      return '';
+    };
+    const cases = (run.cases || []).map((c) => {
+      const evidence = [...(Array.isArray(c.attachments) ? c.attachments : []), c.screenshot,
+        ...((c.negative && c.negative.observedMessages) || []).map((m) => m.screenshot)]
+        .map(evidenceUrl).filter(Boolean);
+      return `<li>
         <span class="badge ${BADGE[c.status] || 'LOG'}">${BADGE[c.status] || '·'}</span>
         <span>${esc(c.name || c.caseId)}${c.tool && run.tool === 'both' ? ` <span class="tag">${esc(SHORT_TOOL[c.tool] || c.tool)}</span>` : ''}
           ${c.error && c.error.message ? `<span class="d-err">${esc(c.error.message)}</span>` : ''}
-          ${c.negative && c.negative.expectedError ? `<span class="d-neg">Expected message: “${esc(c.negative.expectedError)}”${c.negative.matched === false ? ' · not matched' : ''}</span>` : ''}</span>
+          ${c.negative && c.negative.expectedError ? `<span class="d-neg">Expected message: “${esc(c.negative.expectedError)}”${c.negative.matched === false ? ' · not matched' : ''}</span>` : ''}
+          ${evidence.length ? `<span class="d-evidence">${evidence.map((src, i) => `<a href="${esc(src)}" target="_blank" rel="noopener">Evidence ${i + 1}</a><a class="d-evidence-thumb" href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="Evidence for ${esc(c.name || c.caseId)}" loading="lazy"></a>`).join('')}</span>` : ''}</span>
         <span class="d-dur">${Number.isFinite(c.durationMs) ? `${(c.durationMs / 1000).toFixed(1)}s` : ''}</span>
-      </li>`).join('');
+      </li>`;
+    }).join('');
     const issues = (run.issues || []).slice(0, 8).map((i) => `<li class="${esc(i.severity)}"><b>${esc(i.label || i.severity)}</b><span>${esc(i.message)}</span></li>`).join('');
     const steps = (run.steps || []).map((s) => `<li><span class="${s.exitCode === 0 ? 'ok' : 'bad'}">${s.exitCode === 0 ? '✓' : '✗'} exit ${esc(s.exitCode)}</span> · ${esc(s.command)}</li>`).join('');
     const cred = run.credential;
@@ -1077,6 +1181,7 @@
   }
 
   $('#res-filters').addEventListener('input', () => { clearTimeout(historyTimer); historyTimer = setTimeout(loadHistory, 200); });
+  $('#f-project').addEventListener('change', loadHistory);
   $('#res-filters').addEventListener('submit', (e) => e.preventDefault());
   $('#f-project').addEventListener('change', (e) => { $('#hdr-project').value = e.target.value; });
   $('#hdr-project').addEventListener('change', (e) => {

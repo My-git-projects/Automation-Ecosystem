@@ -4,7 +4,7 @@
   "phase": "Phase 3 on p3: LAN phone access and launcher checkpoint complete; environment isolation, mobile live monitor, phone run trigger and shared run lock implemented (2026-12-01)",
   "quota_tracker": {
     "claude_messages_used_this_window": 0,
-    "chatgpt_messages_used_today": 266,
+    "chatgpt_messages_used_today": 271,
     "last_limit_hit": "None"
   },
   "test_execution": {
@@ -20,7 +20,8 @@
       "Restore staging hostname resolution/outbound access, install Playwright Chromium if using the default project, rerun AUTH-01, then run ORD-E2E to verify a fixture customer with a saved address and the ticket workflow",
       "To watch browser automation live, enable Playwright headed mode (--headed) in the selected suite; the current runner uses Playwright defaults (headless)",
       "Implement and run the approved paid-flow Pulse Admin UI Playwright spec; Order B/on-account was skipped and is unverified",
-      "Implement and run the paid-only Pulse UI spec; current runner safely stops until spec file exists"
+      "Implement and run the paid-only Pulse UI spec; current runner safely stops until spec file exists",
+      "Review dashboard tab switching and project filtering on desktop and phone; verify the 10-row Results paging and a run with screenshot evidence."
     ],
     "passed": [
       "Phase 2B follow-up: server startup and /api/health returned successfully on dev-p2",
@@ -138,7 +139,8 @@
       "Commit scope reviewed: private project/customer files are ignored; .playwright-mcp captures and _inbox drops excluded",
       "Commit preparation: normalized trailing whitespace in Pulse UI run documentation",
       "Push: dev-p3.1 commit 6b68460 was pushed to origin; latest result workbooks reviewed",
-      "Pulse auth workbook 2026-12-02 16:58:56: 7/7 passing; no issues reported"
+      "Pulse auth workbook 2026-12-02 16:58:56: 7/7 passing; no issues reported",
+      "Dashboard navigation update: Node syntax check and git diff whitespace check passed; browser test not run."
     ],
     "failed": [
       "Last recorded run: web-functional/smoke-check.spec.ts (example.com heading) failed on chromium, firefox (assertion) and webkit (SSL certificate error)",
@@ -181,8 +183,9 @@
       "Navigate back to Manage Order list directly to reach View/Record Payment; existing invoice GET remains 404 until generated",
       "Pulse Admin: implement and run the paid-flow Playwright UI spec; Order B/on-account path was explicitly skipped and remains unverified",
       "Reserve 192.168.10.8 for Wi-Fi MAC B4:0E:DE:98:44:C3 in router DHCP, reconnect, restart dashboard, and verify iPhone Chrome opens plain LAN URL without key prompt",
-      "Run tests/web-functional/pulse-ui-order-flow.spec.ts via Run-Pulse-UI-Order-Flow.ps1 and review the live staging outcome; no spec execution is claimed in this commit",
-      "Correct ManageOrdersPage.goto readiness locator, wallet minimum deposit test data, sales-return serviceType enum, and pending return approval check; rerun focused suites"
+      "Pulse UI order-flow spec is under tests/projects/pulse-admin-press2india/web-functional and is isolated by the pulse-admin Playwright project; use projects/pulse-admin-press2india/scripts/run-tests.ps1",
+      "Correct ManageOrdersPage.goto readiness locator, wallet minimum deposit test data, sales-return serviceType enum, and pending return approval check; rerun focused suites",
+      "Review dashboard tab switching and project filtering on desktop and phone; verify the 10-row Results paging and a run with screenshot evidence."
     ]
   },
   "dashboard": {

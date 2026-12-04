@@ -40,20 +40,32 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: ['**/android-functional/**', '**/e2e-cross-platform/**'],
+      testIgnore: ['**/android-functional/**', '**/e2e-cross-platform/**', '**/projects/**'],
       use: { ...devices['Desktop Chrome'] },
     },
 
     {
       name: 'firefox',
-      testIgnore: ['**/android-functional/**', '**/e2e-cross-platform/**'],
+      testIgnore: ['**/android-functional/**', '**/e2e-cross-platform/**', '**/projects/**'],
       use: { ...devices['Desktop Firefox'] },
     },
 
     {
       name: 'webkit',
-      testIgnore: ['**/android-functional/**', '**/e2e-cross-platform/**'],
+      testIgnore: ['**/android-functional/**', '**/e2e-cross-platform/**', '**/projects/**'],
       use: { ...devices['Desktop Safari'] },
+    },
+
+    /* Application suites are isolated so a project run cannot collect another project's tests. */
+    {
+      name: 'pulse-admin',
+      testMatch: '**/projects/pulse-admin-press2india/**/*.spec.ts',
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'bdl-fleet-management',
+      testMatch: '**/projects/bdl-fleet-management/**/*.spec.ts',
+      use: { ...devices['Desktop Chrome'] },
     },
 
     /* Dashboard projects: Android-USB and E2E-Sync platforms (see AGENTS.md folder structure). */

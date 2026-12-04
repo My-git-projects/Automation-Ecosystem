@@ -11,7 +11,11 @@
   - Android Vitals: ADB shell (`dumpsys meminfo`, `dumpsys gfxinfo`)
 
 ## 2. Folder Structure (Strict)
-- `tests/web-functional/*.spec.ts` — Standalone web UI and API functional tests
+- `tests/projects/<project-id>/web-functional/*.spec.ts` — Web UI and API functional tests isolated by application (for example `pulse-admin-press2india` and `bdl-fleet-management`).
+- `tests/projects/<project-id>/modules/` — Application-specific reusable module tests.
+- `tests/projects/<project-id>/scenarios/` — Application-specific end-to-end business scenarios.
+- `tests/projects/<project-id>/helpers/` — Application-specific fixtures, API clients, and page helpers.
+- `tests/web-functional/*.spec.ts` — Generic framework/browser smoke tests that do not belong to an application project.
 - `tests/android-functional/*.spec.ts` — Standalone Android app functional tests
 - `tests/e2e-cross-platform/*.spec.ts` — End-to-end scenarios combining Web + Android in a single test lifecycle
 - `tests/non-functional/performance/` — k6 load scripts and JMeter test plans
@@ -24,6 +28,7 @@
 - **Locators (Android):** Prefer `accessibility id` (`~id`) or `resource-id` over XPath.
 - **Cross-Platform Data Passing:** Never hardcode dynamic IDs (e.g., Order IDs, Booking IDs). Capture them from App A, store in a variable (and optionally write to `shared-state/session.json`), and pass directly into App B.
 - **No Unsolicited Changes:** Do not alter `playwright.config.ts` or folder paths without noting it in `HANDOFF.md`.
+- **Project Isolation:** Run an application suite with its dedicated Playwright project selector (`--project=pulse-admin` or `--project=bdl-fleet-management`) or its project runner; never use a generic browser project to run application-specific tests.
 
 ## 4. AI Collaboration & Handoff Protocol
 - **On Session Start:** Always read `AGENTS.md` and `HANDOFF.md` before writing or modifying any files.

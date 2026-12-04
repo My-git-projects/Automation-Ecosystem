@@ -49,8 +49,8 @@
       <span class="pill" id="pill-branch" title="Git branch"><span class="dot"></span><span class="pill-k">Branch</span><span class="pill-v">…</span></span>
       <span class="pill" id="pill-appium" title="Appium server"><span class="dot"></span><span class="pill-k">Appium</span><span class="pill-v">…</span></span>
       <span class="pill" id="pill-adb" title="Android devices"><span class="dot"></span><span class="pill-k">ADB</span><span class="pill-v">…</span></span>
-      <span class="pill" id="pill-lock" title="Runner and credential workbook locks"><span class="dot"></span><span class="pill-k">Lock</span><span class="pill-v">…</span></span>
-      <span class="pill quiet" id="conn-state" title="Live stream connection"><span class="dot"></span><span class="pill-v">Connecting</span></span>
+      <span class="pill" id="pill-lock" title="Runner availability and credential workbook status"><span class="dot"></span><span class="pill-k">Runner</span><span class="pill-v">…</span></span>
+      <span class="pill quiet" id="conn-state" title="Live updates connection status"><span class="dot"></span><span class="pill-v">Connecting</span></span>
     </div>
   </div>
 </header>
@@ -251,9 +251,10 @@
       </div>
     </div>
 
+    <div id="mon-scope-banner" class="banner" hidden></div>
+    <div id="mon-content">
     <div id="mon-finished" class="panel result-banner" hidden></div>
-
-    <article class="panel progress-panel">
+      <article class="panel progress-panel">
       <div class="panel-head">
         <div><span class="eyebrow">Progress</span><h2>Run progress</h2></div>
         <span class="section-meta" id="mon-eta-note"></span>
@@ -293,6 +294,7 @@
         <div class="sev-counts"><span class="sev error" id="sev-error">0 errors</span><span class="sev warning" id="sev-warning">0 warnings</span></div>
         <div id="mon-issues" class="issues"></div>
       </article>
+    </div>
     </div>
   </section>
 

@@ -190,361 +190,95 @@
       "suites": [
         {
           "id": "quick-check",
-          "name": "Quick check: login and API access (6 tests)",
-          "description": "Login validation and token checks only. Creates nothing on staging.",
+          "name": "Quick check — Login & access (7)",
+          "description": "Sign-in success, validation, and protected API access. No orders are created.",
           "allowedTools": [
             "playwright"
           ],
           "defaultEtaSec": 60,
           "commands": {
-            "playwright": "npx playwright test tests/web-functional/pulse-auth.spec.ts --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
+            "playwright": "npx playwright test tests/projects/pulse-admin-press2india/web-functional/pulse-auth.spec.ts --project=pulse-admin --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
           },
           "cases": [
             {
               "id": "quick-check",
-              "name": "Quick check: login and API access (6 tests)",
+              "name": "Quick check — Login & access (7)",
               "estimatedSec": 60
             }
           ]
         },
         {
-          "id": "scenario-s07",
-          "name": "S07: one customer, 10 items, UPI payment, handover, logout",
-          "description": "Simple end-to-end order. Creates one 10-item order and a UPI payment.",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 150,
-          "commands": {
-            "playwright": "npx playwright test tests/pulse-scenarios/S07-ui-10-items-upi.spec.ts --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "scenario-s07",
-              "name": "S07: one customer, 10 items, UPI payment, handover, logout",
-              "estimatedSec": 150
-            }
-          ]
-        },
-        {
-          "id": "staging-workflows",
-          "name": "Staging workflows (19 tests; shift cases opt-in)",
-          "description": "Original converted JMeter flows: auth, API lifecycle, negative cases, UI order, opt-in shift.",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 300,
-          "commands": {
-            "playwright": "npx playwright test tests/web-functional/pulse-auth.spec.ts tests/web-functional/pulse-order-lifecycle.spec.ts tests/web-functional/pulse-order-negative.spec.ts tests/web-functional/pulse-ui-order-flow.spec.ts tests/web-functional/pulse-shift-close-open.spec.ts --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "staging-workflows",
-              "name": "Staging workflows (19 tests; shift cases opt-in)",
-              "estimatedSec": 300
-            }
-          ]
-        },
-        {
           "id": "ui-order-flow",
-          "name": "UI paid order, create to handover (1 test)",
-          "description": "Full UI order flow; under construction step by step.",
+          "name": "UI journey — Paid order to handover",
+          "description": "One five-item order through the browser: create, inspect, process, pay cash, hand over, and log out.",
           "allowedTools": [
             "playwright"
           ],
           "defaultEtaSec": 180,
           "commands": {
-            "playwright": "npx playwright test tests/web-functional/pulse-ui-order-flow.spec.ts --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
+            "playwright": "npx playwright test tests/projects/pulse-admin-press2india/web-functional/pulse-ui-order-flow.spec.ts --project=pulse-admin --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
           },
           "cases": [
             {
               "id": "ui-order-flow",
-              "name": "UI paid order, create to handover (1 test)",
+              "name": "UI journey — Paid order to handover",
               "estimatedSec": 180
             }
           ]
         },
         {
-          "id": "mod-shift",
-          "name": "Module: shift (open if needed)",
-          "description": "Single module; builds its own prerequisites through earlier modules.",
+          "id": "staging-workflows",
+          "name": "Order controls — Lifecycle, errors & shifts (11)",
+          "description": "Order lifecycle and negative cases plus shift close/open. These checks create staging data.",
           "allowedTools": [
             "playwright"
           ],
-          "defaultEtaSec": 30,
+          "defaultEtaSec": 300,
           "commands": {
-            "playwright": "npx playwright test tests/pulse-modules/shift --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
+            "playwright": "npx playwright test tests/projects/pulse-admin-press2india/web-functional/pulse-order-lifecycle.spec.ts tests/projects/pulse-admin-press2india/web-functional/pulse-order-negative.spec.ts tests/projects/pulse-admin-press2india/web-functional/pulse-shift-close-open.spec.ts --project=pulse-admin --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
           },
           "cases": [
             {
-              "id": "mod-shift",
-              "name": "Module: shift (open if needed)",
-              "estimatedSec": 30
+              "id": "staging-workflows",
+              "name": "Order controls — Lifecycle, errors & shifts (11)",
+              "estimatedSec": 300
             }
           ]
         },
         {
-          "id": "mod-orders",
-          "name": "Module: orders (create, inspect, process, split, handover)",
-          "description": "Single module; builds its own prerequisites through earlier modules.",
+          "id": "business-workflows",
+          "name": "Business workflows — Modules & scenarios (24)",
+          "description": "Order, payment, wallet, return, shift and petty-cash modules plus the S01–S07 business flows.",
           "allowedTools": [
             "playwright"
           ],
-          "defaultEtaSec": 120,
+          "defaultEtaSec": 1260,
           "commands": {
-            "playwright": "npx playwright test tests/pulse-modules/orders --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
+            "playwright": "npx playwright test tests/projects/pulse-admin-press2india/modules tests/projects/pulse-admin-press2india/scenarios --project=pulse-admin --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
           },
           "cases": [
             {
-              "id": "mod-orders",
-              "name": "Module: orders (create, inspect, process, split, handover)",
-              "estimatedSec": 120
-            }
-          ]
-        },
-        {
-          "id": "mod-payments",
-          "name": "Module: invoice + payments (cash, UPI, card, wallet, partial)",
-          "description": "Single module; builds its own prerequisites through earlier modules.",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 150,
-          "commands": {
-            "playwright": "npx playwright test tests/pulse-modules/payments --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "mod-payments",
-              "name": "Module: invoice + payments (cash, UPI, card, wallet, partial)",
-              "estimatedSec": 150
-            }
-          ]
-        },
-        {
-          "id": "mod-wallet",
-          "name": "Module: wallet top-ups",
-          "description": "Single module; builds its own prerequisites through earlier modules.",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 40,
-          "commands": {
-            "playwright": "npx playwright test tests/pulse-modules/wallet --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "mod-wallet",
-              "name": "Module: wallet top-ups",
-              "estimatedSec": 40
-            }
-          ]
-        },
-        {
-          "id": "mod-returns",
-          "name": "Module: returns (item return, sales return)",
-          "description": "Single module; builds its own prerequisites through earlier modules.",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 120,
-          "commands": {
-            "playwright": "npx playwright test tests/pulse-modules/returns --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "mod-returns",
-              "name": "Module: returns (item return, sales return)",
-              "estimatedSec": 120
-            }
-          ]
-        },
-        {
-          "id": "mod-petty-cash",
-          "name": "Module: petty cash register",
-          "description": "Single module; builds its own prerequisites through earlier modules.",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 30,
-          "commands": {
-            "playwright": "npx playwright test tests/pulse-modules/petty-cash --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "mod-petty-cash",
-              "name": "Module: petty cash register",
-              "estimatedSec": 30
-            }
-          ]
-        },
-        {
-          "id": "mod-all",
-          "name": "All modules",
-          "description": "Every module spec in one run.",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 480,
-          "commands": {
-            "playwright": "npx playwright test tests/pulse-modules --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "mod-all",
-              "name": "All modules",
-              "estimatedSec": 480
-            }
-          ]
-        },
-        {
-          "id": "scenario-s01",
-          "name": "S01: Walk-in order, full cash payment, handover",
-          "description": "Chained modules; each step is its own report row.",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 90,
-          "commands": {
-            "playwright": "npx playwright test tests/pulse-scenarios/S01-walkin-cash.spec.ts --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "scenario-s01",
-              "name": "S01: Walk-in order, full cash payment, handover",
-              "estimatedSec": 90
-            }
-          ]
-        },
-        {
-          "id": "scenario-s02",
-          "name": "S02: Wallet top-up, pay from wallet, handover",
-          "description": "Chained modules; each step is its own report row.",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 100,
-          "commands": {
-            "playwright": "npx playwright test tests/pulse-scenarios/S02-wallet-topup-pay.spec.ts --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "scenario-s02",
-              "name": "S02: Wallet top-up, pay from wallet, handover",
-              "estimatedSec": 100
-            }
-          ]
-        },
-        {
-          "id": "scenario-s03",
-          "name": "S03: Split order: UPI + card, both handed over",
-          "description": "Chained modules; each step is its own report row.",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 140,
-          "commands": {
-            "playwright": "npx playwright test tests/pulse-scenarios/S03-split-two-payments.spec.ts --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "scenario-s03",
-              "name": "S03: Split order: UPI + card, both handed over",
-              "estimatedSec": 140
-            }
-          ]
-        },
-        {
-          "id": "scenario-s04",
-          "name": "S04: Partial UPI, balance in cash, handover",
-          "description": "Chained modules; each step is its own report row.",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 100,
-          "commands": {
-            "playwright": "npx playwright test tests/pulse-scenarios/S04-partial-upi-cash.spec.ts --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "scenario-s04",
-              "name": "S04: Partial UPI, balance in cash, handover",
-              "estimatedSec": 100
-            }
-          ]
-        },
-        {
-          "id": "scenario-s05",
-          "name": "S05: Delivered order, sales return to wallet",
-          "description": "Chained modules; each step is its own report row.",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 110,
-          "commands": {
-            "playwright": "npx playwright test tests/pulse-scenarios/S05-delivered-sales-return.spec.ts --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "scenario-s05",
-              "name": "S05: Delivered order, sales return to wallet",
-              "estimatedSec": 110
-            }
-          ]
-        },
-        {
-          "id": "scenario-s06",
-          "name": "S06: Item return approved, rest delivered",
-          "description": "Chained modules; each step is its own report row.",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 120,
-          "commands": {
-            "playwright": "npx playwright test tests/pulse-scenarios/S06-return-item-approved.spec.ts --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "scenario-s06",
-              "name": "S06: Item return approved, rest delivered",
-              "estimatedSec": 120
-            }
-          ]
-        },
-        {
-          "id": "scenarios",
-          "name": "All order scenarios (S01-S07)",
-          "description": "Every scenario in tests/pulse-scenarios (new scenario files are picked up automatically).",
-          "allowedTools": [
-            "playwright"
-          ],
-          "defaultEtaSec": 780,
-          "commands": {
-            "playwright": "npx playwright test tests/pulse-scenarios --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
-          },
-          "cases": [
-            {
-              "id": "scenarios",
-              "name": "All order scenarios (S01-S07)",
-              "estimatedSec": 780
+              "id": "business-workflows",
+              "name": "Business workflows — Modules & scenarios (24)",
+              "estimatedSec": 1260
             }
           ]
         },
         {
           "id": "full-regression",
-          "name": "Full regression (everything for Pulse Admin)",
-          "description": "All Pulse specs: original flows, modules and scenarios. Longest run; creates the most test orders.",
+          "name": "Full regression — All Pulse web checks (43)",
+          "description": "Runs every Pulse Admin web spec, including the checks listed above. Longest run; creates the most staging data.",
           "allowedTools": [
             "playwright"
           ],
           "defaultEtaSec": 1500,
           "commands": {
-            "playwright": "npx playwright test tests/web-functional/pulse-auth.spec.ts tests/web-functional/pulse-order-lifecycle.spec.ts tests/web-functional/pulse-order-negative.spec.ts tests/web-functional/pulse-ui-order-flow.spec.ts tests/web-functional/pulse-shift-close-open.spec.ts tests/pulse-modules tests/pulse-scenarios --project=chromium --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
+            "playwright": "npx playwright test tests/projects/pulse-admin-press2india/web-functional/pulse-auth.spec.ts tests/projects/pulse-admin-press2india/web-functional/pulse-order-lifecycle.spec.ts tests/projects/pulse-admin-press2india/web-functional/pulse-order-negative.spec.ts tests/projects/pulse-admin-press2india/web-functional/pulse-ui-order-flow.spec.ts tests/projects/pulse-admin-press2india/web-functional/pulse-shift-close-open.spec.ts tests/projects/pulse-admin-press2india/modules tests/projects/pulse-admin-press2india/scenarios --project=pulse-admin --workers=1 --reporter=line,./dashboard/phase3/src/playwright-reporter.js"
           },
           "cases": [
             {
               "id": "full-regression",
-              "name": "Full regression (everything for Pulse Admin)",
+              "name": "Full regression — All Pulse web checks (43)",
               "estimatedSec": 1500
             }
           ]

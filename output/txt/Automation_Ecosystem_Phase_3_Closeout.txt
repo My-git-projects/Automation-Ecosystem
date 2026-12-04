@@ -1,0 +1,185 @@
+Phase 3 Closeout
+Command Center, project-isolated test operations and operational readiness record
+Closeout record | Snapshot: 03 December 2026 | Prepared for Gemini upload
+
+Closeout position. Phase 3 delivered its agreed local web control-plane scope and the Pulse Admin web test foundation. Existing targeted Pulse checks and dashboard smoke/integration checks provide positive closure evidence. The latest broad Chromium record is not an all-green ecosystem run: two BDL checks remained failed, and opt-in/precondition checks were skipped. This document closes the delivered Phase 3 scope while preserving those exceptions for the next phase.
+
+1. Phase 3 decision and scope
+
+Phase 3 transformed the repository from a report-oriented local dashboard into an operator-facing Command Center that configures, triggers, monitors, stops, stores and reports automated runs. It also formalized project isolation and environment/data boundaries. The delivered phase is complete as a local-first Windows web-automation foundation. It does not claim production deployment, Android suite completion, k6/JMeter coverage, complete assistant rollout or a fully green BDL baseline.
+
+Closeout area | Disposition
+Command Center core | Implemented: Overview, Runner, Live Monitor, Results; config/API; child-process runner; shared lock; SSE; history; exports.
+Pulse Admin web scope | Implemented and targeted checks passed after staging-driven fixes; 43-case dashboard full-regression configuration is project-scoped.
+BDL Fleet Management | Isolated project structure and runner exist; two BDL checks remained failed in the latest combined Chromium run due setup/login/navigation issues.
+All-platform QA | Not closed: Android/cross-platform/performance suites are future scope; opt-in and precondition skips remain visible.
+Deployment | Local Windows host and authorized private-LAN access documented; no public service, Docker image or CI deploy pipeline.
+Future assistant/evidence | Planned; no run-aware AI triage or end-to-end evidence pipeline is claimed delivered.
+
+2. Delivered architecture
+
+PC / LAN browser clients
+   -> key/cookie LAN gate for non-loopback requests
+   -> static Command Center UI + same-origin Express REST API
+   -> ecosystem config validation + environment/credential checks
+   -> shared run lock + RunManager
+   -> child process: isolated Playwright project command
+   -> target web staging app (optional host-connected device tooling)
+   -> parsed logs, issues, structured cases, run JSON
+   -> environment-scoped history/logs/reports + Excel/CSV/XLSX
+   -> Overview / Live Monitor / Results views via REST and SSE
+
+A remote browser does not run automation locally. It sends commands to the PC's dashboard server; the server spawns the runner on the PC and sends progress back over SSE. The UI and API use the same origin, so the current setup does not need a permissive CORS policy.
+
+3. Delivered screens and interactions
+
+Screen | Delivered responsibilities
+Overview | Recent quality state, outcome cards, recent runs/concerns, project scope and entry to launch.
+Runner | Environment, project, suite, tool and case selection; estimate; credential readiness; run action; suite descriptions.
+Live Monitor | Global/project-scoped run status, progress and ETA, logs/issues, connection state and stop action.
+Results | Project-scoped history, filters, details, report generation/download and CSV/XLSX export; ten rows at a time with load-more.
+System status | Read-only branch, Appium, ADB, runner/workbook and compact handoff indicators.
+
+The UI retains screen state while switching tabs, supports reduced-motion-aware transitions, and applies the header project selection consistently. Live monitor hides controls/details if the selected project does not match the active run. A project filter compatibility issue was fixed in both the server snapshot and browser fallback.
+
+4. Micro-module inventory
+
+Module | Contract / responsibility | Closeout note
+server/server.js | Static host, REST endpoints, SSE broadcaster, saved run lookup, report/export routes. | Core path.
+server/lan-access.js | Loopback/private-network gating, access key, persistent browser authorization cookie. | Core path; LAN manual setup remains host-specific.
+server/system-status.js | Read-only system health/pill source. | Core diagnostics.
+src/config.js | Resolve and validate projects, suites, commands, tools, environment and port. | Config-driven execution.
+src/runner.js | Lock, credential setup, child process, log/progress parsing, structured merge, run persistence and report trigger. | Single active run per shared lock.
+src/run-lock.js | Cross-instance run exclusion. | Prevents concurrent dashboard runs.
+src/environment.js | dev/test shared paths, prod isolation, readiness gates and child env filtering. | Safety boundary.
+src/credential-sync.js | Credential loading/status, workbook mapping and confirmed rotation. | Credential data stays local/ignored.
+src/eta-and-history.js | Run IDs, ETA, filters, history rows and records. | Local JSON store.
+src/playwright-reporter.js | Map Playwright tests/steps/annotations into case records. | Case count can differ from raw test count; report both.
+src/test-recorder.js | Structured records for test inputs, negative behavior, issue and progress. | Masks sensitive-key fields.
+src/excel-reporter.js | Excel workbooks and filtered exports. | Includes summary, cases, inputs, negative messages, recovery, issues, execution log.
+src/lib/fs-safe.js | Safe filesystem/config helpers. | Shared utility.
+scripts/environment-maintenance.js | Status/reset/init/scrub flows for local data stores. | Production operations require explicit review.
+
+5. Test projects and suite organization
+
+tests/projects/pulse-admin-press2india/
+  helpers/        app configuration, fixtures, API, reporting, modules
+  web-functional/ auth, lifecycle, negative, UI, shift, wallet tests + page objects
+  modules/        business module specs (orders, payment, wallet, returns, shift, cash)
+  scenarios/      S01-S07 end-to-end business scenarios
+
+tests/projects/bdl-fleet-management/web-functional/
+  bdl-login.spec.ts
+  bdl-masters.spec.ts
+
+tests/web-functional/  generic framework smoke checks only
+projects/<project>/scripts/  project-scoped PowerShell runner entry points
+
+Root selectors: pulse-admin, bdl-fleet-management, and generic browser projects. Generic browser projects exclude tests/projects/**. Root commands: npm run test:pulse, npm run test:bdl, npm run test:all (explicit combined run), npm run dashboard. Project runner scripts are the preferred isolated entry points.
+
+6. Validation evidence and exact limits
+
+Evidence | Recorded result | Interpretation
+Project discovery after folder isolation | 47 Pulse tests across 24 files; 8 BDL tests across 2 files; 3 generic Chromium smoke/example tests. | Discovery only; no staging tests were started in that checkpoint.
+Dashboard-configured Pulse Full regression | 43 cases across 23 files; estimated about 25 minutes. | Command was confirmed project-scoped and excludes BDL. Case count is dashboard config count, not necessarily Playwright test count.
+Pulse targeted reruns | Wallet cash/UPI cases, returns module, S02/S05/S06, S07, UI order flow, ORD-006 retry, SHIFT-01 and SHIFT-NEG-01 passed in recorded targeted runs. | These are scoped reruns after fixes; not one single all-project run.
+Latest broad Chromium run | 58 total: 45 passed, 4 failed, 7 skipped, 2 did not run. | Three Pulse failures were later cleared by targeted reruns; two BDL login/navigation failures remained. One network reset passed on retry.
+Opt-in/precondition checks | Wallet UI payment methods and shift/petty-cash checks were skipped in the broad run; shifts were separately run with opt-in and passed. | Skipped is not pass. Financial and shift mutations require explicit test-data planning.
+Dashboard smoke/integration | Phase 3 smoke check recorded as passed: two simulated cases, workbook/report/export and empty-credential handling. | Useful offline integration evidence; not a complete browser UX audit.
+Live Command Center browser checks | Latest handoff reported API/browser unavailable in that session; earlier milestones also left some desktop/phone checks pending. | Do not infer every LAN phone or UX interaction was verified end-to-end.
+Android / k6 / JMeter | No implemented in-repo suites in the reviewed test map. | Outside Phase 3 delivered test coverage.
+
+Closeout interpretation: Phase 3 implementation and the agreed Pulse web path can be closed with the above exception register. If project policy defines 'testing complete' as all-project green, the latest recorded evidence does not meet that definition because BDL failures remain. This distinction should be preserved in any release note.
+
+7. Key defects and resolutions
+
+- Monitoring project filtering: runner snapshot omitted projectId; added it and a client fallback for older long-lived snapshots. Completed runs then appeared in a project-filtered view. In-progress confirmation remained a next-run check.
+
+- Pulse login: staging submit button was LAUNCH and login route was /auth/jwt/login; locator and response matcher were expanded. Project-info CSV loader now handles Category/Key/Value and prefers auth_email/auth_password.
+
+- Wallet: top-up helper now respects the staging minimum; balance reader now uses wallet.currentBalance. Earlier failed assertion attempts still wrote credits, so the handoff explicitly warns against blind reruns.
+
+- Returns: serviceType normalized to supported main/additional values; return lookup now includes the top-level requests response container.
+
+- Order page readiness/payment: use current Manage Order / Pulse Order No. markers and select Cash from Mode combobox where required.
+
+- Shift close: settlement must include wallet card/UPI collections; corrected after read-only inspection and explicit user scope approval.
+
+- Taffeta overlay: removed duplicate global click handler so explicit test dismissal is not intercepted. Targeted UI and scenario checks passed after correction.
+
+- Playwright reporter: callable titlePath support fixed the earlier TypeError that dropped structured case rows.
+
+8. Operational deployment and data handling
+
+Local setup
+
+npm install
+npx playwright install chromium
+npm run dashboard
+
+npm run test:pulse      # Pulse-only selector/runner
+npm run test:bdl        # BDL-only selector/runner
+npm run test:all        # explicit combined command
+npm run dashboard:smoke # offline dashboard integration check
+npm run environment:status
+
+Node.js 18+ is declared for the dashboard package; use a supported LTS version and reconcile transitive package engine requirements on the target machine. Browser binaries, Android SDK/ADB, Appium and k6/JMeter are separate host tools, not installed by npm install.
+
+LAN
+
+The server defaults to port 3000 and accepts same-origin requests from loopback and authorized private-network clients. On Windows, the documented LAN procedure uses trusted same Wi-Fi, a Private-profile firewall rule, the startup authorization URL and a browser cookie. The browser may need reauthorization after IP/origin changes or cleared site data. Never expose port 3000 through router port forwarding.
+
+Environment data
+
+- ECOSYSTEM_ENV=dev (default) and test share the existing non-production history/log/report/credential scope.
+
+- ECOSYSTEM_ENV=prod uses a separate data/environments/prod root. Production readiness requires an initialized marker and prod-marked credential workbook; the local sandbox is blocked.
+
+- environment:reset archives dev/test run data; environment:scrub-prod supports dry-run and quarantine; environment:init-prod refuses unsafe residual files.
+
+- Credential workbooks, project-info CSVs, HAR captures, browser auth state, generated reports and model weights must stay out of Git.
+
+9. Risks and accepted exclusions
+
+Risk / exclusion | Current treatment
+Known BDL failures | Keep visible as a known baseline; check staging auth/API configuration before claiming full combined green.
+Staging data mutations | Suites are described by impact; avoid reruns of wallet/order/shift cases without considering ledger/data side effects.
+Credential workbook mapping | Earlier Pulse Index sheet warning was recorded. Confirm dashboard credential status before relying on automatic credential-readiness indications.
+LAN security boundary | Private LAN only; authorization middleware and firewall setup are required. No public deployment.
+Evidence artifacts | UI can render safe /reports image references, but reporter currently emits empty attachment arrays by default. Full artifact capture/storage/retention is future work.
+Assistant / voice | Separate local prototype. Real microphone/Piper verification incomplete; run-aware triage tab is only planned.
+Android/performance | No actual project tests/scripts in current tree; do not advertise as implemented coverage.
+Docker/CI release | No Dockerfile/Compose or hosted CI deployment. Containerization is future architecture work.
+
+10. Post-Phase 3 backlog
+
+Order | Next work | Exit evidence
+1 | Recheck BDL staging login/API configuration and run its isolated suite. | Project-scoped BDL result with root cause and disposition of both known failures.
+2 | Confirm in-progress monitor filtering on an authorized Pulse run and complete desktop/phone tab review. | Visible run tracked under All Projects and Pulse Admin; all four tabs usable across widths.
+3 | Implement evidence pipeline: failure screenshot/explicit attachment -> run-scoped file -> case reference -> Results preview. | Local Sandbox failure artifact survives restart, link stays in allowed report path, retention/redaction rules verified.
+4 | Add a read-only local Ollama AI triage tab between Monitor and Results. | Structured summary/category/confidence/evidence/next checks on sanitized runs; no silent external data transfer.
+5 | Add explicit opt-in external GenAI provider for current-info questions; preview outbound context. | Provider policy, redaction, error behavior and user consent verified.
+6 | Package dashboard first for Docker/Compose; separate device and assistant services. | Clean clone build, sandbox run, report persistence across restart, health check, backup/restore.
+7 | Implement Android, accessibility, performance and cross-platform suites when runners are ready. | Discovery + representative execution results per platform, with device/tool prerequisites documented.
+
+11. Closure statement
+
+Phase 3 is closed as the delivered local Command Center and Pulse web automation foundation, with operational documentation and an explicit exception register. The closure is scoped: it recognizes the recorded targeted Pulse passes and dashboard smoke check while retaining the two known BDL failures, skipped opt-in checks, pending live LAN/mobile review, and unimplemented Android/performance/AI/evidence/Docker scope. The next phase should begin from this exception/backlog list rather than treating those items as already delivered.
+
+12. Reference files
+
+- HANDOFF.md - chronological session log, tests, fixes, blockers and exact next steps.
+
+- AGENTS.md - repository structure and coding/run conventions.
+
+- dashboard/phase3/README.md - Windows setup, LAN authorization, environment operations and report guidance.
+
+- dashboard/phase3/ecosystem.config.json - projects, suites, commands, estimates, environments and tool mappings.
+
+- playwright.config.ts - browser/project discovery and isolation rules.
+
+- tests/projects/README.md - application suite locations and scoped commands.
+
+- MILESTONE-UPDATE-ECOSYSTEM-THROUGH-2026-11-30.md and MILESTONE-DASHBOARD-UPDATE.md - prior milestone snapshot.
+
+- PULSE-UI-Run-Record.md - redacted paid-order reconnaissance record.
