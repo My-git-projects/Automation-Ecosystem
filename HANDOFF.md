@@ -1,8 +1,17 @@
 # HANDOFF.md — Live Progress & Session State
 
 ## Last Updated
-- **Date:** November 30, 2026
-- **Last Active Agent:** ChatGPT (continued from Claude's Phase 2A handoff)
+- **Date:** December 4, 2026
+- **Last Active Agent:** Codex (dev-p3.1 clean checkout)
+
+## Clean Workspace Switch (2026-12-04)
+- The original `D:\Automation-Ecosystem` Git metadata became unreadable. A clean clone of `dev-p3.1` at commit `5646fbff616358bac3355d5890f7afe0ae2a053d` is available at `D:\Automation-Ecosystem-clean`; its Git integrity check passes.
+- The old folder could not be moved because Windows reported an active file handle. It remains intact; the clean checkout is the working copy for now.
+- Updated `AGENTS.md` to identify the clean checkout as the root. The main batch launcher now resolves its directory from `%~dp0`; the PowerShell launcher and status checker use `$PSScriptRoot`.
+- Copied the existing `node_modules` and `assistant\.venv` into the clean checkout. Updated `shared-state/STATUS.json` and the Desktop shortcuts `Automation-Ecosystem.lnk` and `Automation-Ecosystem Assistant.lnk` to point to the clean checkout.
+- Verification passed: PowerShell parser checks for both launcher scripts, direct Node dependency resolution, assistant dependency imports, shortcut target inspection, and `git fsck --full --no-reflogs`. No application test suite was run.
+- Modified files: `AGENTS.md`, `HANDOFF.md`, `Launch-Automation-Ecosystem.bat`, `Launch-Automation-Ecosystem.ps1`, `check-status.ps1`, `shared-state/STATUS.json`; local-only runtime copy: `node_modules/` and `assistant/.venv/`. Desktop shortcuts were updated outside the repository.
+- Exact next step: open `D:\Automation-Ecosystem-clean` as the Codex workspace, then manually launch the dashboard and assistant shortcuts once. After confirming the clean workspace works, the old folder may be archived or removed once no process holds it open.
 
 ## Phase Summary
 - **Phase 1 (functional automation + analytics dashboard): COMPLETE as of this snapshot.**

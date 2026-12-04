@@ -1,7 +1,7 @@
 # AGENTS.md — Automation Ecosystem Rules
 
 ## 1. Environment & Tooling
-- **Root Directory:** `D:\Automation-Ecosystem`
+- **Root Directory:** `D:\Automation-Ecosystem-clean`
 - **Language & Runner:** TypeScript with Playwright Test (`npx playwright test`)
 - **Web Automation:** Playwright (`page` fixture) + `playwright` MCP for live DOM inspection
 - **Android Automation:** WebdriverIO + Appium (`UiAutomator2` on `http://127.0.0.1:4723`) + `mobile_mcp` for live device inspection

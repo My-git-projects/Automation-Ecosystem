@@ -1,7 +1,7 @@
 param([switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
 
-$Root = 'D:\Automation-Ecosystem'
+$Root = $PSScriptRoot
 $Port = 3000
 $AppiumPort = 4723
 $DashboardUrl = "http://127.0.0.1:$Port"

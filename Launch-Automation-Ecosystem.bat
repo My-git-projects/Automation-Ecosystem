@@ -1,6 +1,6 @@
 @echo off
 setlocal
-set "ROOT=D:\Automation-Ecosystem"
+for %%I in ("%~dp0.") do set "ROOT=%%~fI"
 cd /d "%ROOT%" || goto :ROOT_ERROR
 if not exist "%ROOT%\Launch-Automation-Ecosystem.ps1" goto :ROOT_ERROR
 

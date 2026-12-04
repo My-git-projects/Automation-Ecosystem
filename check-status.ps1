@@ -1,4 +1,4 @@
-﻿$Root = "D:\Automation-Ecosystem"
+$Root = $PSScriptRoot
 $Timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
 
 # 1. Check live running processes (Node/Playwright/Appium/k6)
