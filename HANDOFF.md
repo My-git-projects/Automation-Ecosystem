@@ -11,7 +11,13 @@
 - Copied the existing `node_modules` and `assistant\.venv` into the clean checkout. Updated `shared-state/STATUS.json` and the Desktop shortcuts `Automation-Ecosystem.lnk` and `Automation-Ecosystem Assistant.lnk` to point to the clean checkout.
 - Verification passed: PowerShell parser checks for both launcher scripts, direct Node dependency resolution, assistant dependency imports, shortcut target inspection, and `git fsck --full --no-reflogs`. No application test suite was run.
 - Modified files: `AGENTS.md`, `HANDOFF.md`, `Launch-Automation-Ecosystem.bat`, `Launch-Automation-Ecosystem.ps1`, `check-status.ps1`, `shared-state/STATUS.json`; local-only runtime copy: `node_modules/` and `assistant/.venv/`. Desktop shortcuts were updated outside the repository.
-- Exact next step: open `D:\Automation-Ecosystem-clean` as the Codex workspace, then manually launch the dashboard and assistant shortcuts once. After confirming the clean workspace works, the old folder may be archived or removed once no process holds it open.
+- Exact next step: continue Phase 4 work on `p4`. Do not launch the dashboard or assistant until the user asks.
+
+## Branch Integration (2026-12-04)
+- Created and published `dev` from the tip of `dev-p3.1` (`4bd6a1a`). The merge of `dev-p3.1` into the new branch was already up to date, so no merge commit was needed.
+- Created `p4` from `dev`; `p4` is the active branch and will receive Phase 4 work.
+- No application was launched and no test suite was run, per the user request.
+- Exact next step: begin Phase 4 work on `p4`; keep the dashboard and assistant unlaunched until requested.
 
 ## Phase Summary
 - **Phase 1 (functional automation + analytics dashboard): COMPLETE as of this snapshot.**
