@@ -114,6 +114,10 @@ h2 { font-size: 0.95rem; margin: 1.5rem 0 0.7rem; font-weight: 800; text-transfo
 .small { font-size: 0.85rem; }
 .hidden { display: none !important; }
 
+/* Day/night toggle (p5c) */
+.theme-toggle svg { width: 16px; height: 16px; }
+.login-theme-row { display: flex; justify-content: flex-end; margin: -0.4rem 0 0.4rem; }
+
 .card {
   background: var(--card);
   border: 2px solid var(--ink);

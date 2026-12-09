@@ -167,6 +167,8 @@ func (a *App) routes() http.Handler {
 
 var publicStaticPaths = map[string]bool{
 	"/login.html": true, "/login.css": true, "/styles.css": true, "/favicon.ico": true,
+	"/login-day.css": true, "/login-night.css": true,
+	"/styles-day.css": true, "/styles-night.css": true,
 }
 
 var mustChangeAllowedPaths = map[string]bool{
@@ -266,8 +268,14 @@ func (a *App) handleStatic(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/", "/index.html":
 		name = "index.html"
-	case "/login.html", "/login.css", "/styles.css", "/app.js":
+	case "/login.html", "/app.js",
+		"/login-day.css", "/login-night.css",
+		"/styles-day.css", "/styles-night.css":
 		name = strings.TrimPrefix(r.URL.Path, "/")
+	case "/login.css": // legacy alias → day (neo-brutalist) login theme
+		name = "login-day.css"
+	case "/styles.css": // legacy alias → day (neo-brutalist) theme
+		name = "styles-day.css"
 	default:
 		http.NotFound(w, r)
 		return

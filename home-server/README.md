@@ -23,6 +23,11 @@ Design decisions (from the planning session):
 - **Storage is the internal HDD only.** No external backup — accepted risk;
   mitigations are the trash bin, disk-full guards, SMART checks, and keeping
   originals on phones for anything precious.
+- **Day/night themes (p5c):** the ☾/☀ toggle in the title bar (and on the
+  login card) switches between **day = neo-brutalist** (`styles-day.css`) and
+  **night = glassmorphism** (`styles-night.css`). First visit follows the
+  device's `prefers-color-scheme`; the choice then persists per browser in
+  `localStorage["home-theme"]`.
 
 ---
 

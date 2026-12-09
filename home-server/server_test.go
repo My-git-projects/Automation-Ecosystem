@@ -476,6 +476,37 @@ func TestLinksStatusAndLockout(t *testing.T) {
 	}
 }
 
+func TestThemeStylesheetsServed(t *testing.T) {
+	e := newTestEnv(t)
+	// Both themes are public static (login page needs its theme before sign-in).
+	for path, marker := range map[string]string{
+		"/styles-day.css":    "neo-brutalist",
+		"/styles-night.css":  "glassmorphism",
+		"/login-day.css":     "neo-brutalist",
+		"/login-night.css":   "glass",
+		"/styles.css":        "neo-brutalist", // legacy alias → day
+		"/login.css":         "neo-brutalist", // legacy alias → day
+	} {
+		r := e.req(t, "GET", path, nil, "")
+		if r.status != 200 {
+			t.Fatalf("%s must serve 200 unauthenticated, got %d", path, r.status)
+		}
+		if !strings.Contains(string(r.raw), marker) {
+			t.Errorf("%s must contain marker %q", path, marker)
+		}
+	}
+	// Index wires the toggle + theme bootstrap.
+	idx := e.req(t, "GET", "/", map[string]any{}, "")
+	_ = idx // browsers get a login redirect unauthenticated; authenticated check below
+	e.seed(t, "themeadmin", "admin", "Admin1!", false)
+	cookie := e.mustLogin(t, "themeadmin", "Admin1!")
+	r := e.req(t, "GET", "/", nil, cookie)
+	if r.status != 200 || !strings.Contains(string(r.raw), "themeToggle") ||
+		!strings.Contains(string(r.raw), "home-theme") {
+		t.Fatalf("index must contain the theme toggle + bootstrap, got %d", r.status)
+	}
+}
+
 func TestDeleteUserArchivesPersonalFolder(t *testing.T) {
 	e := newTestEnv(t)
 	e.seed(t, "admin1", "admin", "Admin1!", false)

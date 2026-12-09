@@ -2,7 +2,15 @@
 
 ## Last Updated
 - **Date:** December 9, 2026
-- **Last Active Agent:** OpenCode (home-server p5b neo-brutalist UI + UAT)
+- **Last Active Agent:** OpenCode (home-server p5c day/night toggle UI + UAT)
+
+## Home Server p5c — Day/Night Theme Toggle (Brutalist Day / Glass Night) + UAT Restarted (2026-12-10)
+
+- Branch ops: `p5b` verified clean and already pushed (`205e588`, upstream set), then `p5c` created from it. Both confirmation designs now ship in one binary: **day = neo-brutalist** (`public/styles-day.css` + `login-day.css`, from `p5b`) and **night = glassmorphism** (`public/styles-night.css` + `login-night.css`, restored from `p5a` @ `a851afc` with the `p5b` fixes ported: `.portal-cols > * { min-width: 0 }`; tile-colour rule was already in `p5a`). Old `styles.css`/`login.css` removed; server keeps them as day aliases.
+- Toggle mechanics: inline `<head>` script in `index.html`/`login.html` picks the theme **before first paint** — `localStorage["home-theme"]` if set, else `prefers-color-scheme` (dark→night, light→day) — and `document.write`s the right `<link id="themeStylesheet">`; sun/moon button in the app title bar (next to Logout, all screens share the shell) and on the Login card swaps the href, sets `data-theme`/`aria-pressed`, persists to `localStorage` (per browser/device). `main.go` static whitelist + aliases updated (`/styles.css`→day, `/login.css`→day); all four theme sheets allowlisted pre-login. Behaviour/endpoints/permissions unchanged; dual full stylesheets chosen deliberately over a variables refactor for the design-confirmation trial (delete the losing sheet if one theme is dropped).
+- Verification: `node --check` OK; full `build.ps1` (`go vet` clean, `go test ./...` pass incl. new `TestThemeStylesheetsServed` covering all 4 sheets + aliases + toggle markup); UAT theme driver (outside repo) asserted programmatically — light first-visit → `day`/`login-day.css`, toggle click → `night` + stored pref, reload persists night, dark first-visit → `night`/`login-night.css`, night file menu opens, phone overflow 0, **zero errors**; screenshots `%TEMP%\home-uat\screenshots-p5c\` (01 login day, 02 portal day, 03 portal night after toggle, 04 night files+menu, 05 login night, 06 portal night default, 07 phone day) visually reviewed — both themes match their references, toggle icon visible in the title bar (moon in day, sun in night).
+- **UAT restarted on the `p5c` binary** (same `%TEMP%\home-uat` data/accounts, port 18080; log `server-out-p5c.log`): http://127.0.0.1:18080 and http://192.168.10.8:18080 — flip the ☾/☀ button in the title bar (or login card) to compare modes live; choice sticks per browser. Ecosystem tile offline until main-PC dashboard runs on :3000.
+- Exact next step: user UAT-confirms day/night behaviour and picks any final tweaks on `p5c`; then freeze design, commit/push `p5c` (this entry ships in that commit), and proceed to Centrino deployment per `home-server/README.md` — no deployment before design confirmation.
 
 ## Home Server p5b — Neo-Brutalist Restrained UI (Alternate Design for Confirmation) + UAT Restarted (2026-12-09)
 

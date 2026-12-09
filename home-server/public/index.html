@@ -4,7 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Home Server</title>
-<link rel="stylesheet" href="/styles.css">
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('home-theme'); } catch (e) {}
+  if (t !== 'day' && t !== 'night') {
+    t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'night' : 'day';
+  }
+  document.documentElement.setAttribute('data-theme', t);
+  window.__homeTheme = t;
+  document.write('<link id="themeStylesheet" rel="stylesheet" href="/styles-' + t + '.css">');
+})();
+</script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏠</text></svg>">
 </head>
 <body>
@@ -23,6 +34,7 @@
     <span class="who" id="chipUser">…</span>
     <span class="role" id="chipRole"></span>
   </span>
+  <button type="button" class="btn small-btn theme-toggle" id="themeToggle" aria-pressed="false" aria-label="Switch to night mode" title="Switch to night mode"></button>
   <button type="button" class="btn small-btn" id="logoutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.3 6.4a8 8 0 1 0 11.4 0"/></svg>Logout</button>
 </header>
 

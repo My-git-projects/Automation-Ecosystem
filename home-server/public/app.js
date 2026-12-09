@@ -25,6 +25,36 @@
   var contentUrl = function (p) { return '/api/files/content?path=' + encodeURIComponent(p); };
   var thumbUrl = function (p, size) { return '/api/files/thumb?path=' + encodeURIComponent(p) + '&size=' + (size || 'thumb'); };
 
+  /* Day (neo-brutalist) / night (glass) theme toggle — choice persists
+     per browser in localStorage; first visit follows prefers-color-scheme
+     (handled by the inline head script setting window.__homeTheme). */
+  var SUN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  var MOON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  function applyTheme(t, persist) {
+    document.documentElement.setAttribute('data-theme', t);
+    var link = document.getElementById('themeStylesheet');
+    if (link) link.href = '/styles-' + t + '.css';
+    if (persist) { try { localStorage.setItem('home-theme', t); } catch (e) {} }
+    var btn = document.getElementById('themeToggle');
+    if (btn) {
+      var night = t === 'night';
+      btn.innerHTML = night ? SUN_SVG : MOON_SVG;
+      btn.setAttribute('aria-pressed', night ? 'true' : 'false');
+      var label = night ? 'Switch to day mode' : 'Switch to night mode';
+      btn.setAttribute('aria-label', label);
+      btn.title = label;
+    }
+    window.__homeTheme = t;
+  }
+  (function initThemeToggle() {
+    var btn = document.getElementById('themeToggle');
+    if (!btn) return;
+    applyTheme(window.__homeTheme === 'night' ? 'night' : 'day', false);
+    btn.addEventListener('click', function () {
+      applyTheme(window.__homeTheme === 'night' ? 'day' : 'night', true);
+    });
+  })();
+
   var toastTimer = null;
   function toast(msg, isError) {
     var t = $('toast');

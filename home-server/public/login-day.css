@@ -19,6 +19,10 @@ body {
 .small { font-size: 0.85rem; }
 .hidden { display: none !important; }
 
+/* Day/night toggle (p5c) */
+.theme-toggle svg { width: 16px; height: 16px; }
+.login-theme-row { display: flex; justify-content: flex-end; margin: -0.4rem 0 0.4rem; }
+
 .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
 .login-card {
   background: #fff; border: 2.5px solid var(--ink); border-radius: 20px;
