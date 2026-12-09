@@ -1,7 +1,7 @@
 {
   "project": "D:\\Automation-Ecosystem-clean",
-  "active_agent": "ChatGPT",
-  "phase": "Phase 3 on p3: LAN phone access and launcher checkpoint complete; environment isolation, mobile live monitor, phone run trigger and shared run lock implemented (2026-12-01)",
+  "active_agent": "OpenCode",
+  "phase": "Phase 4 on p4: failure-screenshot pipeline verified live 2026-12-09 (34cd9b8 unpushed); login front door Stages 1-3 complete, launcher fixed, gate LIVE on port 3000 via launcher (user sign-in pending)",
   "quota_tracker": {
     "claude_messages_used_this_window": 0,
     "chatgpt_messages_used_today": 271,
@@ -21,7 +21,7 @@
       "To watch browser automation live, enable Playwright headed mode (--headed) in the selected suite; the current runner uses Playwright defaults (headless)",
       "Implement and run the approved paid-flow Pulse Admin UI Playwright spec; Order B/on-account was skipped and is unverified",
       "Implement and run the paid-only Pulse UI spec; current runner safely stops until spec file exists",
-      "Review dashboard tab switching and project filtering on desktop and phone; verify the 10-row Results paging and a run with screenshot evidence."
+      "Review dashboard tab switching and project filtering on desktop and phone; verify the 10-row Results paging."
     ],
     "passed": [
       "Phase 2B follow-up: server startup and /api/health returned successfully on dev-p2",
@@ -140,7 +140,15 @@
       "Commit preparation: normalized trailing whitespace in Pulse UI run documentation",
       "Push: dev-p3.1 commit 6b68460 was pushed to origin; latest result workbooks reviewed",
       "Pulse auth workbook 2026-12-02 16:58:56: 7/7 passing; no issues reported",
-      "Dashboard navigation update: Node syntax check and git diff whitespace check passed; browser test not run."
+      "Dashboard navigation update: Node syntax check and git diff whitespace check passed; browser test not run.",
+      "2026-12-09 live failure-screenshot verification (run-20261209-163036-ccf7, automation-ecosystem/web-functional, temporary deliberate-failure Chromium spec deleted after use): run failed as designed (1 passed / 1 failed structured). The Live Monitor snapshot carried evidence while still running and the browser Monitor card rendered the thumbnail (1280x720, state Running); the Results inspector rendered the same /reports URL (1280x720); served PNG bytes hash-match disk (sha256 4ae629fb62e869222d5f0fed28ec179067bfbba20b0349d133c72416d640cd56); Excel report automation-ecosystem_report_2026-12-09_11-00-53.xlsx Evidence sheet embeds the byte-identical PNG (xl/media/image1.png)",
+      "2026-12-09 dependency repair: single corrupted file node_modules/exceljs/lib/xlsx/xform/table/table-style-info-xform.js (binary garbage, 1080 bytes) restored from upstream exceljs@4.4.0; require('exceljs'), runner.js and excel-reporter.js load OK again. The long-running port-3000 dashboard predates commit 34cd9b8 and must be restarted to expose Monitor evidence.",
+      "2026-12-09 login front door Stage 1 + special-char fix: standalone dashboard/phase3/public/login.html+login.css (Command Center tokens/logo); special characters allowlisted to !@#$%^&* only (e.g. ; - _ . space rejected client-side), username >=5, password >=6 with number+special, case-sensitive",
+      "2026-12-09 login front door Stage 2: dashboard/phase3/server/auth.js (scrypt hashes, CLI create-user/set-password/list-users, POST /api/auth/login|logout, GET /api/auth/me, 12h HttpOnly cookie, 5-attempt lockout) mounted in server.js with gate OFF; ephemeral 18-check driver passed (incl. lockout bug found+fixed, CLI plaintext-free store check); real data/auth not yet created",
+      "2026-12-09 login front door Stage 3 gate: requireAuth in server/auth.js wired in server.js (login allowlist; 302-to-login for pages, 401 AUTH_REQUIRED for API/reports/SSE; expired sessions renew mid-run via runner.isRunning(), never for tampered tokens; DASHBOARD_AUTH_DISABLED=1 bypass); login next-redirect + already-authenticated bounce; topbar user chip + Logout; app.js 401 interceptor suppressed while a run is live. Verified ephemeral: gate harness 14/14, sanitizeNext 8/8, real-server E2E 23/23, dashboard screenshot reviewed. Real admin exists (user CLI); gate NOT live until port-3000 restart",
+      "2026-12-09 launcher gate fix: root cause was launcher readiness probe hitting gated /api/config (401 -> null -> 30s throw -> finally killed its own dashboard = connection refused). Added allowlisted GET /api/health {ok,gate:true,environment} (server.js+auth.js), launcher probes health + requires gate:true for reuse + opens /login.html; login.html distinct file:/404 messages; Desktop 'Automation Ecosystem Login.url' shortcut created. Verified ephemeral + live launcher run: health gate:true, /api/config 401, login POST 401 JSON, launcher left running with gate live on port 3000 (dashboard PID 27964)",
+      "2026-12-09 topbar responsive alignment (styles.css only): tablet-landscape uniform 2.6rem row + pills own row; <=900px explicit grid two rows at uniform 44px; <=560px three flex rows keeping project select usable; <=430px seg wrap fixes pre-existing 9px overflow at 320px. Verified headless at 1280/1024/834/768/430/390/360/320: row alignment, uniform heights, no h-overflow, zero page errors; desktop unchanged",
+      "2026-12-09 topbar v2 (user-specified): phone rows = logo+name/logout, test-live+project, refresh+pills (forced flex breaks, dot-chip hidden<=560px); tablet logout+refresh same plane; greeting 'Good evening, admin.' via state.user; uniform control heights all breakpoints incl desktop; power-icon Logout red only >1100px; short project labels <=560px (Pulse Admin/BDL Fleet/Automation Eco) full above. Verified 8 widths geometry+screenshots all pass"
     ],
     "failed": [
       "Last recorded run: web-functional/smoke-check.spec.ts (example.com heading) failed on chromium, firefox (assertion) and webkit (SSL certificate error)",
@@ -185,16 +193,16 @@
       "Reserve 192.168.10.8 for Wi-Fi MAC B4:0E:DE:98:44:C3 in router DHCP, reconnect, restart dashboard, and verify iPhone Chrome opens plain LAN URL without key prompt",
       "Pulse UI order-flow spec is under tests/projects/pulse-admin-press2india/web-functional and is isolated by the pulse-admin Playwright project; use projects/pulse-admin-press2india/scripts/run-tests.ps1",
       "Correct ManageOrdersPage.goto readiness locator, wallet minimum deposit test data, sales-return serviceType enum, and pending return approval check; rerun focused suites",
-      "Review dashboard tab switching and project filtering on desktop and phone; verify the 10-row Results paging and a run with screenshot evidence."
+      "Review dashboard tab switching and project filtering on desktop and phone; verify the 10-row Results paging."
     ]
   },
   "dashboard": {
-    "status": "Pulse Admin UI recon complete for one paid staging order; UI map saved; no automated UI spec created yet; Order B skipped",
+    "status": "Login gate live on port 3000 (launcher readiness fixed via /api/health; user sign-in pending); topbar aligned phone/tablet + v2 user-specified stacking (greeting shows username, red Logout >1100px, short project labels) 2026-12-09; failure-screenshot pipeline verified live 2026-12-09 (see HANDOFF.md)",
     "created_by": "Claude (filesystem MCP only)",
     "url": "http://127.0.0.1:3000 (LAN link printed by npm run dashboard:lan or Launch-Automation-Ecosystem.bat)",
     "history": "dashboard/data/history.json (enriched sample data; real runs appended, capped at 100)",
     "update_script": "scripts/update-dashboard.js normalizes Playwright results with project, module, method, data, attempt, concern, and masked error metadata",
-    "next": "Review PULSE-UI-MAP.md, then implement page objects and a paid-flow spec; list tests without overwriting the latest report and run the spec"
+    "next": "Sign in as admin in the browser opened by the launcher (gate live on port 3000), verify the phone LAN flow (device key then login); commit and push p4 when ready"
   },
   "lastRun": {
     "updatedAt": "2026-11-29T13:57:30.368Z",

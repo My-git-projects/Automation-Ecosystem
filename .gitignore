@@ -26,3 +26,6 @@ shared-state/.dashboard-run.lock
 # Local MCP captures and intake drops are working artifacts, not project sources
 /.playwright-mcp/
 /_inbox/
+
+# Login auth store (scrypt password hashes + session secret); keep local only
+/dashboard/phase3/data/auth/

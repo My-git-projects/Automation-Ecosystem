@@ -63,6 +63,7 @@
           <ellipse cx="20" cy="22" rx="12.5" ry="5" fill="none" stroke="#5FD3C4" stroke-width="1.3" transform="rotate(32 20 22)"/>
           <circle cx="20" cy="22" r="2.6" fill="currentColor"/>
         </svg>
+        <span class="brand-text"><strong>Automation Ecosystem</strong><span>Command Center</span></span>
       </a>
       <div class="clock-block" aria-live="off">
         <div><strong id="hdr-greet">Hello</strong><strong id="hdr-time"></strong></div>
@@ -75,6 +76,8 @@
         <button type="button" class="env-btn" data-env="dev">Test</button>
         <button type="button" class="env-btn" data-env="prod">Live</button>
       </div>
+      <span class="pill info auth-chip" id="auth-chip" title="Signed-in user" hidden><span class="dot"></span><span class="auth-user" id="auth-user"></span></span>
+      <button type="button" class="auth-logout-btn" id="btn-logout" title="Sign out" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.5a8 8 0 1 0 11.4 0"/></svg>Logout</button>
       <button class="ghost-accent" id="btn-refresh" title="Reload data">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>Refresh</span>

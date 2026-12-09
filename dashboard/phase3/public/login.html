@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B1322">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%279%27 fill=%27%230B1322%27/%3E%3Cpath d=%27M20 7 L33 30 H7 Z%27 fill=%27none%27 stroke=%27%235CA8FF%27 stroke-width=%272.4%27 stroke-linejoin=%27round%27/%3E%3Ccircle cx=%2720%27 cy=%2722%27 r=%273.2%27 fill=%27%235FD3C4%27/%3E%3C/svg%3E">
+  <title>Sign in · Automation Ecosystem Command Center</title>
+  <!-- Sign-in front door. Reuses the Command Center design tokens/components
+       from styles.css; login.css adds only login layout. Posts to
+       /api/auth/login (server/auth.js); the access gate arrives in Stage 3. -->
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="login.css">
+</head>
+<body class="login-page">
+  <main class="login-wrap">
+    <section class="card login-card" id="login-card" aria-labelledby="login-title">
+      <div class="login-brand">
+        <!-- Same mark + wordmark stack as the Command Center sidebar (index.html) -->
+        <svg class="login-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M20 5 L35 31 H5 Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          <ellipse cx="20" cy="22" rx="12.5" ry="5" fill="none" stroke="#7FB7F2" stroke-width="1.3" transform="rotate(-32 20 22)"/>
+          <ellipse cx="20" cy="22" rx="12.5" ry="5" fill="none" stroke="#5FD3C4" stroke-width="1.3" transform="rotate(32 20 22)"/>
+          <circle cx="20" cy="22" r="2.6" fill="currentColor"/>
+        </svg>
+        <div class="login-brand-text">
+          <strong>Automation Ecosystem</strong>
+          <span>Command Center</span>
+        </div>
+      </div>
+
+      <h1 id="login-title">Welcome back</h1>
+      <p class="login-sub">Sign in to access the Command Center.</p>
+
+      <div class="login-msg" id="login-msg" role="alert" hidden></div>
+
+      <!-- novalidate: Stage 1 validates in script so the rule messages and
+           checklist behave identically once the backend check lands. -->
+      <form id="login-form" method="post" action="#" novalidate>
+        <div class="login-field">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" autocomplete="username"
+                 placeholder="Enter your username" required minlength="5"
+                 aria-describedby="login-rules">
+        </div>
+
+        <div class="login-field">
+          <label for="password">Password</label>
+          <div class="login-pass-wrap">
+            <input type="password" id="password" name="password" autocomplete="current-password"
+                   placeholder="Enter your password" required minlength="6"
+                   aria-describedby="login-rules caps-hint">
+            <button type="button" class="login-eye" id="toggle-password"
+                    aria-label="Show password" aria-pressed="false">
+              <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="eye-shut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M3 3l18 18"/><path d="M10.6 5.9A9.8 9.8 0 0 1 12 5c6 0 9.5 7 9.5 7a17.6 17.6 0 0 1-2.2 3.1M6.6 6.9A16.9 16.9 0 0 0 2.5 12S6 19 12 19c1.2 0 2.3-.3 3.3-.7"/></svg>
+            </button>
+          </div>
+          <p class="caps-hint" id="caps-hint" hidden>Caps Lock is on — passwords are case-sensitive.</p>
+        </div>
+
+        <ul class="login-rules" id="login-rules" aria-label="Sign-in requirements">
+          <li data-rule="username">
+            <span class="rule-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span>
+            Username at least 5 characters
+          </li>
+          <li data-rule="length">
+            <span class="rule-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span>
+            Password at least 6 characters
+          </li>
+          <li data-rule="number">
+            <span class="rule-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span>
+            One number
+          </li>
+          <li data-rule="special">
+            <span class="rule-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span>
+            One special character <span class="mono">!@#$%^&amp;*</span>
+          </li>
+        </ul>
+        <p class="rules-status" id="rules-status" aria-live="polite"></p>
+
+        <button type="submit" class="primary login-submit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.2" r="1.4" fill="currentColor" stroke="none"/></svg>
+          <span class="login-submit-label">Sign In</span>
+        </button>
+      </form>
+
+      <p class="login-foot">Authorized personnel only</p>
+    </section>
+  </main>
+
+  <script>
+    'use strict';
+    /* Client-side validation mirrors the server rules in server/auth.js
+       (the server re-validates everything). Password comparison is
+       case-sensitive by construction: values are never lower-cased. */
+    const form = document.getElementById('login-form');
+    const card = document.getElementById('login-card');
+    const msg = document.getElementById('login-msg');
+    const status = document.getElementById('rules-status');
+    const userEl = document.getElementById('username');
+    const passEl = document.getElementById('password');
+    const capsHint = document.getElementById('caps-hint');
+    const rules = {
+      username: document.querySelector('[data-rule="username"]'),
+      length: document.querySelector('[data-rule="length"]'),
+      number: document.querySelector('[data-rule="number"]'),
+      special: document.querySelector('[data-rule="special"]'),
+    };
+    /* Allowlist only: the sole permitted special characters are !@#$%^&*.
+       Any other symbol (e.g. ; - _ . space) is rejected even alongside a
+       valid special. Mirrored server-side in server/auth.js. */
+    const SPECIAL = /[!@#$%^&*]/;
+    const CHARSET = /^[A-Za-z0-9!@#$%^&*]*$/;
+
+    function evaluate() {
+      const u = userEl.value.trim();
+      const p = passEl.value; // never trimmed or case-folded
+      const charsetOk = CHARSET.test(p);
+      const state = {
+        username: u.length >= 5,
+        length: p.length >= 6,
+        number: /\d/.test(p),
+        special: charsetOk && SPECIAL.test(p),
+      };
+      for (const key of Object.keys(state)) rules[key].classList.toggle('met', state[key]);
+      const all = charsetOk && Object.values(state).every(Boolean);
+      status.textContent = all ? 'All requirements met.' : '';
+      return { state, all, charsetOk };
+    }
+
+    /* Mirror of sanitizeNext in server/auth.js: same-origin paths only. */
+    function sanitizeNext(raw) {
+      if (typeof raw !== 'string' || !raw) return '/';
+      let v = raw;
+      try { v = decodeURIComponent(v); } catch { return '/'; }
+      if (!v.startsWith('/') || v.startsWith('//') || v.startsWith('/\\')) return '/';
+      if (/[\r\n\t ]/.test(v)) return '/';
+      if (v.startsWith('/login')) return '/';
+      return v.length > 512 ? '/' : v;
+    }
+    const postLoginTarget = () => sanitizeNext(new URLSearchParams(location.search).get('next'));
+
+    function showMsg(text, kind) {
+      msg.textContent = text;
+      msg.className = `login-msg ${kind}`;
+      msg.hidden = false;
+    }
+
+    function shake() {
+      card.classList.remove('shake');
+      void card.offsetWidth; // restart the animation
+      card.classList.add('shake');
+    }
+
+    userEl.addEventListener('input', () => { evaluate(); msg.hidden = true; });
+    passEl.addEventListener('input', () => { evaluate(); msg.hidden = true; });
+    passEl.addEventListener('keyup', (e) => {
+      if (e.getModifierState) capsHint.hidden = !e.getModifierState('CapsLock');
+    });
+    passEl.addEventListener('blur', () => { capsHint.hidden = true; });
+
+    document.getElementById('toggle-password').addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      const show = passEl.type === 'password';
+      passEl.type = show ? 'text' : 'password';
+      btn.setAttribute('aria-pressed', String(show));
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      btn.querySelector('.eye-open').hidden = show;
+      btn.querySelector('.eye-shut').hidden = !show;
+      passEl.focus();
+    });
+
+    const submitBtn = form.querySelector('.login-submit');
+    const submitLabel = form.querySelector('.login-submit-label');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { state, all, charsetOk } = evaluate();
+      if (!all) {
+        const first = !state.username ? 'Username must be at least 5 characters.'
+          : !state.length ? 'Password must be at least 6 characters.'
+          : !charsetOk ? 'Password may only contain letters, numbers, and the special characters !@#$%^&*.'
+          : !state.number ? 'Password must contain at least one number.'
+          : 'Password must contain at least one special character (!@#$%^&*).';
+        showMsg(first, 'error');
+        shake();
+        (!state.username ? userEl : passEl).focus();
+        return;
+      }
+      submitBtn.disabled = true;
+      submitLabel.textContent = 'Signing in…';
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ username: userEl.value.trim(), password: passEl.value }),
+        });
+        let data = null;
+        try { data = await res.json(); } catch { /* non-JSON error page */ }
+        if (res.ok) {
+          showMsg('Signed in — redirecting…', 'info');
+          passEl.value = '';
+          evaluate();
+          setTimeout(() => location.replace(postLoginTarget()), 250);
+        } else {
+          showMsg(res.status === 404
+            ? 'Sign-in endpoint not found (404) — the server on port 3000 is stale or static-only. Restart it via Launch-Automation-Ecosystem.bat.'
+            : (data && data.error) || 'Invalid username or password.', 'error');
+          shake();
+          passEl.focus();
+        }
+      } catch {
+        showMsg(location.protocol === 'file:'
+          ? 'This page was opened as a local file. Open http://127.0.0.1:3000/login.html instead.'
+          : 'Cannot reach the sign-in server — is the dashboard running on port 3000? Start it via Launch-Automation-Ecosystem.bat.', 'error');
+        shake();
+      } finally {
+        submitBtn.disabled = false;
+        submitLabel.textContent = 'Sign In';
+      }
+    });
+
+    evaluate();
+
+    /* Already signed in? Skip the form entirely (the server renews an
+       expired session here while a run is in progress). */
+    (async () => {
+      try {
+        const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
+        if (r.ok) location.replace(postLoginTarget());
+      } catch { /* local file or server down: stay on the form */ }
+    })();
+  </script>
+</body>
+</html>

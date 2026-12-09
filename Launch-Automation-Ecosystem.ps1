@@ -5,7 +5,10 @@ $Root = $PSScriptRoot
 $Port = 3000
 $AppiumPort = 4723
 $DashboardUrl = "http://127.0.0.1:$Port"
-$ConfigUrl = "$DashboardUrl/api/config"
+$LoginUrl = "$DashboardUrl/login.html"
+# Unauthenticated readiness probe: /api/config now returns 401 behind the
+# login gate, so probe /api/health (allowlisted) instead.
+$ConfigUrl = "$DashboardUrl/api/health"
 $AppiumUrl = "http://127.0.0.1:$AppiumPort/status"
 
 $JobSource = @'
@@ -158,10 +161,10 @@ try {
     }
 
     $existing = Get-DashboardConfig
-    if ($existing -and $existing.environment.name -eq 'dev') {
+    if ($existing -and $existing.environment.name -eq 'dev' -and $existing.gate) {
         Write-Host "Reusing existing dev dashboard at $DashboardUrl (not owned by this launcher)."
     } elseif (Test-TcpPort $Port) {
-        throw "Port $Port is occupied by another service or environment. It was left untouched; stop that service and retry."
+        throw "Port $Port is occupied by a service that is not a current gated dashboard (possibly an older pre-gate instance). It was left untouched; stop that process and relaunch."
     } else {
         $serverJs = Join-Path $Root 'dashboard/phase3/server/server.js'
         $dashboardPid = $job.Start($node, ('"' + $serverJs + '"'), $Root)
@@ -176,8 +179,8 @@ try {
         if (-not $ready) { throw 'Dashboard did not become ready within 30 seconds.' }
     }
 
-    Write-Host "Dashboard: $DashboardUrl"
-    Start-Process $DashboardUrl
+    Write-Host "Dashboard login: $LoginUrl"
+    Start-Process $LoginUrl
     Write-Host ''
     Write-Host 'Playwright and k6 are command-run tools, not idle servers. Dashboard-triggered test processes run inside this launcher cleanup group.'
     Write-Host 'Press Q or Ctrl+C, or close this launcher window, to stop services and test processes started by this launcher.'

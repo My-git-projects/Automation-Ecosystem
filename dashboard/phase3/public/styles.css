@@ -150,6 +150,18 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .primary { background: var(--indigo-strong); border-color: var(--indigo-strong); color: #fff; font-weight: 600; }
 .primary:hover:not(:disabled) { background: #4C97FF; border-color: #4C97FF; box-shadow: 0 8px 22px rgba(47, 128, 255, 0.38); }
 .ghost-accent:hover:not(:disabled) { background: #17315C; border-color: var(--indigo-strong); box-shadow: 0 6px 18px rgba(47, 128, 255, 0.22); }
+/* sign-in user chip + logout (login gate, Stage 3); every topbar control
+   shares one height per breakpoint (2.6rem here, 44px on small screens) */
+.env-switch { height: 2.6rem; }
+.env-btn { height: 100%; }
+.auth-chip { height: 2.6rem; }
+.auth-user { font-weight: 700; color: var(--ink-2); max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auth-logout-btn { height: 2.6rem; min-height: 2.6rem; padding: 0.3rem 0.8rem; font-size: 0.85rem; font-weight: 700; }
+@media (min-width: 1101px) { /* red logout on large screens only */
+  .auth-logout-btn { color: var(--rose); border-color: rgba(248, 113, 133, 0.45); }
+  .auth-logout-btn:hover:not(:disabled) { background: rgba(248, 113, 133, 0.12); border-color: var(--rose); color: #FDA4AF; }
+}
+@media (max-width: 640px) { .auth-user { display: none; } }
 #btn-refresh:hover:not(:disabled) svg { transform: rotate(90deg); }
 .danger { color: var(--rose); border-color: rgba(251, 113, 133, 0.45); background: rgba(251, 113, 133, 0.06); font-weight: 600; }
 .danger:hover:not(:disabled) { background: rgba(251, 113, 133, 0.14); border-color: var(--rose); box-shadow: 0 6px 18px rgba(248, 113, 113, 0.22); }
@@ -599,6 +611,15 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 @media (max-width: 1100px) {
   .topbar, main { padding-left: 1.25rem; padding-right: 1.25rem; }
   .clock-block { display: none; }
+  /* tablet: one controls row + pills on their own row, all controls 2.6rem */
+  .topbar { gap: 0.7rem; }
+  .hdr-project span { display: none; }
+  .hdr-project select { width: 170px; height: 2.6rem; }
+  .env-switch { height: 2.6rem; }
+  .env-btn { height: 100%; }
+  .auth-chip { height: 2.6rem; }
+  .auth-logout-btn { height: 2.6rem; }
+  .pills { width: 100%; justify-content: flex-start; }
   .sidebar { width: 184px; }
   .hero { grid-template-columns: 1fr minmax(280px, 380px); gap: 1.5rem; }
   .outcomes { grid-template-columns: repeat(2, 1fr); }
@@ -612,18 +633,31 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .bottom-nav { display: flex; }
   .brand-compact { display: flex; flex: none; }
   .brand-compact .mark { width: 30px; height: 30px; }
-  .topbar { padding: 0.55rem 1rem; gap: 0.55rem; }
+  .brand-compact .brand-text { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+  .brand-compact .brand-text strong { font-family: var(--font-display); font-size: 0.95rem; font-weight: 700; white-space: nowrap; }
+  .brand-compact .brand-text span { display: none; }
+  /* two-row topbar via explicit grid placement (flex wrapping was ragged):
+     row 1 logo/project/env, row 2 pills/chip/logout/refresh; every control
+     shares one 44px height so rows line up exactly */
+  .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto auto; align-items: center; padding: 0.55rem 1rem; gap: 0.55rem; }
+  .topbar .brand-compact { grid-column: 1; grid-row: 1; }
+  .topbar .env-switch { grid-column: 3; grid-row: 1; height: 2.75rem; }
+  .topbar .env-btn { height: 100%; min-height: 0; }
+  .topbar .auth-chip { grid-column: 4; grid-row: 2; height: 2.75rem; }
+  .topbar .auth-logout-btn { grid-column: 5; grid-row: 2; height: 2.75rem; min-height: 2.75rem; }
+  .topbar #btn-refresh { grid-column: 6; grid-row: 2; height: 2.75rem; min-height: 2.75rem; }
   main { padding-top: 1.75rem; }
   .hero, .split-wide, .split, .grid-2, .runner-grid, .monitor-grid { grid-template-columns: 1fr; }
   .hero { gap: 1.25rem; align-items: stretch; }
   .display { font-size: 2.3rem; }
-  .hdr-project { flex: 1 1 130px; min-width: 115px; margin-left: 0; }
+  .topbar .hdr-project { grid-column: 2; grid-row: 1; min-width: 0; margin-left: 0; }
   .hdr-project span { display: none; }
-  .hdr-project select { width: 100%; min-width: 0; height: 2.5rem; }
+  .topbar .hdr-project select { width: 100%; min-width: 0; height: 2.75rem; }
   .focus-grid { grid-template-columns: 1fr; }
-  .seg { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .seg { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; min-width: 0; }
+  .focus-grid .f { min-width: 0; }
   .segmented { grid-template-columns: repeat(2, 1fr); }
-  .pills { width: 100%; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .topbar .pills { grid-column: 1 / 4; grid-row: 2; min-width: 0; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .pills .pill-k { display: none; }
   .console .ln { grid-template-columns: 3.4rem 1fr; }
   .console .ts, .console .src { display: none; }
@@ -646,12 +680,25 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .o-num { font-size: 1.9rem; }
   .ghost-accent span { display: none; }
   .topbar { min-height: 62px; padding: 0.5rem 0.85rem; gap: 0.45rem; }
+  /* phones: row 1 logo+name · logout, row 2 test/live · project,
+     row 3 refresh · connected-server pills (spacer pseudos force the breaks;
+     the dot-only user chip hides here — the greeting shows the username) */
+  .topbar { display: flex; flex-wrap: wrap; }
+  .topbar .brand-compact { order: 1; }
+  .topbar .auth-chip { display: none; }
+  .topbar .auth-logout-btn { order: 3; margin-left: auto; }
+  .topbar::before { content: ""; order: 4; flex: 1 1 100%; height: 0; }
+  .topbar .env-switch { order: 5; }
+  .topbar .hdr-project { order: 6; flex: 1 1 120px; }
+  .topbar::after { content: ""; order: 7; flex: 1 1 100%; height: 0; }
+  .topbar #btn-refresh { order: 8; }
+  .topbar .pills { order: 9; flex: 1 1 0%; min-width: 0; }
   .brand { margin-right: 0; flex: none; gap: 0.45rem; }
   .mark { width: 30px; height: 30px; }
-  .hdr-project { flex: 1 1 110px; min-width: 105px; }
-  .hdr-project select { width: 100%; height: 2.4rem; padding: 0 0.55rem; }
-  .env-btn { padding: 0.28rem 0.5rem; font-size: 0.74rem; min-height: 30px; }
-  .ghost-accent { flex: none; padding: 0 0.65rem; height: 2.4rem; min-height: 2.4rem; }
+  .topbar .hdr-project { min-width: 0; }
+  .topbar .hdr-project select { width: 100%; height: 2.75rem; padding: 0 0.55rem; }
+  .topbar .env-btn { padding: 0 0.5rem; font-size: 0.74rem; height: 100%; min-height: 0; }
+  .ghost-accent { flex: none; padding: 0 0.65rem; height: 2.75rem; min-height: 2.75rem; }
   .pills { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; width: 100%; scrollbar-width: none; }
   .mon-actions .button { justify-content: center; }
   .panel { padding: 1.2rem; }
@@ -668,11 +715,14 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 }
 @media (max-width: 430px) {
   .tab-x { display: none; }
+  /* segmented controls wrap instead of scrolling the page wider at 320px */
+  .seg { flex-wrap: wrap; }
+  .seg label { flex: 1 1 30%; min-width: 0; overflow: hidden; white-space: normal; text-align: center; }
 }
 @media (max-width: 350px) {
   .topbar { gap: 0.45rem; padding-left: 0.9rem; padding-right: 0.9rem; }
   .brand-text span { display: none; }
-  .brand-text strong { font-size: 0.8rem; max-width: 5.6rem; }
+  .brand-text strong { font-size: 0.8rem; max-width: 5.6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mark { width: 30px; height: 30px; }
   .hdr-project select { padding: 0 0.5rem; }
   .ghost-accent { padding: 0 0.6rem; }

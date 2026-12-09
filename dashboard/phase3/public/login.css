@@ -1,0 +1,188 @@
+/* Login front door (Stage 1 design).
+   Layered on styles.css: every colour, font and radius below comes from the
+   Command Center tokens so the page cannot drift from the dashboard look.
+   Only layout/colour choices specific to a standalone sign-in live here. */
+
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem 1rem;
+  /* Deep-navy page with the same indigo/cyan radial glow family used by the
+     dashboard's gradient fills and coming-soon panel. */
+  background:
+    radial-gradient(560px 380px at 18% -5%, rgba(47, 128, 255, 0.16), transparent 65%),
+    radial-gradient(520px 360px at 85% 108%, rgba(56, 208, 230, 0.10), transparent 65%),
+    var(--bg);
+}
+
+.login-wrap { width: 100%; display: grid; place-items: center; }
+
+.login-card {
+  width: min(400px, 100%);
+  padding: 2rem 1.75rem 1.4rem;
+  border-color: var(--line-strong);
+  box-shadow: 0 18px 50px rgba(2, 6, 17, 0.55), 0 0 0 1px rgba(47, 128, 255, 0.06);
+}
+
+.login-card.shake { animation: login-shake 0.4s ease; }
+@keyframes login-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-card.shake { animation: none; }
+}
+
+/* ---- brand: same mark + wordmark stack as the sidebar ---- */
+.login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  margin-bottom: 1.35rem;
+}
+.login-mark { width: 52px; height: 52px; flex: none; color: var(--ink); }
+.login-brand-text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.login-brand-text strong { font-family: var(--font-display); font-size: 1.12rem; font-weight: 700; }
+.login-brand-text span {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.login-card h1 { font-size: 1.45rem; text-align: center; }
+.login-sub { color: var(--muted); font-size: 0.88rem; text-align: center; margin: 0.3rem 0 1.4rem; }
+
+/* ---- messages ---- */
+.login-msg {
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.45;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 1.1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+.login-msg.error { color: var(--rose); border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.07); }
+.login-msg.info { color: var(--indigo); border-color: var(--accent-line); background: var(--accent-soft); }
+
+/* ---- fields: metrics copied from the shared input style in styles.css ---- */
+.login-field { margin-bottom: 1rem; }
+.login-field label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin-bottom: 0.45rem;
+}
+.login-field input[type="text"],
+.login-field input[type="password"] {
+  width: 100%;
+  height: 2.6rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.login-field input:hover { border-color: #3A4A68; }
+.login-field input:focus {
+  border-color: var(--indigo);
+  box-shadow: 0 0 0 3px rgba(92, 168, 255, 0.18);
+  outline: none;
+}
+.login-field input:focus-visible { outline: none; }
+
+.login-pass-wrap { position: relative; }
+.login-pass-wrap input[type="password"],
+.login-pass-wrap input[type="text"] { padding-right: 2.9rem; }
+.login-eye {
+  position: absolute;
+  right: 0.3rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+.login-eye:hover:not(:disabled) {
+  background: var(--raised);
+  transform: translateY(-50%);
+  box-shadow: none;
+  color: var(--ink);
+}
+.login-eye:active:not(:disabled) { transform: translateY(-50%) scale(0.96); box-shadow: none; }
+.login-eye svg { width: 18px; height: 18px; }
+
+.caps-hint { margin: 0.45rem 0 0; font-size: 0.78rem; font-weight: 600; color: var(--amber); }
+
+/* ---- live requirements checklist ---- */
+.login-rules {
+  list-style: none;
+  margin: 0.2rem 0 0;
+  padding: 0.8rem 0.9rem;
+  display: grid;
+  gap: 0.45rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.login-rules li { display: flex; align-items: center; gap: 0.55rem; transition: color 0.16s ease; }
+.rule-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  color: transparent;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+.rule-icon svg { width: 9px; height: 9px; }
+.login-rules li.met { color: var(--ink-2); }
+.login-rules li.met .rule-icon { border-color: var(--emerald); background: rgba(52, 211, 153, 0.14); color: var(--emerald); }
+.rules-status { min-height: 1.1rem; margin: 0.45rem 0 0; font-size: 0.8rem; font-weight: 600; color: var(--emerald); }
+
+.login-submit {
+  width: 100%;
+  height: 2.6rem;
+  justify-content: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin-top: 0.9rem;
+}
+
+.login-foot {
+  margin: 1.25rem 0 0;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+@media (max-width: 480px) {
+  .login-card { padding: 1.6rem 1.25rem 1.15rem; }
+  .login-mark { width: 44px; height: 44px; }
+  .login-brand-text strong { font-size: 1rem; }
+}

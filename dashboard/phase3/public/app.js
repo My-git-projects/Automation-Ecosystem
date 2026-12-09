@@ -7,6 +7,7 @@
   const $ = (sel) => document.querySelector(sel);
   const state = {
     config: null,
+    user: null,
     live: null,
     lastSelection: null,
     issues: new Map(),
@@ -18,6 +19,24 @@
   };
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const COLORS = () => ({ passed: css('--emerald'), failed: css('--rose'), skipped: css('--amber'), track: css('--raised') });
+
+  /* Stage 3 gate: a 401 from any API means the session is gone — go to
+     login (preserving this view in ?next=), UNLESS a run is in progress:
+     the server renews expired sessions mid-run (server/auth.js), and the
+     UI must never yank the user out while a run is live. */
+  const _fetch = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const res = await _fetch(input, init);
+    if (res.status === 401) {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      const isAuthCall = String(url).includes('/api/auth/');
+      const runRunning = !!(state.live && state.live.status === 'running');
+      if (!isAuthCall && !runRunning && !location.pathname.includes('login.html')) {
+        location.href = '/login.html?next=' + encodeURIComponent(location.pathname + location.search + location.hash);
+      }
+    }
+    return res;
+  };
 
   // ---------------------------------------------------------- helpers
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -136,11 +155,30 @@
     $('#hdr-greet').textContent = greeting(now);
     $('#hdr-time').textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     $('#hdr-date').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-    $('#ov-greeting').textContent = `${greeting(now)}.`;
+    $('#ov-greeting').textContent = `${greeting(now)}${state.user ? ', ' + state.user : ''}.`;
   }
   $('#btn-refresh').addEventListener('click', () => {
     loadSystemStatus();
     show(location.hash.slice(1) || 'overview', true);
+  });
+
+  // ---------------------------------------------------------- sign-in chip (Stage 3 gate)
+  (async () => {
+    try {
+      const r = await _fetch('/api/auth/me', { credentials: 'same-origin' });
+      if (!r.ok) return;
+      const me = await r.json().catch(() => ({}));
+      if (!me.authenticated) return;
+      state.user = me.username;
+      tickClock(); // greeting picks up ", username" immediately
+      $('#auth-user').textContent = me.username;
+      $('#auth-chip').hidden = false;
+      $('#btn-logout').hidden = false;
+    } catch { /* offline or file:// — chip stays hidden */ }
+  })();
+  $('#btn-logout').addEventListener('click', async () => {
+    try { await _fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { /* proceed to login anyway */ }
+    location.href = '/login.html';
   });
 
   // ---------------------------------------------------------- overview
@@ -1409,11 +1447,27 @@
     $('#f-project').insertAdjacentHTML('beforeend', projOpts);
     $('#hdr-project').insertAdjacentHTML('beforeend', projOpts);
     renderToolSegment();
-    // Very small phones: shorten the header's "All projects" so the selector stays readable.
+    // Small screens: shorten header project labels so the selector stays readable.
+    const SHORT_NAME = { 'pulse-admin-press2india': 'Pulse Admin', 'bdl-fleet-management': 'BDL Fleet', 'automation-ecosystem': 'Automation Eco' };
+    const shortProjectName = (p) => SHORT_NAME[p.id] || (p.name.length > 14 ? p.name.slice(0, 13).trimEnd() + '…' : p.name);
     const narrow = window.matchMedia('(max-width: 350px)');
-    const fitProjectLabel = () => { $('#hdr-project').options[0].textContent = narrow.matches ? 'All' : 'All projects'; };
-    fitProjectLabel();
-    (narrow.addEventListener ? narrow.addEventListener('change', fitProjectLabel) : narrow.addListener(fitProjectLabel));
+    const small = window.matchMedia('(max-width: 560px)');
+    const fitProjectLabels = () => {
+      const sel = $('#hdr-project');
+      [...sel.options].forEach((opt, i) => {
+        if (i === 0) { opt.textContent = narrow.matches ? 'All' : 'All projects'; return; }
+        const proj = (state.config.projects || []).find((p) => p.id === opt.value);
+        if (proj) opt.textContent = small.matches ? shortProjectName(proj) : proj.name;
+      });
+      const cur = sel.options[sel.selectedIndex];
+      const curProj = (state.config.projects || []).find((p) => p.id === (cur && cur.value));
+      sel.title = curProj ? curProj.name : 'All projects';
+    };
+    fitProjectLabels();
+    const onProjectFit = () => fitProjectLabels();
+    (narrow.addEventListener ? narrow.addEventListener('change', onProjectFit) : narrow.addListener(onProjectFit));
+    (small.addEventListener ? small.addEventListener('change', onProjectFit) : small.addListener(onProjectFit));
+    $('#hdr-project').addEventListener('change', fitProjectLabels);
     tickClock();
     setInterval(tickClock, 15000);
     $('#f-tool').insertAdjacentHTML('beforeend', Object.entries(state.config.tools).map(([id, t]) => `<option value="${esc(id)}">${esc(t.label)}</option>`).join(''));

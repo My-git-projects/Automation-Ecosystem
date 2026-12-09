@@ -15,6 +15,9 @@
  *   POST /api/runs/:runId/report         (re)generate Excel report for one run
  *   GET  /api/export?format=csv|xlsx&... download filtered history
  *   GET  /reports/...                    generated report files
+ *   POST /api/auth/login|logout, GET /api/auth/me   sign-in endpoints (auth.js)
+ *   (Stage 3 gate: everything except the login allowlist needs a session;
+ *    expired sessions renew mid-run; DASHBOARD_AUTH_DISABLED=1 bypasses)
  *   POST /api/config/reload
  *
  * LAN mode (phones on the same Wi-Fi): `node server.js --lan` or DASHBOARD_LAN=1.
@@ -30,6 +33,7 @@ const hist = require('../src/eta-and-history');
 const creds = require('../src/credential-sync');
 const { generateProjectReport, exportHistory } = require('../src/excel-reporter');
 const { RunManager } = require('../src/runner');
+const { mountAuth } = require('./auth');
 const { projectAllowed, assertProductionReady } = require('../src/environment');
 
 const CONFIG_PATH = process.env.ECOSYSTEM_CONFIG || path.resolve(__dirname, '..', 'ecosystem.config.json');
@@ -43,6 +47,11 @@ const LAN = process.argv.includes('--lan') || process.env.DASHBOARD_LAN === '1';
 // Must run before static files and API routes so every LAN request is checked.
 const lanAccess = setupLanAccess(app, { configHost: config.server.host, port: config.server.port, lan: LAN, preferredLanIp: config.server.preferredLanIp });
 app.use(express.json({ limit: '1mb' }));
+const auth = mountAuth(app, { isRunActive: () => runner.isRunning() });
+app.use(auth.requireAuth); // Stage 3 gate (login allowlist inside auth.js); mountAuth routes above stay reachable
+app.get('/api/health', (req, res) => res.json({ // unauthenticated launcher readiness probe (allowlisted)
+  ok: true, gate: true, environment: { name: config.environment && config.environment.name },
+}));
 require('./system-status').mountSystemStatus(app, { getConfig: () => config, runner }); // read-only status for top-bar pills
 app.use(express.static(path.resolve(__dirname, '..', 'public')));
 app.use('/reports', (req, res, next) => express.static(config.paths.reportsDir)(req, res, next));
