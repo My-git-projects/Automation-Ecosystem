@@ -926,6 +926,8 @@
       $('#mon-sub').textContent = 'Start one from the Runner. Progress, console output and issues appear here as they happen.';
       $('#mon-eta-note').textContent = '';
       $('#mon-evidence-grid').innerHTML = '<p class="empty">No active run to inspect.</p>';
+      const idleBadge = $('#mon-evidence-badge');
+      if (idleBadge) { idleBadge.className = 'badge-soft'; idleBadge.textContent = 'Waiting'; }
       return;
     }
     st.className = `run-state ${esc(s.status)}`;
@@ -937,6 +939,7 @@
     $('#mon-eta-note').textContent = Number.isFinite(s.etaSec) ? `Estimated ${fmtDuration(s.etaSec)}` : '';
     $('#mon-fill').classList.toggle('running', running);
     updateClock(s);
+    renderMonitorEvidence();
   }
 
   function updateClock(t) {
@@ -1023,15 +1026,33 @@
     $('#mon-issue-total').textContent = String(err + warn);
     $('#mon-issue-total').classList.toggle('has-errors', err > 0);
     $('#mon-issue-foot').textContent = err + warn ? `${err} error${err === 1 ? '' : 's'} · ${warn} warning${warn === 1 ? '' : 's'}` : 'Errors and warnings so far';
-    const failures = groups.filter(([, g]) => g.severity === 'error');
-    $('#mon-evidence-grid').innerHTML = failures.length ? failures.map(([, g]) => {
-      const latest = g.items[g.items.length - 1];
-      return `<article class="evidence-card">
-        <div class="evidence-card-head"><span class="evidence-card-title">${esc(g.label)}</span><span class="badge FAIL">FAIL</span></div>
-        <span class="evidence-card-msg" title="${esc(latest.message)}">${esc(latest.message)}</span>
-        <div class="evidence-placeholder"><span>Failure snippet</span><span class="badge-soft">Coming Soon</span></div>
-      </article>`;
-    }).join('') : '<p class="empty">No failures detected in the active run yet.</p>';
+    renderMonitorEvidence();
+  }
+
+  function renderMonitorEvidence() {
+    const grid = $('#mon-evidence-grid');
+    const badge = $('#mon-evidence-badge');
+    const evidence = (state.live && Array.isArray(state.live.evidence)) ? state.live.evidence : [];
+    const withImgs = evidence.filter((it) => it.images && it.images.length).length;
+    const status = state.live && state.live.status;
+    const finished = status && status !== 'running' && status !== 'idle';
+    if (badge) {
+      badge.className = withImgs ? 'badge-soft blue' : 'badge-soft';
+      badge.textContent = evidence.length
+        ? (withImgs ? `${withImgs} screenshot${withImgs === 1 ? '' : 's'}` : 'No screenshots')
+        : (finished ? 'Clean' : 'Waiting');
+    }
+    if (evidence.length) {
+      grid.innerHTML = evidence.slice(0, 8).map((it) => `<article class="evidence-card">
+        <div class="evidence-card-head"><span class="evidence-card-title">${esc(it.name || it.caseId)}</span><span class="badge FAIL">FAIL</span></div>
+        <span class="evidence-card-msg" title="${esc(it.message)}">${esc(it.message)}</span>
+        ${it.images && it.images.length
+          ? `<a class="evidence-thumb-link" href="${esc(it.images[0])}" target="_blank" rel="noopener"><img src="${esc(it.images[0])}" alt="Failure screenshot for ${esc(it.name || it.caseId)}" loading="lazy"></a>`
+          : '<div class="evidence-placeholder"><span>No screenshot (API / non-UI)</span><span class="badge-soft">Text only</span></div>'}
+      </article>`).join('');
+      return;
+    }
+    grid.innerHTML = '<p class="empty">No failed cases recorded for this run yet. UI failures show a screenshot here once the test finishes.</p>';
   }
 
   function renderFinished(s) {
@@ -1097,7 +1118,11 @@
     });
     es.addEventListener('tick', (e) => {
       const t = JSON.parse(e.data);
-      if (state.live && t.runId === state.live.runId) { state.live = { ...state.live, ...t }; updateClock(t); }
+      if (state.live && t.runId === state.live.runId) {
+        state.live = { ...state.live, ...t };
+        updateClock(t);
+        if (t.evidence) renderMonitorEvidence();
+      }
     });
     es.addEventListener('finished', (e) => {
       const s = JSON.parse(e.data);

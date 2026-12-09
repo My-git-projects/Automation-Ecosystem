@@ -2,7 +2,14 @@
 
 ## Last Updated
 - **Date:** December 9, 2026
-- **Last Active Agent:** Antigravity (p4)
+- **Last Active Agent:** Cursor (p4)
+
+## Command Center live evidence (2026-12-09)
+- `origin/p4` was already at `d760ebe` (`P4-ui changes`). That commit already has `screenshot: 'only-on-failure'`, failure PNG copies under `data/reports/<projectId>/evidence/<runId>/`, the Excel `Evidence` sheet, and Results thumbnails.
+- Remaining gap: Live Monitor still showed “Coming Soon” and the runner snapshot never sent screenshot URLs. `runner.snapshot()` now includes `evidence` (failed cases and `/reports/...` image URLs only). The one-second tick forwards that list, and the Monitor Evidence Inspector renders the thumbnails.
+- Appium/mobile capture is still out of scope.
+- Verification: `node --check` on `runner.js`, `server.js`, and `app.js`. No Playwright suite was run, so a live failure screenshot was not captured in this pass.
+- Exact next step: start a dashboard run that fails a UI spec and confirm the Monitor card, Results inspector, and Excel `Evidence` sheet show the same PNG.
 
 ## Command Center UI & Failure Screenshot Pipeline (2026-12-09)
 - Updated the Phase 3 Command Center UI (`dashboard/phase3/public/index.html`, `styles.css`, `app.js`) with a compact left tab rail, responsive mobile/tablet header + `Test`/`Live` environment switcher, Overview Evidence Summary, Monitor & Results Evidence Inspector, button/page animations, glowing Runner update dot, background-tab completion dot, and removed branch pills.

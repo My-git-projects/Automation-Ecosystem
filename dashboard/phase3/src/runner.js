@@ -315,6 +315,21 @@ class RunManager extends EventEmitter {
     return Math.min(p, 0.99);
   }
 
+  /** Failed cases plus same-origin screenshot URLs for the Command Center. */
+  _failureEvidence(state) {
+    let cases = [];
+    if (state.run && Array.isArray(state.run.cases)) cases = state.run.cases;
+    else cases = [...this._readStructuredResults(state).cases.values()];
+    return cases.filter((c) => c && c.status === 'failed').map((c) => ({
+      caseId: c.caseId,
+      name: c.name || c.caseId,
+      message: (c.error && c.error.message) || 'Test case failed',
+      images: (Array.isArray(c.attachments) ? c.attachments : [])
+        .map((a) => (a && typeof a.url === 'string' && a.url.startsWith('/reports/') ? a.url : ''))
+        .filter(Boolean),
+    }));
+  }
+
   /** Plain-object view for the UI. */
   snapshot({ logTail = 200 } = {}) {
     const s = this.current;
@@ -346,6 +361,7 @@ class RunManager extends EventEmitter {
       summary: s.run ? s.run.summary : null,
       reportPath: s.run ? s.run.reportPath : null,
       credential: s.credential,
+      evidence: this._failureEvidence(s),
     };
   }
 

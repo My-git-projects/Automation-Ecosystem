@@ -106,7 +106,7 @@ runner.on('finished', (s) => broadcast('finished', { ...s, reportUrl: reportUrl(
 setInterval(() => {
   if (!runner.isRunning()) return;
   const s = runner.snapshot({ logTail: 0 });
-  broadcast('tick', { runId: s.runId, elapsedSec: s.elapsedSec, remainingSec: s.remainingSec, progress: s.progress, stepIndex: s.stepIndex, steps: s.steps });
+  broadcast('tick', { runId: s.runId, elapsedSec: s.elapsedSec, remainingSec: s.remainingSec, progress: s.progress, stepIndex: s.stepIndex, steps: s.steps, evidence: s.evidence });
 }, 1000);
 
 app.get('/api/stream', (req, res) => {
