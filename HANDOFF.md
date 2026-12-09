@@ -2,7 +2,15 @@
 
 ## Last Updated
 - **Date:** December 9, 2026
-- **Last Active Agent:** OpenCode (home-server p5a glass UI + main-PC UAT)
+- **Last Active Agent:** OpenCode (home-server p5b neo-brutalist UI + UAT)
+
+## Home Server p5b — Neo-Brutalist Restrained UI (Alternate Design for Confirmation) + UAT Restarted (2026-12-09)
+
+- Branch `p5b` created from `p5a` (`a851afc`) per user direction to trial a second UI design before finalizing; **no Centrino deployment until the user confirms glass (`p5a`) vs neo-brutalist (`p5b`)**. Restraint rule applied: desktop keeps the tablet/phone colour scheme from the references — white paper + ink `#14161A` 2px borders + hard offset shadows (`5px 5px 0`), acid green `#17D26A` as the *only* accent (active nav, focus, hazard storage stripes, success toast, selected card), cyan only on the Ecosystem tile; explicitly **not** the desktop mock's rainbow browse cards or pink Logout (Logout = black fill, brand = black square, primary buttons black). Grid/dot paper background, mono uppercase labels for status/storage/meta, white modals/tables, acid-hover context menu with red Delete. Frontend-only changes (`home-server/public/styles.css`, `login.css` rewritten; HTML/JS untouched except none — same classes/structure as `p5a`, so behaviour, endpoints, permissions and Playwright locators are unchanged).
+- Defects caught by screenshot automation and fixed during the pass: desktop portal overflowed the page (`scrollWidth 1362 > 1280`) because the Favorites/Recent shelf min-content (1082px) forced the left grid track wide and squeezed the right column to 199px → `.portal-cols > * { min-width: 0 }` (measured after fix: `scrollWidth == clientWidth`, tracks 613/533px). Storage track given a subtle hazard tint so the bar reads at 0%.
+- Verification: `node --check` OK; `go vet` clean; `go test ./...` pass (7.4s, full `build.ps1`); UAT screenshot set `%TEMP%\home-uat\screenshots-p5b\` (01 portal desktop, 02/02b files, 03 glass→brutalist menu open, 04 photo preview, 05 videos, 06 video preview `readyState=4`, 07 admin users, 08 tablet 834 alice1, 09 phone 390 files) — menu visible, **0px phone overflow, zero console/page errors**; screenshots match the references (white/ink/acid scheme, hazard storage bar, floating white action menu, green success language) with browser cards deliberately monochrome per the restraint rule. Playwright spec unchanged and previously green on identical structure/markup (CSS-only diff).
+- **UAT restarted on the `p5b` binary** (same `%TEMP%\home-uat` data/accounts/sample media as `p5a`): `http://127.0.0.1:18080` + `http://192.168.10.8:18080`, logs `server-out-p5b-final.log` in the UAT root (PID recorded there at start; re-check port 18080 listener). Ecosystem tile shows offline until the main-PC dashboard runs on :3000.
+- Exact next step: **user compares `p5a` glass vs `p5b` brutalist on the live UAT URLs/screenshots and confirms the final design**; iterate on the chosen branch only, freeze, then Centrino deployment per `home-server/README.md`. (This entry ships in the `p5b` commit — see `git log --oneline p5b -2`.)
 
 ## Home Server p5a — Glassmorphism UI Redesign + Main-PC UAT Running (2026-12-09)
 
