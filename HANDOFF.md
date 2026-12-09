@@ -1,8 +1,17 @@
 # HANDOFF.md — Live Progress & Session State
 
 ## Last Updated
-- **Date:** December 4, 2026
-- **Last Active Agent:** Codex (dev-p3.1 clean checkout)
+- **Date:** December 9, 2026
+- **Last Active Agent:** Antigravity (p4)
+
+## Command Center UI & Failure Screenshot Pipeline (2026-12-09)
+- Updated the Phase 3 Command Center UI (`dashboard/phase3/public/index.html`, `styles.css`, `app.js`) with a compact left tab rail, responsive mobile/tablet header + `Test`/`Live` environment switcher, Overview Evidence Summary, Monitor & Results Evidence Inspector, button/page animations, glowing Runner update dot, background-tab completion dot, and removed branch pills.
+- Updated `playwright.config.ts` (`use.screenshot = 'only-on-failure'`) per `AGENTS.md` config-change tracking.
+- Wired failure screenshot capture and persistence in `dashboard/phase3/src/runner.js` (`RUN_REPORTS_DIR`) and `dashboard/phase3/src/playwright-reporter.js` (copies failure images to `data/reports/<projectId>/evidence/<runId>/<caseId>.png` and attaches `{ name, contentType, path, url }` to failed case records).
+- Added an `Evidence` worksheet in `dashboard/phase3/src/excel-reporter.js` embedding failure screenshots via `workbook.addImage()` / `worksheet.addImage()`, and updated Command Center Results Evidence Inspector (`app.js`, `index.html`, `styles.css`) to render captured failure thumbnails.
+- Verification passed: `node --check` on `app.js`, `playwright-reporter.js`, `excel-reporter.js`, and `runner.js`; `git diff --check`; and `npx playwright test --list --project=pulse-admin` (47 tests in 24 files).
+- Note: `git commit` in this sandbox failed with `fatal: Unable to create 'D:/Automation-Ecosystem-clean/.git/index.lock': Permission denied`.
+- Exact next step: commit the working-tree changes on `p4` in PowerShell, then trigger a Playwright UI run with a failure to verify live screenshot capture in Results and the Excel `Evidence` sheet.
 
 ## Clean Workspace Switch (2026-12-04)
 - The original `D:\Automation-Ecosystem` Git metadata became unreadable. A clean clone of `dev-p3.1` at commit `5646fbff616358bac3355d5890f7afe0ae2a053d` is available at `D:\Automation-Ecosystem-clean`; its Git integrity check passes.

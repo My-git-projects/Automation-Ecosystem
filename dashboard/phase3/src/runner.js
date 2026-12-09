@@ -170,6 +170,7 @@ class RunManager extends EventEmitter {
       ...buildRunnerEnvironment(process.env, cfg.environment, creds.credentialEnv(cred)),
       RUN_ID: state.runId,
       RUN_RESULT_FILE: state.resultFile,
+      RUN_REPORTS_DIR: cfg.paths.reportsDir,
       TEST_PROJECT_ID: project.id,
       TEST_SUITE_ID: suite.id,
       TEST_CASE_IDS: state.fullSuite ? '' : state.cases.map((c) => c.id).join(','),

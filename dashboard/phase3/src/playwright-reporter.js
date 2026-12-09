@@ -2,6 +2,7 @@
 
 const { recordCase } = require('./test-recorder');
 const fs = require('fs');
+const path = require('path');
 const crypto = require('crypto');
 
 const SENSITIVE = /pass(word)?|pwd|secret|token|otp|pin|cvv|card.?number|api.?key|email|e-mail|phone|mobile|contact/i;
@@ -78,6 +79,43 @@ function sanitizeInputs(inputs) {
 }
 
 const firstError = (errors) => (errors && errors[0] ? { message: clean(errors[0].message || String(errors[0])), stack: clean(errors[0].stack) } : null);
+const safeSegment = (s, fallback) => String(s || fallback).replace(/[^\w.-]+/g, '_').slice(0, 80) || fallback;
+
+function persistFailureScreenshots(result, caseId) {
+  const images = ((result && result.attachments) || []).filter((att) =>
+    att && att.contentType && att.contentType.startsWith('image/') && (att.path || att.body));
+  if (!images.length) return [];
+  const reportsDir = process.env.RUN_REPORTS_DIR || path.resolve(__dirname, '../data/reports');
+  const projectSeg = safeSegment(process.env.TEST_PROJECT_ID, 'default');
+  const runSeg = safeSegment(process.env.RUN_ID, 'adhoc');
+  const caseSeg = safeSegment(caseId, 'case');
+  const evidenceDir = path.join(reportsDir, projectSeg, 'evidence', runSeg);
+  try {
+    fs.mkdirSync(evidenceDir, { recursive: true });
+  } catch {
+    return [];
+  }
+  const saved = [];
+  images.forEach((att, idx) => {
+    const ext = att.contentType.includes('jpeg') || att.contentType.includes('jpg') ? 'jpg' : 'png';
+    const fileName = images.length === 1 ? `${caseSeg}.${ext}` : `${caseSeg}-${idx + 1}.${ext}`;
+    const destPath = path.join(evidenceDir, fileName);
+    try {
+      if (att.path && fs.existsSync(att.path)) fs.copyFileSync(att.path, destPath);
+      else if (att.body) fs.writeFileSync(destPath, att.body);
+      else return;
+      saved.push({
+        name: att.name || 'screenshot',
+        contentType: att.contentType,
+        path: destPath,
+        url: `/reports/${encodeURIComponent(projectSeg)}/evidence/${encodeURIComponent(runSeg)}/${encodeURIComponent(fileName)}`,
+      });
+    } catch {
+      // Do not fail test recording if copying an evidence image fails.
+    }
+  });
+  return saved;
+}
 
 class DashboardReporter {
   onTestEnd(test, result) {
@@ -126,6 +164,8 @@ class DashboardReporter {
         observedMessages: observed ? [{ kind: 'test assertion', text: observed, matched: status === 'passed' }] : [],
       } : null);
 
+      const caseAttachments = status === 'failed' ? persistFailureScreenshots(result, caseId) : [];
+
       recordCase({
         caseId,
         name: data.caseId ? `${name} · ${data.caseId}` : name,
@@ -136,7 +176,7 @@ class DashboardReporter {
         errorHandling: Array.isArray(data.errorHandling) ? data.errorHandling
           : data.recovery ? [{ action: data.recovery, outcome: 'recorded' }] : [],
         error,
-        attachments: [],
+        attachments: caseAttachments,
         tool: 'playwright',
       });
     }

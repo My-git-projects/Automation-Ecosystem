@@ -256,6 +256,52 @@ async function generateProjectReport(runOrRuns, opts = {}) {
     { header: 'Note', key: 'note', width: 50 },
   ], handlingRows);
 
+  // --- Evidence (failure screenshots)
+  const evidenceItems = [];
+  for (const r of runs) {
+    for (const c of r.cases || []) {
+      if (c.status !== 'failed') continue;
+      const rawAtts = [...(Array.isArray(c.attachments) ? c.attachments : []), c.screenshot].filter(Boolean);
+      const imgPath = rawAtts.map((a) => (a && typeof a === 'object' ? a.path : typeof a === 'string' ? a : ''))
+        .find((p) => p && !/^https?:|^data:/i.test(p) && fs.existsSync(p));
+      evidenceItems.push({
+        runId: r.runId,
+        caseId: c.caseId,
+        name: c.name || c.caseId,
+        tool: c.tool || r.tool,
+        error: c.error && c.error.message ? c.error.message : '',
+        imgPath: imgPath || '',
+      });
+    }
+  }
+  const evWs = addTableSheet(wb, 'Evidence', [
+    { header: 'Run ID', key: 'runId', width: 26 },
+    { header: 'Case ID', key: 'caseId', width: 22 },
+    { header: 'Case', key: 'name', width: 38 },
+    { header: 'Tool', key: 'tool', width: 12 },
+    { header: 'Error', key: 'error', width: 50 },
+    { header: 'Screenshot', key: 'screenshot', width: 48 },
+  ], evidenceItems.map((it) => ({
+    runId: it.runId,
+    caseId: it.caseId,
+    name: it.name,
+    tool: it.tool,
+    error: it.error,
+    screenshot: it.imgPath ? '' : '(no screenshot)',
+  })));
+  evidenceItems.forEach((it, idx) => {
+    if (!it.imgPath) return;
+    const ext = /\.jpe?g$/i.test(it.imgPath) ? 'jpeg' : 'png';
+    try {
+      const imgId = wb.addImage({ filename: it.imgPath, extension: ext });
+      const row = evWs.getRow(idx + 2);
+      row.height = 140;
+      evWs.addImage(imgId, { tl: { col: 5, row: idx + 1 }, ext: { width: 320, height: 180 } });
+    } catch {
+      evWs.getRow(idx + 2).getCell('screenshot').value = '(unreadable image)';
+    }
+  });
+
   // --- Issues
   const issueRows = [];
   for (const r of runs) for (const i of r.issues || []) {

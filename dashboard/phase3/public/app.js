@@ -49,7 +49,7 @@
   }
 
   // ---------------------------------------------------------- routing (hash names kept for compatibility)
-  const SCREENS = ['overview', 'configure', 'monitor', 'results'];
+  const SCREENS = ['overview', 'configure', 'monitor', 'results', 'triage'];
   function show(screen, force = false) {
     if (!SCREENS.includes(screen)) screen = 'overview';
     if (state.screen === screen && !force) return;
@@ -111,7 +111,6 @@
     try {
       const s = await api('/api/system/status');
       state.system = s;
-      setPill('#pill-branch', s.branch ? 'info' : '', s.branch || 'unknown', 'Current git branch');
       setPill('#pill-appium', s.appium.state === 'ok' ? 'ok' : 'bad', s.appium.state === 'ok' ? 'Running' : 'Stopped', `Appium ${s.appium.label}`);
       setPill('#pill-adb', s.adb.state === 'ok' ? 'ok' : s.adb.state === 'idle' ? 'warn' : 'bad', s.adb.label,
         s.adb.devices.length ? `Connected: ${s.adb.devices.join(', ')}` : 'No Android device or emulator connected');
@@ -121,7 +120,7 @@
       if (err.status === 404) {
         state.systemRoute = false;
         const t = 'Status route not mounted (see server/system-status.js).';
-        ['#pill-branch', '#pill-appium', '#pill-adb'].forEach((id) => setPill(id, '', 'n/a', t));
+        ['#pill-appium', '#pill-adb'].forEach((id) => setPill(id, '', 'n/a', t));
         renderLockPill();
       }
     }
@@ -180,6 +179,29 @@
     return out;
   }
 
+  const BASE_TITLE = 'Automation-Ecosystem · Test analytics';
+  function updateTabTitle(status, fromFinish = false) {
+    if (status === 'running') { document.title = 'Automation-Ecosystem · Running…'; return; }
+    if (fromFinish && document.hidden) { document.title = `🟢 ${BASE_TITLE}`; return; }
+    document.title = BASE_TITLE;
+  }
+  const clearTabDot = () => { if (!document.hidden && document.title.startsWith('🟢 ')) document.title = BASE_TITLE; };
+  document.addEventListener('visibilitychange', clearTabDot);
+  window.addEventListener('focus', clearTabDot);
+
+  function updateRunnerDot(recentScenarios) {
+    const hasFresh = (recentScenarios || []).some((c) => c.addedAt && (Date.now() - Date.parse(c.addedAt)) / 86400000 <= 3);
+    const projectIds = (state.config && state.config.projects ? state.config.projects.map((p) => p.id) : []);
+    let hasNewProject = false;
+    try {
+      const prev = JSON.parse(localStorage.getItem('cc_known_projects') || 'null');
+      if (Array.isArray(prev) && projectIds.some((id) => !prev.includes(id))) hasNewProject = true;
+      else if (!prev && projectIds.length) localStorage.setItem('cc_known_projects', JSON.stringify(projectIds));
+    } catch {}
+    const showDot = hasFresh || hasNewProject;
+    document.querySelectorAll('.runner-dot').forEach((el) => { el.hidden = !showDot; });
+  }
+
   async function loadOverview() {
     try {
       const projectId = $('#hdr-project').value;
@@ -187,6 +209,7 @@
       const [ov, hist] = await Promise.all([api(`/api/overview${query}`), api(`/api/history${query}`)]);
       overview.all = hist.rows;
       overview.recentScenarios = ov.recentScenarios;
+      updateRunnerDot(ov.recentScenarios);
       overview.cycles = computeCycles(hist.rows);
       const last = hist.rows[0];
       if (last && !state.lastSelection) state.lastSelection = { projectId: last.projectId, suiteId: last.suiteId, tool: last.tool, caseIds: [] };
@@ -248,8 +271,11 @@
 
     // Runs and retests
     const recent = rows.slice(0, 16).reverse();
-    $('#ov-ticks').innerHTML = recent.map((r) =>
-      `<a href="#results" class="${esc(r.status)}" title="${esc(`${fmtDate(r.startedAt)} · ${r.suiteName} · ${r.status}`)}" aria-label="${esc(r.status)} run"></a>`).join('');
+    const tickMax = Math.max(1, ...recent.map((r) => r.total || 0));
+    $('#ov-ticks').innerHTML = recent.map((r) => {
+      const pct = Math.max(18, Math.round(((r.total || 0) / tickMax) * 100));
+      return `<a href="#results" class="${esc(r.status)}" style="height:${pct}%" title="${esc(`${fmtDate(r.startedAt)} · ${r.suiteName} · ${r.status}`)}" aria-label="${esc(r.status)} run"></a>`;
+    }).join('');
     const CYCLE = { initial: 'Initial', retest: 'Retest', rerun: 'Rerun' };
     $('#ov-runs').innerHTML = rows.length ? rows.slice(0, 6).map((r) => {
       const cyc = overview.cycles.get(r.runId) || 'initial';
@@ -304,6 +330,34 @@
           <span class="c-msg" title="${esc(g.latest.message)}">${esc(g.latest.message)}</span>
           <span class="c-where">${g.runs.size > 1 ? `${g.runs.size} runs · latest ` : ''}${esc(g.latest.run.suiteName)} · ${esc(toolLabel(g.latest.run.tool))} · ${fmtDate(g.latest.ts || g.latest.run.startedAt)}</span></div>
       </li>`).join('') + (sorted.length > 5 || withIssues.length > targets.length ? '<li class="empty"><a href="#results">See every run in the Results sheet</a></li>' : '');
+    renderOverviewEvidence(rows);
+  }
+
+  function renderOverviewEvidence(rows) {
+    const panel = $('#ov-evidence-panel');
+    const selectedProject = $('#hdr-project').value;
+    if (!selectedProject) { panel.hidden = true; return; }
+    panel.hidden = false;
+    const failedRuns = rows.filter((r) => r.failed > 0 || r.issueCount > 0);
+    const totalFailedCases = rows.reduce((a, r) => a + (r.failed || 0), 0);
+    const badge = $('#ov-evidence-count');
+    badge.textContent = String(totalFailedCases || failedRuns.length);
+    badge.className = `count-badge ${totalFailedCases || failedRuns.length ? '' : 'zero'}`;
+    const list = $('#ov-evidence-list');
+    if (!failedRuns.length) {
+      list.innerHTML = '<li class="empty">No failure evidence recorded for this project in the current view.</li>';
+      return;
+    }
+    list.innerHTML = failedRuns.slice(0, 5).map((r) => {
+      const details = overview.details.get(r.runId) || [];
+      const firstErr = details.find((d) => d.severity === 'error') || details[0];
+      return `<li>
+        <span class="sev-dot ${r.failed > 0 ? 'error' : ''}"></span>
+        <div><span class="c-label">${esc(r.suiteName)}</span><span class="c-count">${plural(r.failed, 'failure')}</span>
+          <span class="c-msg">${firstErr ? esc(firstErr.message) : `${plural(r.issueCount, 'issue')} recorded`}</span>
+          <span class="c-where">${esc(toolLabel(r.tool))} · ${fmtDate(r.startedAt)} · <a href="#results">Inspect in Results</a></span></div>
+      </li>`;
+    }).join('');
   }
 
   function renderRecentScenarios() {
@@ -383,7 +437,7 @@
     const knob = $('#slide-knob');
     const fill = $('#slide-fill');
     let startX = 0, dx = 0, max = 0, dragging = false, moved = false;
-    const setPos = (x) => { knob.style.transform = `translateX(${x}px)`; fill.style.width = `${x + 64}px`; };
+    const setPos = (x) => { knob.style.transform = `translateX(${x}px)`; fill.style.width = `${x + knob.offsetWidth + 10}px`; };
     const reset = () => { track.classList.add('snap'); setPos(0); setTimeout(() => track.classList.remove('snap', 'done'), 260); };
 
     knob.addEventListener('pointerdown', (e) => {
@@ -757,19 +811,39 @@
     }
   });
 
-  $('#sel-environment').addEventListener('change', async (e) => {
-    const select = e.currentTarget;
+  function syncEnvUi(envName) {
+    const val = envName === 'prod' ? 'prod' : 'dev';
+    $('#sel-environment').value = val;
+    document.querySelectorAll('#hdr-env .env-btn').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.env === val));
+    });
+  }
+
+  async function switchEnvironment(targetEnv) {
+    const select = $('#sel-environment');
     const before = state.config.environment.name;
+    if (targetEnv === before) return;
     select.disabled = true;
+    document.querySelectorAll('#hdr-env .env-btn').forEach((b) => { b.disabled = true; });
     $('#run-error').textContent = '';
     try {
-      await api('/api/environment', { method: 'POST', body: JSON.stringify({ environment: select.value }) });
+      await api('/api/environment', { method: 'POST', body: JSON.stringify({ environment: targetEnv }) });
       location.reload();
     } catch (err) {
-      select.value = before;
+      syncEnvUi(before);
       $('#run-error').textContent = err.message;
+      const b = $('#config-warnings');
+      b.hidden = false;
+      b.innerHTML = `<strong>Environment switch:</strong> ${esc(err.message)}`;
       select.disabled = false;
+      document.querySelectorAll('#hdr-env .env-btn').forEach((btn) => { btn.disabled = false; });
     }
+  }
+
+  $('#sel-environment').addEventListener('change', (e) => switchEnvironment(e.currentTarget.value));
+  $('#hdr-env').addEventListener('click', (e) => {
+    const btn = e.target.closest('.env-btn');
+    if (btn && !btn.disabled) switchEnvironment(btn.dataset.env);
   });
 
   // ---------------------------------------------------------- live monitor
@@ -838,7 +912,7 @@
       $('#mon-sub').textContent = `The ${running ? 'active' : 'latest'} run belongs to a different project. Choose that project above to view it.`;
       return;
     }
-    $('#nav-live').hidden = !running;
+    document.querySelectorAll('.live-dot').forEach((el) => { el.hidden = !running; });
     $('#btn-stop').hidden = !running;
     $('#btn-stop').disabled = !running;
     $('#mon-to-runner').hidden = running;
@@ -851,12 +925,13 @@
       $('#mon-title').textContent = 'No run in progress.';
       $('#mon-sub').textContent = 'Start one from the Runner. Progress, console output and issues appear here as they happen.';
       $('#mon-eta-note').textContent = '';
+      $('#mon-evidence-grid').innerHTML = '<p class="empty">No active run to inspect.</p>';
       return;
     }
     st.className = `run-state ${esc(s.status)}`;
     st.textContent = STATE_LABEL[s.status] || s.status;
     $('#mon-title').textContent = `${s.projectName} / ${s.suiteName}`;
-    const envLabel = s.environment && s.environment.name === 'prod' ? 'Production' : 'Development + Test';
+    const envLabel = s.environment && s.environment.name === 'prod' ? 'Live' : 'Test';
     $('#mon-sub').innerHTML = `${esc(envLabel)} · ${esc(s.toolLabel)} · ${plural(s.caseCount, 'case')} · started ${fmtDate(s.startedAt)} <span class="mono">${esc(s.runId)}</span>`;
     $('#mon-started').textContent = `Since ${new Date(s.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
     $('#mon-eta-note').textContent = Number.isFinite(s.etaSec) ? `Estimated ${fmtDuration(s.etaSec)}` : '';
@@ -948,6 +1023,15 @@
     $('#mon-issue-total').textContent = String(err + warn);
     $('#mon-issue-total').classList.toggle('has-errors', err > 0);
     $('#mon-issue-foot').textContent = err + warn ? `${err} error${err === 1 ? '' : 's'} · ${warn} warning${warn === 1 ? '' : 's'}` : 'Errors and warnings so far';
+    const failures = groups.filter(([, g]) => g.severity === 'error');
+    $('#mon-evidence-grid').innerHTML = failures.length ? failures.map(([, g]) => {
+      const latest = g.items[g.items.length - 1];
+      return `<article class="evidence-card">
+        <div class="evidence-card-head"><span class="evidence-card-title">${esc(g.label)}</span><span class="badge FAIL">FAIL</span></div>
+        <span class="evidence-card-msg" title="${esc(latest.message)}">${esc(latest.message)}</span>
+        <div class="evidence-placeholder"><span>Failure snippet</span><span class="badge-soft">Coming Soon</span></div>
+      </article>`;
+    }).join('') : '<p class="empty">No failures detected in the active run yet.</p>';
   }
 
   function renderFinished(s) {
@@ -991,12 +1075,14 @@
     es.addEventListener('error', () => conn('warn', 'Reconnecting'));
     es.addEventListener('hello', (e) => {
       const s = JSON.parse(e.data);
+      updateTabTitle(s.status);
       if (s.status !== 'idle') {
         api('/api/runs/current').then((full) => { resetMonitor(full); if (full.status !== 'running') renderFinished(full); });
       } else renderMonitor(s);
     });
     es.addEventListener('status', (e) => {
       const s = JSON.parse(e.data);
+      updateTabTitle(s.status);
       if (!state.live || state.live.runId !== s.runId) resetMonitor(s);
       else { state.live = { ...state.live, ...s }; renderMonitor(state.live); }
     });
@@ -1016,6 +1102,7 @@
     es.addEventListener('finished', (e) => {
       const s = JSON.parse(e.data);
       state.live = { ...state.live, ...s, logs: [] };
+      updateTabTitle(s.status || 'passed', true);
       renderIssues();
       renderMonitor(state.live);
       updateClock(s);
@@ -1123,6 +1210,69 @@
       : '<tr><td colspan="8" class="empty" style="padding:1.2rem">No runs match these filters. Clear a filter or start a run from the Runner.</td></tr>';
     $('#res-shown').textContent = rows.length ? `Showing ${shown.length} of ${plural(rows.length, 'run')}` : '';
     $('#res-more').hidden = rows.length <= results.limit;
+    renderResultsEvidence();
+  }
+
+  function evidenceUrl(value) {
+    const raw = String(value && typeof value === 'object' ? (value.url || value.path || '') : (value || '')).trim();
+    if (/^data:image\/(png|jpeg|webp|gif);base64,/i.test(raw)) return raw;
+    if (/^https?:\/\//i.test(raw)) {
+      try { return new URL(raw).origin === location.origin ? raw : ''; } catch { return ''; }
+    }
+    if (/^\/?reports\//i.test(raw)) return `/${raw.replace(/^\//, '')}`;
+    return '';
+  }
+
+  function renderResultsEvidence() {
+    const grid = $('#res-evidence-grid');
+    const meta = $('#res-evidence-meta');
+    const badge = $('#res-evidence-badge');
+    const openId = [...results.open][0];
+    const target = (openId && results.rows.find((r) => r.runId === openId))
+      || results.rows.find((r) => r.failed > 0 || r.issueCount > 0)
+      || results.rows[0];
+    if (!target) {
+      meta.textContent = '';
+      if (badge) { badge.className = 'badge-soft blue'; badge.textContent = 'Ready'; }
+      grid.innerHTML = '<p class="empty">No runs available for evidence inspection.</p>';
+      return;
+    }
+    meta.textContent = `${target.projectName} / ${target.suiteName} · ${fmtDate(target.startedAt)}`;
+    if (!results.details.has(target.runId)) {
+      if (target.failed > 0 || target.issueCount > 0) {
+        grid.innerHTML = '<p class="empty">Loading failure snippets…</p>';
+        api(`/api/runs/${encodeURIComponent(target.runId)}`)
+          .then((d) => { results.details.set(target.runId, d); renderResultsEvidence(); })
+          .catch(() => { grid.innerHTML = '<p class="empty">Could not load failure details.</p>'; });
+      } else {
+        if (badge) { badge.className = 'badge-soft blue'; badge.textContent = 'Clean'; }
+        grid.innerHTML = '<p class="empty">No failures recorded in this run.</p>';
+      }
+      return;
+    }
+    const run = results.details.get(target.runId) || {};
+    const failedCases = (run.cases || []).filter((c) => c.status === 'failed');
+    const errorIssues = (run.issues || []).filter((i) => i.severity === 'error');
+    const items = failedCases.length
+      ? failedCases.map((c) => {
+          const imgs = [...(Array.isArray(c.attachments) ? c.attachments : []), c.screenshot,
+            ...((c.negative && c.negative.observedMessages) || []).map((m) => m.screenshot)]
+            .map(evidenceUrl).filter(Boolean);
+          return { title: c.name || c.caseId, msg: (c.error && c.error.message) || 'Test case failed', imgs };
+        })
+      : errorIssues.map((i) => ({ title: i.label || 'Error', msg: i.message || 'Execution error', imgs: [] }));
+    const withImgs = items.filter((it) => it.imgs.length > 0).length;
+    if (badge) {
+      badge.className = withImgs ? 'badge-soft blue' : 'badge-soft';
+      badge.textContent = withImgs ? `${withImgs} screenshot${withImgs === 1 ? '' : 's'}` : items.length ? 'No screenshots' : 'Clean';
+    }
+    grid.innerHTML = items.length ? items.slice(0, 8).map((it) => `<article class="evidence-card">
+      <div class="evidence-card-head"><span class="evidence-card-title">${esc(it.title)}</span><span class="badge FAIL">FAIL</span></div>
+      <span class="evidence-card-msg" title="${esc(it.msg)}">${esc(it.msg)}</span>
+      ${it.imgs.length
+        ? `<a class="evidence-thumb-link" href="${esc(it.imgs[0])}" target="_blank" rel="noopener"><img src="${esc(it.imgs[0])}" alt="Failure screenshot for ${esc(it.title)}" loading="lazy"></a>`
+        : '<div class="evidence-placeholder"><span>No screenshot (API / non-UI)</span><span class="badge-soft">Text only</span></div>'}
+    </article>`).join('') : '<p class="empty">No failures recorded for the selected project or run.</p>';
   }
 
   function detailHtml(runId) {
@@ -1130,15 +1280,6 @@
     if (!run) return '<div class="run-detail"><p class="empty">Loading run details…</p></div>';
     if (run.error) return `<div class="run-detail"><p class="error-text">${esc(run.error)}</p></div>`;
     const BADGE = { passed: 'PASS', failed: 'FAIL', skipped: 'SKIP' };
-    const evidenceUrl = (value) => {
-      const raw = String(value || '').trim();
-      if (/^data:image\/(png|jpeg|webp|gif);base64,/i.test(raw)) return raw;
-      if (/^https?:\/\//i.test(raw)) {
-        try { return new URL(raw).origin === location.origin ? raw : ''; } catch { return ''; }
-      }
-      if (/^\/?reports\//i.test(raw)) return `/${raw.replace(/^\//, '')}`;
-      return '';
-    };
     const cases = (run.cases || []).map((c) => {
       const evidence = [...(Array.isArray(c.attachments) ? c.attachments : []), c.screenshot,
         ...((c.negative && c.negative.observedMessages) || []).map((m) => m.screenshot)]
@@ -1177,6 +1318,7 @@
       try { results.details.set(runId, await api(`/api/runs/${encodeURIComponent(runId)}`)); } catch (err) { results.details.set(runId, { error: err.message }); }
       const row = document.querySelector(`tr[data-detail="${CSS.escape(runId)}"] td`);
       if (row) row.innerHTML = detailHtml(runId);
+      renderResultsEvidence();
     }
   }
 
@@ -1232,7 +1374,7 @@
       document.querySelector('main').innerHTML = `<p class="error-text">Could not load configuration: ${esc(err.message)}</p>`;
       return;
     }
-    $('#sel-environment').value = state.config.environment.name === 'prod' ? 'prod' : 'dev';
+    syncEnvUi(state.config.environment.name);
     if (state.config.warnings.length) {
       const b = $('#config-warnings');
       b.hidden = false;
