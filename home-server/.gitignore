@@ -1,0 +1,10 @@
+# Runtime state — never commit (password hashes, session secret, audit log,
+# trash, thumbnail cache, uploaded test data)
+/data/
+/storage/
+
+# Build outputs
+/dist/
+home-server
+home-server-linux-386
+*.exe

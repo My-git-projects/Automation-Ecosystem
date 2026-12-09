@@ -1,0 +1,73 @@
+import { test, expect } from '@playwright/test';
+
+/**
+ * Home Server (home-server/) UI checks against a RUNNING instance.
+ * Skipped unless pointed at one:
+ *   $env:HOME_SERVER_URL = "http://127.0.0.1:18080"
+ *   $env:HOME_ADMIN_USER = "admin"; $env:HOME_ADMIN_PASSWORD = "Admin1!"
+ * See home-server/README.md for starting a local smoke instance.
+ */
+const base = process.env.HOME_SERVER_URL || '';
+const adminUser = process.env.HOME_ADMIN_USER || 'admin';
+const adminPassword = process.env.HOME_ADMIN_PASSWORD || '';
+
+test.skip(!base || !adminPassword, 'HOME_SERVER_URL / HOME_ADMIN_PASSWORD not set');
+
+test.describe('Home Server portal', () => {
+  test('sign-in reaches the portal with the Ecosystem tile', async ({ page }) => {
+    await page.goto(`${base}/login.html`);
+    await expect(page.getByRole('heading', { name: 'Home Server' })).toBeVisible();
+    await page.getByLabel('Username', { exact: true }).fill(adminUser);
+    await page.locator('#password').fill(adminPassword);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    await expect(page.getByText(new RegExp(`Good day, ${adminUser}`, 'i'))).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Automation Ecosystem' })).toBeVisible();
+    await expect(page.getByText(/used of/)).toBeVisible();
+    await expect(page.locator('#userChip')).toContainText(adminUser);
+  });
+
+  test('files: create folder and upload a small file', async ({ page }) => {
+    await page.goto(`${base}/login.html`);
+    await page.getByLabel('Username', { exact: true }).fill(adminUser);
+    await page.locator('#password').fill(adminPassword);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText(new RegExp(`Good day, ${adminUser}`, 'i'))).toBeVisible();
+
+    await page.getByRole('button', { name: 'Files', exact: true }).click();
+    await page.locator('[data-open="shared"]').first().click();
+    const folder = `pwfolder${Date.now()}`;
+    page.once('dialog', async (dialog) => {
+      expect(dialog.type()).toBe('prompt');
+      await dialog.accept(folder);
+    });
+    await page.getByRole('button', { name: /New folder/ }).click();
+    await expect(page.getByText(folder)).toBeVisible();
+
+    const fileName = `pw-upload-${Date.now()}.txt`;
+    await page.locator('#uploadInput').setInputFiles({
+      name: fileName,
+      mimeType: 'text/plain',
+      buffer: Buffer.from('home server playwright upload'),
+    });
+    await expect(page.getByText(fileName)).toBeVisible();
+  });
+
+  test('admin: create a viewer user from the UI', async ({ page }) => {
+    await page.goto(`${base}/login.html`);
+    await page.getByLabel('Username', { exact: true }).fill(adminUser);
+    await page.locator('#password').fill(adminPassword);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText(new RegExp(`Good day, ${adminUser}`, 'i'))).toBeVisible();
+
+    await page.getByRole('button', { name: 'Admin', exact: true }).click();
+    const username = `pwviewer${Date.now()}`;
+    await page.getByLabel(/Username \(min 5\)/).fill(username);
+    await page.getByLabel('Temporary password').fill('Viewer1!');
+    await page.locator('#newRole').selectOption('viewer');
+    await page.getByRole('button', { name: 'Create user' }).click();
+
+    await expect(page.locator('#usersTbody').getByText(username)).toBeVisible();
+    await expect(page.locator('#usersTbody').getByText('must change password')).toBeVisible();
+  });
+});

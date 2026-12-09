@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Server</title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏠</text></svg>">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="mark" aria-hidden="true">🏠</span><span class="brand-text">Home Server</span></div>
+  <nav class="nav" id="mainNav" aria-label="Main">
+    <button type="button" data-view="portal" class="active">Home</button>
+    <button type="button" data-view="files">Files</button>
+    <button type="button" data-view="trash" id="navTrash">Trash</button>
+    <button type="button" data-view="admin" id="navAdmin" hidden>Admin</button>
+    <button type="button" data-view="profile">Profile</button>
+  </nav>
+  <div class="spacer"></div>
+  <span class="user-chip" id="userChip" title="Signed in">
+    <span class="dot" aria-hidden="true"></span>
+    <span class="who" id="chipUser">…</span>
+    <span class="role" id="chipRole"></span>
+  </span>
+  <button type="button" class="btn small-btn" id="logoutBtn">⏻ Logout</button>
+</header>
+
+<main>
+  <!-- ============ PORTAL ============ -->
+  <section id="view-portal">
+    <h1 id="greeting">Welcome home</h1>
+
+    <h2>Automation</h2>
+    <div id="ecoArea"></div>
+
+    <h2>Storage</h2>
+    <div class="card">
+      <div class="progress" id="diskBarWrap"><div id="diskBar"></div></div>
+      <p class="muted small" id="diskText">Checking disk…</p>
+    </div>
+
+    <h2>Browse</h2>
+    <div class="grid areas" id="areaGrid"></div>
+
+    <h2>Favorites</h2>
+    <div class="shelf" id="favShelf"><p class="muted small">Nothing pinned yet — pin photos from Files.</p></div>
+
+    <h2>Recently viewed</h2>
+    <div class="shelf" id="recentShelf"><p class="muted small">Nothing viewed yet.</p></div>
+
+    <h2>Our apps &amp; links</h2>
+    <div class="grid tiles" id="linkGrid"></div>
+    <form id="linkForm" class="card hidden" style="margin-top:0.9rem">
+      <div class="inline-form">
+        <label class="field"><span>Name</span><input type="text" id="linkName" required maxlength="60"></label>
+        <label class="field"><span>URL</span><input type="url" id="linkUrl" required placeholder="http://192.168.1.x:3000"></label>
+        <label class="field"><span>Emoji</span><input type="text" id="linkEmoji" maxlength="4" value="🔗"></label>
+        <label class="field"><span>Kind</span>
+          <select id="linkKind"><option value="link">Link</option><option value="ecosystem">Automation Ecosystem</option></select>
+        </label>
+        <button class="btn primary" type="submit">Add link</button>
+      </div>
+      <label class="field"><span>Description</span><input type="text" id="linkDesc" maxlength="140"></label>
+    </form>
+  </section>
+
+  <!-- ============ FILES ============ -->
+  <section id="view-files" hidden>
+    <h1 id="filesTitle">Files</h1>
+    <div class="crumbs" id="crumbs"></div>
+
+    <div class="toolbar">
+      <span class="grow"><input type="search" id="fileSearch" placeholder="Search in this folder…"></span>
+      <label class="btn primary" id="uploadLabel" style="margin:0">
+        ⬆ Upload
+        <input type="file" id="uploadInput" multiple hidden>
+      </label>
+      <button type="button" class="btn" id="newFolderBtn">📁 New folder</button>
+      <button type="button" class="btn" id="refreshFilesBtn">↻ Refresh</button>
+    </div>
+    <p class="muted small" id="uploadStatus"></p>
+
+    <div class="grid file-grid" id="fileGrid"></div>
+    <p class="muted" id="filesEmpty" hidden>This folder is empty.</p>
+  </section>
+
+  <!-- ============ TRASH ============ -->
+  <section id="view-trash" hidden>
+    <h1>Trash</h1>
+    <p class="muted small">Deleted files wait here before permanent removal. Only admins can permanently delete.</p>
+    <div id="trashList"></div>
+  </section>
+
+  <!-- ============ PROFILE ============ -->
+  <section id="view-profile" hidden>
+    <h1>Profile</h1>
+    <div class="card" style="max-width:460px">
+      <p class="muted small" id="profileInfo"></p>
+      <form id="changePwForm">
+        <label class="field"><span>Current password</span><input type="password" id="cpCurrent" autocomplete="current-password" required></label>
+        <label class="field"><span>New password</span><input type="password" id="cpNew" autocomplete="new-password" required></label>
+        <label class="field"><span>Confirm new password</span><input type="password" id="cpConfirm" autocomplete="new-password" required></label>
+        <p class="muted small">At least 6 characters, with a number and one of !@#$%^&amp;* — nothing else.</p>
+        <p id="cpError" class="hidden" style="color:var(--rose)"></p>
+        <button class="btn primary" type="submit">Change password</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ ADMIN ============ -->
+  <section id="view-admin" hidden>
+    <h1>Admin</h1>
+    <div class="tabs">
+      <button type="button" class="btn tab-btn active" data-tab="users" id="tabUsersBtn">Users</button>
+      <button type="button" class="btn tab-btn" data-tab="roles" id="tabRolesBtn">Roles &amp; permissions</button>
+      <button type="button" class="btn tab-btn" data-tab="audit" id="tabAuditBtn">Audit log</button>
+    </div>
+
+    <div id="tab-users">
+      <div class="card">
+        <h2 style="margin-top:0">Create user</h2>
+        <form id="createUserForm">
+          <div class="inline-form">
+            <label class="field"><span>Username (min 5)</span><input type="text" id="newUsername" required></label>
+            <label class="field"><span>Temporary password</span><input type="password" id="newPassword" required></label>
+            <label class="field"><span>Role</span>
+              <select id="newRole"><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Admin</option></select>
+            </label>
+            <label class="field"><span>Personal quota MB (0 = unlimited)</span><input type="number" id="newQuota" min="0" value="0"></label>
+            <button class="btn primary" type="submit">Create user</button>
+          </div>
+          <p class="muted small">They will be forced to change this password at first sign-in.</p>
+        </form>
+      </div>
+      <div class="card" style="margin-top:0.9rem; overflow-x:auto">
+        <table>
+          <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last login</th><th>Quota</th><th>Actions</th></tr></thead>
+          <tbody id="usersTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tab-roles" hidden>
+      <div class="card perm-matrix">
+        <p class="muted small">Tick the permissions each role gets. Saving is blocked if it would leave no active admin able to manage users and roles (last-admin safeguard).</p>
+        <div id="rolesMatrix"></div>
+        <div style="display:flex; gap:0.6rem; margin-top:1rem; flex-wrap:wrap">
+          <button type="button" class="btn primary" id="saveRolesBtn">Save permissions</button>
+          <button type="button" class="btn" id="resetRolesBtn">Reset to defaults</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-audit" hidden>
+      <div class="card">
+        <div class="inline-form">
+          <label class="field"><span>Filter</span><input type="search" id="auditQ" placeholder="user, action, file…"></label>
+          <button type="button" class="btn" id="auditRefreshBtn">↻ Refresh</button>
+        </div>
+        <div style="overflow-x:auto; margin-top:0.8rem">
+          <table>
+            <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
+            <tbody id="auditTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Preview modal -->
+<div class="modal-backdrop" id="previewBackdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div style="display:flex; gap:0.6rem; align-items:center; margin-bottom:0.8rem">
+      <strong id="previewTitle" style="flex:1; word-break:break-all"></strong>
+      <a class="btn small-btn" id="previewDownload" href="#" download>⬇ Download</a>
+      <button type="button" class="btn small-btn" id="previewClose">✕ Close</button>
+    </div>
+    <div id="previewBody"></div>
+  </div>
+</div>
+
+<!-- Per-user permissions modal -->
+<div class="modal-backdrop" id="permBackdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <h2 style="margin-top:0">Permissions for <span id="permUserName"></span></h2>
+    <p class="muted small">Extra = granted on top of the role. Denied = removed even if the role grants it.</p>
+    <h3>Extra permissions</h3>
+    <div class="perm-checks" id="extraPermsBox"></div>
+    <h3>Deny permissions</h3>
+    <div class="perm-checks" id="denyPermsBox"></div>
+    <div style="display:flex; gap:0.6rem; margin-top:1rem">
+      <button type="button" class="btn primary" id="permSaveBtn">Save</button>
+      <button type="button" class="btn" id="permCancelBtn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

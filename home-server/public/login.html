@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Server — Sign in</title>
+<link rel="stylesheet" href="/login.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏠</text></svg>">
+</head>
+<body>
+<main class="login-wrap">
+  <section class="login-card" aria-labelledby="loginTitle">
+    <div class="brand-row">
+      <span class="mark" aria-hidden="true">🏠</span>
+      <div>
+        <h1 id="loginTitle">Home Server</h1>
+        <p class="muted small">Family portal — photos, videos &amp; files</p>
+      </div>
+    </div>
+
+    <form id="loginForm" novalidate>
+      <label class="field">
+        <span>Username</span>
+        <input id="username" name="username" type="text" autocomplete="username" required>
+      </label>
+
+      <label class="field">
+        <span>Password</span>
+        <span class="pw-row">
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button type="button" id="togglePw" class="btn small-btn" aria-label="Show password">Show</button>
+        </span>
+      </label>
+      <p id="capsHint" class="muted small hidden">Caps Lock is on.</p>
+
+      <ul class="rules" id="rules">
+        <li data-rule="ulen">Username at least 5 characters</li>
+        <li data-rule="plen">Password at least 6 characters</li>
+        <li data-rule="pnum">Password has a number</li>
+        <li data-rule="pspec">Password has a special character (!@#$%^&amp;*)</li>
+      </ul>
+
+      <p id="error" class="error hidden" role="alert"></p>
+
+      <button type="submit" class="btn primary submit" id="submitBtn">Sign in</button>
+    </form>
+  </section>
+</main>
+<script>
+(function () {
+  var form = document.getElementById('loginForm');
+  var username = document.getElementById('username');
+  var password = document.getElementById('password');
+  var errorBox = document.getElementById('error');
+  var submitBtn = document.getElementById('submitBtn');
+
+  function sanitizeNext(raw) {
+    if (!raw) return '/';
+    try { raw = decodeURIComponent(raw); } catch (e) { return '/'; }
+    if (raw.charAt(0) !== '/' || raw.indexOf('//') === 0 || raw.indexOf('/\\') === 0) return '/';
+    if (/[\r\n\t ]/.test(raw)) return '/';
+    if (raw.indexOf('/login') === 0) return '/';
+    return raw.length > 512 ? '/' : raw;
+  }
+  var next = sanitizeNext(new URLSearchParams(location.search).get('next'));
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.remove('hidden');
+    form.classList.remove('shake');
+    void form.offsetWidth;
+    form.classList.add('shake');
+  }
+  function clearError() { errorBox.classList.add('hidden'); errorBox.textContent = ''; }
+
+  function refreshRules() {
+    var u = username.value.trim();
+    var p = password.value;
+    var checks = {
+      ulen: u.length >= 5,
+      plen: p.length >= 6,
+      pnum: /\d/.test(p),
+      pspec: /[!@#$%^&*]/.test(p)
+    };
+    document.querySelectorAll('#rules li').forEach(function (li) {
+      li.classList.toggle('met', !!checks[li.dataset.rule]);
+    });
+    return checks;
+  }
+  username.addEventListener('input', refreshRules);
+  password.addEventListener('input', refreshRules);
+  password.addEventListener('keyup', function (e) {
+    var on = e.getModifierState && e.getModifierState('CapsLock');
+    document.getElementById('capsHint').classList.toggle('hidden', !on);
+  });
+
+  document.getElementById('togglePw').addEventListener('click', function () {
+    var show = password.type === 'password';
+    password.type = show ? 'text' : 'password';
+    this.textContent = show ? 'Hide' : 'Show';
+    password.focus();
+  });
+
+  // Already signed in → bounce onward.
+  fetch('/api/auth/me', { headers: { 'X-Home-App': '1' } })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (me) { if (me && me.authenticated) location.replace(next); })
+    .catch(function () {});
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    clearError();
+    var u = username.value.trim();
+    var p = password.value;
+    var checks = refreshRules();
+    if (!checks.ulen) return showError('Username must be at least 5 characters.');
+    if (/\s/.test(u)) return showError('Username must not contain spaces.');
+    if (!checks.plen) return showError('Password must be at least 6 characters.');
+    if (!/^[A-Za-z0-9!@#$%^&*]+$/.test(p)) return showError('Password may only contain letters, numbers, and the special characters !@#$%^&*.');
+    if (!checks.pnum) return showError('Password must contain at least one number.');
+    if (!checks.pspec) return showError('Password must contain at least one special character (!@#$%^&*).');
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Signing in…';
+    fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Home-App': '1' },
+      body: JSON.stringify({ username: u, password: p })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) { return { ok: r.ok, data: data }; });
+    }).then(function (res) {
+      if (res.ok) { location.replace(next); return; }
+      showError(res.data.error || 'Invalid username or password.');
+    }).catch(function () {
+      showError('Cannot reach the home server. Check that it is running and you are on the home Wi-Fi.');
+    }).then(function () {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Sign in';
+    });
+  });
+
+  refreshRules();
+  username.focus();
+})();
+</script>
+</body>
+</html>

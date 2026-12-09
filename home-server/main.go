@@ -1,0 +1,461 @@
+package main
+
+// Home Server — private LAN website for the old Centrino laptop.
+// Single static binary (linux/386 target), stdlib only.
+//
+//   home-server                       serve (HOME_ADDR, default 0.0.0.0:8080)
+//   home-server create-user <name> [--role admin|editor|viewer]
+//   home-server set-password <name>
+//   home-server set-role <name> <role>
+//   home-server disable-user|enable-user <name>
+//   home-server list-users
+//
+// Passwords for CLI come from HOME_USER_PASSWORD when set, otherwise a
+// stdin prompt (visible echo — prefer the env var over SSH).
+
+import (
+	"bufio"
+	"context"
+	"embed"
+	"fmt"
+	"io/fs"
+	"mime"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+//go:embed public
+var publicFS embed.FS
+
+type Config struct {
+	Addr            string
+	DataDir         string
+	StorageDir      string
+	EcoURL          string
+	ThumbCacheBytes int64
+}
+
+type App struct {
+	cfg     Config
+	secret  string
+	mu      sync.Mutex // users/roles/trash/meta mutations
+	auditMu sync.Mutex
+	thumbMu sync.Mutex
+
+	attempts map[string]*attemptRec
+
+	ecoMu      sync.Mutex
+	ecoCache   *ecoStatus
+	ecoCacheAt time.Time
+}
+
+func configFromEnv() Config {
+	dataDir := envOr("HOME_DATA_DIR", "data")
+	storage := envOr("HOME_STORAGE_DIR", filepath.Join(dataDir, "storage"))
+	thumbMB := 2048
+	if v := os.Getenv("HOME_THUMB_CACHE_MB"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			thumbMB = n
+		}
+	}
+	return Config{
+		Addr:            envOr("HOME_ADDR", "0.0.0.0:8080"),
+		DataDir:         dataDir,
+		StorageDir:      storage,
+		EcoURL:          strings.TrimRight(envOr("HOME_ECO_URL", "http://127.0.0.1:3000"), "/"),
+		ThumbCacheBytes: int64(thumbMB) * 1024 * 1024,
+	}
+}
+
+func envOr(key, def string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return def
+}
+
+func NewApp(cfg Config) (*App, error) {
+	a := &App{cfg: cfg, attempts: map[string]*attemptRec{}}
+	for _, d := range []string{
+		a.authDir(),
+		filepath.Join(cfg.DataDir, "trash"),
+		a.thumbDir(),
+		cfg.StorageDir,
+	} {
+		if err := os.MkdirAll(d, 0o750); err != nil {
+			return nil, err
+		}
+	}
+	for _, area := range areaNames {
+		if err := os.MkdirAll(filepath.Join(cfg.StorageDir, area), 0o750); err != nil {
+			return nil, err
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(cfg.StorageDir, "personal"), 0o750); err != nil {
+		return nil, err
+	}
+	secret, err := a.loadSecret()
+	if err != nil {
+		return nil, err
+	}
+	a.secret = secret
+	// Seed roles.json on first run.
+	if _, err := os.Stat(filepath.Join(a.authDir(), "roles.json")); os.IsNotExist(err) {
+		if err := a.saveRoles(defaultRoles()); err != nil {
+			return nil, err
+		}
+	}
+	a.seedLinks()
+	if store, err := a.loadUsers(); err == nil {
+		for _, u := range store.Users {
+			_ = os.MkdirAll(filepath.Join(cfg.StorageDir, "personal", u.Username), 0o750)
+		}
+	}
+	return a, nil
+}
+
+/* ------------------------------------------------------------ routing */
+
+func (a *App) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]any{"ok": true, "app": "home-server", "version": "0.1.0"})
+	})
+	mux.HandleFunc("POST /api/auth/login", a.handleLogin)
+	mux.HandleFunc("POST /api/auth/logout", a.handleLogout)
+	mux.HandleFunc("GET /api/auth/me", a.handleMe)
+	mux.HandleFunc("POST /api/auth/change-password", a.handleChangePassword)
+
+	mux.HandleFunc("GET /api/status", a.handleStatus)
+	mux.HandleFunc("GET /api/links", a.handleListLinks)
+	mux.HandleFunc("POST /api/links", a.handleCreateLink)
+	mux.HandleFunc("PUT /api/links/{id}", a.handleUpdateLink)
+	mux.HandleFunc("DELETE /api/links/{id}", a.handleDeleteLink)
+
+	mux.HandleFunc("GET /api/admin/users", a.handleListUsers)
+	mux.HandleFunc("POST /api/admin/users", a.handleCreateUser)
+	mux.HandleFunc("PUT /api/admin/users/{username}", a.handleUpdateUser)
+	mux.HandleFunc("POST /api/admin/users/{username}/reset-password", a.handleResetUserPassword)
+	mux.HandleFunc("DELETE /api/admin/users/{username}", a.handleDeleteUser)
+	mux.HandleFunc("GET /api/admin/roles", a.handleGetRoles)
+	mux.HandleFunc("PUT /api/admin/roles", a.handleUpdateRoles)
+	mux.HandleFunc("POST /api/admin/roles/reset", a.handleResetRoles)
+	mux.HandleFunc("GET /api/admin/audit", a.handleAudit)
+
+	mux.HandleFunc("GET /api/files", a.handleListFiles)
+	mux.HandleFunc("POST /api/files/folder", a.handleCreateFolder)
+	mux.HandleFunc("POST /api/files/upload", a.handleUpload)
+	mux.HandleFunc("POST /api/files/rename", a.handleRename)
+	mux.HandleFunc("POST /api/files/move", a.handleMove)
+	mux.HandleFunc("GET /api/files/content", a.handleContent)
+	mux.HandleFunc("GET /api/files/thumb", a.handleThumb)
+	mux.HandleFunc("POST /api/files/trash", a.handleTrashCreate)
+	mux.HandleFunc("GET /api/files/trash", a.handleTrashList)
+	mux.HandleFunc("POST /api/files/trash/restore", a.handleTrashRestore)
+	mux.HandleFunc("DELETE /api/files/trash/{id}", a.handleTrashPurge)
+	mux.HandleFunc("POST /api/files/pin", a.handlePin)
+	mux.HandleFunc("GET /api/files/pinned", a.handlePinned)
+
+	mux.HandleFunc("/", a.handleStatic)
+	return a.gate(mux)
+}
+
+var publicStaticPaths = map[string]bool{
+	"/login.html": true, "/login.css": true, "/styles.css": true, "/favicon.ico": true,
+}
+
+var mustChangeAllowedPaths = map[string]bool{
+	"/": true, "/index.html": true, "/api/auth/me": true,
+	"/api/auth/logout": true, "/api/auth/change-password": true,
+}
+
+func sanitizeNext(raw string) string {
+	if raw == "" {
+		return "/"
+	}
+	v := raw
+	if decoded, err := strings.ReplaceAll(raw, "%2f", "/"), error(nil); err == nil {
+		v = decoded
+	}
+	// light URL decoding mirroring the Node implementation's intent
+	if strings.Contains(v, "%") {
+		var b strings.Builder
+		for i := 0; i < len(v); i++ {
+			if v[i] == '%' && i+2 < len(v) {
+				if n, err := strconv.ParseUint(v[i+1:i+3], 16, 8); err == nil {
+					b.WriteByte(byte(n))
+					i += 2
+					continue
+				}
+			}
+			b.WriteByte(v[i])
+		}
+		v = b.String()
+	}
+	if !strings.HasPrefix(v, "/") || strings.HasPrefix(v, "//") || strings.HasPrefix(v, "/\\") {
+		return "/"
+	}
+	if strings.ContainsAny(v, "\r\n\t ") {
+		return "/"
+	}
+	if strings.HasPrefix(v, "/login") {
+		return "/"
+	}
+	if len(v) > 512 {
+		return "/"
+	}
+	return v
+}
+
+func isBrowserHTML(r *http.Request) bool {
+	return r.Method == http.MethodGet && strings.Contains(r.Header.Get("Accept"), "text/html")
+}
+
+func (a *App) gate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		if publicStaticPaths[path] || path == "/api/health" || path == "/api/auth/login" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		user, roles, _ := a.resolveSession(r)
+		if user == nil {
+			if path == "/api/auth/logout" || path == "/api/auth/me" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			if strings.HasPrefix(path, "/api/") || !isBrowserHTML(r) {
+				writeJSON(w, 401, map[string]any{"error": "Authentication required.", "code": "AUTH_REQUIRED"})
+				return
+			}
+			nextURL := sanitizeNext(r.URL.RequestURI())
+			http.Redirect(w, r, "/login.html?next="+escapeNext(nextURL), http.StatusFound)
+			return
+		}
+		ctx := context.WithValue(r.Context(), userCtx, user)
+		ctx = context.WithValue(ctx, rolesCtx, roles)
+		r = r.WithContext(ctx)
+		if user.MustChangePassword && !mustChangeAllowedPaths[path] && !publicStaticPaths[path] {
+			writeJSON(w, 403, map[string]any{"error": "You must change your password first.", "code": "PASSWORD_CHANGE_REQUIRED"})
+			return
+		}
+		if !isSafeMethod(r.Method) && r.Header.Get("X-Home-App") != "1" {
+			writeJSON(w, 403, map[string]any{"error": "Cross-site request rejected.", "code": "CSRF_REJECTED"})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func isSafeMethod(m string) bool {
+	return m == http.MethodGet || m == http.MethodHead || m == http.MethodOptions
+}
+
+func escapeNext(s string) string {
+	r := strings.NewReplacer("%", "%25", "&", "%26", "?", "%3F", "#", "%23", " ", "%20")
+	return r.Replace(s)
+}
+
+func (a *App) handleStatic(w http.ResponseWriter, r *http.Request) {
+	name := "index.html"
+	switch r.URL.Path {
+	case "/", "/index.html":
+		name = "index.html"
+	case "/login.html", "/login.css", "/styles.css", "/app.js":
+		name = strings.TrimPrefix(r.URL.Path, "/")
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	b, err := fs.ReadFile(publicFS, "public/"+name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	ctype := mime.TypeByExtension(filepath.Ext(name))
+	if ctype == "" {
+		ctype = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", ctype)
+	if strings.HasSuffix(name, ".css") || strings.HasSuffix(name, ".js") {
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	_, _ = w.Write(b)
+}
+
+/* ------------------------------------------------------------ CLI */
+
+func readPasswordCLI() (string, error) {
+	if v := os.Getenv("HOME_USER_PASSWORD"); v != "" {
+		return v, nil
+	}
+	fmt.Fprint(os.Stderr, "Password (echo visible; prefer HOME_USER_PASSWORD env): ")
+	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	fmt.Fprintln(os.Stderr)
+	return strings.TrimRight(line, "\r\n"), err
+}
+
+func runCLI(app *App, args []string) int {
+	if len(args) == 0 {
+		return -1
+	}
+	cmd := args[0]
+	fail := func(err error) int {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	switch cmd {
+	case "list-users":
+		store, err := app.loadUsers()
+		if err != nil {
+			return fail(err)
+		}
+		if len(store.Users) == 0 {
+			fmt.Println("(no users)")
+		}
+		for _, u := range store.Users {
+			fmt.Printf("%s\t%s\t%s\n", u.Username, u.Role, map[bool]string{true: "disabled", false: "active"}[u.Disabled])
+		}
+		return 0
+	case "create-user":
+		if len(args) < 2 {
+			fmt.Fprintln(os.Stderr, "usage: home-server create-user <username> [--role admin|editor|viewer]")
+			return 1
+		}
+		role := "editor"
+		for i := 2; i < len(args); i++ {
+			if args[i] == "--role" && i+1 < len(args) {
+				role = args[i+1]
+				i++
+			}
+		}
+		pw, err := readPasswordCLI()
+		if err != nil {
+			return fail(err)
+		}
+		mustChange := false
+		if os.Getenv("HOME_USER_PASSWORD") != "" && role != "admin" {
+			mustChange = false // CLI-created accounts are operator-set; admin first seed stays usable
+		}
+		u, err := app.createUser("cli", args[1], pw, role, nil, nil, 0, mustChange)
+		if err != nil {
+			return fail(err)
+		}
+		fmt.Printf("Created user %q with role %s\n", u.Username, u.Role)
+		return 0
+	case "set-password":
+		if len(args) < 2 {
+			fmt.Fprintln(os.Stderr, "usage: home-server set-password <username>")
+			return 1
+		}
+		pw, err := readPasswordCLI()
+		if err != nil {
+			return fail(err)
+		}
+		if _, err := app.setUserPassword("cli", args[1], pw, false, true); err != nil {
+			return fail(err)
+		}
+		fmt.Printf("Password updated for %q; existing sessions revoked\n", args[1])
+		return 0
+	case "set-role", "disable-user", "enable-user":
+		if len(args) < 2 {
+			fmt.Fprintln(os.Stderr, "usage: home-server "+cmd+" <username> [role]")
+			return 1
+		}
+		app.mu.Lock()
+		defer app.mu.Unlock()
+		store, err := app.loadUsers()
+		if err != nil {
+			return fail(err)
+		}
+		u := findUser(store, args[1])
+		if u == nil {
+			return fail(fmt.Errorf("user not found"))
+		}
+		switch cmd {
+		case "set-role":
+			if len(args) < 3 || !knownRole(args[2]) {
+				return fail(fmt.Errorf("usage: home-server set-role <username> <admin|editor|viewer>"))
+			}
+			u.Role = args[2]
+		case "disable-user":
+			u.Disabled = true
+			u.SessionVersion++
+		case "enable-user":
+			u.Disabled = false
+		}
+		u.UpdatedAt = nowStr()
+		roles, err := app.loadRoles()
+		if err != nil {
+			return fail(err)
+		}
+		if len(store.Users) > 0 && !protectedAdminExists(store.Users, roles) {
+			// Allow pure bootstrap states with no users at all; otherwise the
+			// safeguard applies exactly as in the UI. A pre-existing broken
+			// state (no protected admin) is reported but CLI recovery via
+			// set-role to admin is the fix, so check the candidate result:
+			return fail(errLastAdmin)
+		}
+		if err := app.saveUsers(store); err != nil {
+			return fail(err)
+		}
+		app.appendAudit("cli", strings.ToUpper(strings.ReplaceAll(cmd, "-", "_")), args[1], "")
+		fmt.Printf("%s applied to %q\n", cmd, args[1])
+		return 0
+	default:
+		fmt.Fprintf(os.Stderr, "unknown command %q\n", cmd)
+		return 1
+	}
+}
+
+func usage() {
+	fmt.Fprintln(os.Stderr, `Home Server (LAN)
+  home-server                          serve HTTP (HOME_ADDR, default 0.0.0.0:8080)
+  home-server create-user <name> [--role admin|editor|viewer]
+  home-server set-password <name>      (HOME_USER_PASSWORD env or stdin prompt)
+  home-server set-role <name> <role>
+  home-server disable-user|enable-user <name>
+  home-server list-users
+Env: HOME_DATA_DIR, HOME_STORAGE_DIR, HOME_ECO_URL, HOME_THUMB_CACHE_MB`)
+}
+
+func main() {
+	cfg := configFromEnv()
+	app, err := NewApp(cfg)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "startup failed:", err)
+		os.Exit(1)
+	}
+	args := os.Args[1:]
+	if len(args) > 0 {
+		switch args[0] {
+		case "serve", "--serve":
+			// fall through to server
+		case "create-user", "set-password", "set-role", "disable-user", "enable-user", "list-users":
+			os.Exit(runCLI(app, args))
+		case "-h", "--help", "help":
+			usage()
+			return
+		default:
+			usage()
+			os.Exit(1)
+		}
+	}
+	srv := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           app.routes(),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	fmt.Printf("home-server listening on %s (data=%s storage=%s ecosystem=%s)\n", cfg.Addr, cfg.DataDir, cfg.StorageDir, cfg.EcoURL)
+	if err := srv.ListenAndServe(); err != nil {
+		fmt.Fprintln(os.Stderr, "server stopped:", err)
+		os.Exit(1)
+	}
+}

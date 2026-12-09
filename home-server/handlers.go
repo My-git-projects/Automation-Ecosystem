@@ -1,0 +1,731 @@
+package main
+
+// HTTP handlers: auth endpoints, admin users/roles/audit, links, status.
+// Permission checks run here (server-side) via requirePerm; the UI hiding
+// buttons is only cosmetic.
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+type ctxKey int
+
+const (
+	userCtx ctxKey = iota
+	rolesCtx
+)
+
+func mustUser(r *http.Request) *User {
+	u, _ := r.Context().Value(userCtx).(*User)
+	return u
+}
+
+func mustRoles(r *http.Request) RolesStore {
+	roles, _ := r.Context().Value(rolesCtx).(RolesStore)
+	return roles
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, err error) {
+	if he, ok := err.(*httpError); ok {
+		writeJSON(w, he.status, map[string]any{"error": he.msg, "code": he.code})
+		return
+	}
+	fmt.Fprintf(os.Stderr, "home-server: %v\n", err)
+	writeJSON(w, 500, map[string]any{"error": "Internal error.", "code": "INTERNAL"})
+}
+
+func notFound(w http.ResponseWriter) {
+	writeJSON(w, 404, map[string]any{"error": "Not found.", "code": "NOT_FOUND"})
+}
+
+func badJSON(w http.ResponseWriter, err error) {
+	writeJSON(w, 400, map[string]any{"error": "Invalid request body.", "code": "BAD_REQUEST", "detail": err.Error()})
+	if err != nil {
+		_ = err
+	}
+}
+
+func decodeJSONBody(r *http.Request, v any, limit int64) error {
+	b, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
+	if err != nil {
+		return err
+	}
+	if int64(len(b)) > limit {
+		return fmt.Errorf("body too large")
+	}
+	if len(strings.TrimSpace(string(b))) == 0 {
+		return fmt.Errorf("empty body")
+	}
+	return json.Unmarshal(b, v)
+}
+
+func requirePerm(w http.ResponseWriter, user *User, roles RolesStore, perm string) bool {
+	if user == nil || !user.hasPerm(roles, perm) {
+		writeJSON(w, 403, map[string]any{"error": "You do not have permission for this action.", "code": "FORBIDDEN"})
+		return false
+	}
+	return true
+}
+
+/* ------------------------------------------------------------ login attempts */
+
+type attemptRec struct {
+	count       int
+	firstAt     time.Time
+	lockedUntil time.Time
+}
+
+func (a *App) lockState(key string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	rec, ok := a.attempts[key]
+	if !ok {
+		return false
+	}
+	now := time.Now()
+	if !rec.lockedUntil.IsZero() && rec.lockedUntil.After(now) {
+		return true
+	}
+	if !rec.lockedUntil.IsZero() || now.Sub(rec.firstAt) > 15*time.Minute {
+		delete(a.attempts, key)
+	}
+	return false
+}
+
+func (a *App) recordFailure(key string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	now := time.Now()
+	rec, ok := a.attempts[key]
+	if !ok || now.Sub(rec.firstAt) > 15*time.Minute {
+		a.attempts[key] = &attemptRec{count: 1, firstAt: now}
+		return
+	}
+	rec.count++
+	if rec.count >= 5 {
+		rec.lockedUntil = now.Add(15 * time.Minute)
+	}
+}
+
+func (a *App) clearFailures(key string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.attempts, key)
+}
+
+/* ------------------------------------------------------------ auth endpoints */
+
+func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := decodeJSONBody(r, &body, 16<<10); err != nil {
+		badJSON(w, err)
+		return
+	}
+	uname, err := validateUsername(body.Username)
+	if err != nil {
+		writeJSON(w, 400, map[string]any{"error": err.Error(), "code": "BAD_REQUEST"})
+		return
+	}
+	if err := validatePassword(body.Password); err != nil {
+		writeJSON(w, 400, map[string]any{"error": err.Error(), "code": "BAD_REQUEST"})
+		return
+	}
+	key := r.RemoteAddr + "|" + uname
+	if a.lockState(key) {
+		writeJSON(w, 429, map[string]any{"error": "Too many failed attempts. Try again later.", "code": "LOCKED"})
+		return
+	}
+	store, err := a.loadUsers()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	user := findUser(store, uname)
+	ok := false
+	if user != nil && !user.Disabled {
+		ok = verifyPassword(body.Password, user.Salt, user.Hash)
+	} else {
+		// constant-shape dummy so unknown/disabled cost the same scrypt work
+		verifyPassword(body.Password, strings.Repeat("a", 32), strings.Repeat("b", 128))
+	}
+	if !ok {
+		a.recordFailure(key)
+		a.audit(uname, "LOGIN_FAILED", uname, r.RemoteAddr)
+		writeJSON(w, 401, map[string]any{"error": "Invalid username or password.", "code": "BAD_CREDENTIALS"})
+		return
+	}
+	a.clearFailures(key)
+	// lastLoginAt (best effort)
+	a.mu.Lock()
+	if s2, err := a.loadUsers(); err == nil {
+		if u2 := findUser(s2, uname); u2 != nil {
+			u2.LastLoginAt = nowStr()
+			_ = a.saveUsers(s2)
+			user = u2
+		}
+	}
+	a.mu.Unlock()
+	roles, _ := a.loadRoles()
+	a.setSessionCookie(w, r, user.Username, user.SessionVersion)
+	a.audit(user.Username, "LOGIN", user.Username, r.RemoteAddr)
+	writeJSON(w, 200, map[string]any{
+		"ok": true, "username": user.Username, "role": user.Role,
+		"mustChangePassword": user.MustChangePassword,
+		"permissions":        user.effectivePerms(roles),
+	})
+}
+
+func (a *App) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if u := mustUser(r); u != nil {
+		a.audit(u.Username, "LOGOUT", u.Username, "")
+	}
+	a.clearSessionCookie(w, r)
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+func (a *App) handleMe(w http.ResponseWriter, r *http.Request) {
+	user, roles := mustUser(r), mustRoles(r)
+	if user == nil {
+		writeJSON(w, 401, map[string]any{"authenticated": false})
+		return
+	}
+	writeJSON(w, 200, map[string]any{
+		"authenticated": true,
+		"user":          user.public(roles),
+	})
+}
+
+func (a *App) handleChangePassword(w http.ResponseWriter, r *http.Request) {
+	user := mustUser(r)
+	if user == nil {
+		writeJSON(w, 401, map[string]any{"error": "Authentication required.", "code": "AUTH_REQUIRED"})
+		return
+	}
+	var body struct {
+		Current string `json:"currentPassword"`
+		New     string `json:"newPassword"`
+	}
+	if err := decodeJSONBody(r, &body, 16<<10); err != nil {
+		badJSON(w, err)
+		return
+	}
+	store, err := a.loadUsers()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	cur := findUser(store, user.Username)
+	if cur == nil || !verifyPassword(body.Current, cur.Salt, cur.Hash) {
+		writeJSON(w, 401, map[string]any{"error": "Current password is incorrect.", "code": "BAD_CREDENTIALS"})
+		return
+	}
+	updated, err := a.setUserPassword(user.Username, user.Username, body.New, false, true)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	a.setSessionCookie(w, r, updated.Username, updated.SessionVersion)
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+/* ------------------------------------------------------------ admin: users */
+
+func (a *App) handleListUsers(w http.ResponseWriter, r *http.Request) {
+	user, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, user, roles, "users.manage") {
+		return
+	}
+	store, err := a.loadUsers()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	out := []publicUser{}
+	for _, u := range store.Users {
+		out = append(out, u.public(roles))
+	}
+	writeJSON(w, 200, map[string]any{"users": out, "roles": roleNames, "permissions": allPermissions})
+}
+
+type userCreateBody struct {
+	Username   string   `json:"username"`
+	Password   string   `json:"password"`
+	Role       string   `json:"role"`
+	ExtraPerms []string `json:"extraPerms"`
+	DenyPerms  []string `json:"denyPerms"`
+	QuotaMB    int      `json:"quotaMB"`
+}
+
+func (a *App) handleCreateUser(w http.ResponseWriter, r *http.Request) {
+	user, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, user, roles, "users.manage") {
+		return
+	}
+	var body userCreateBody
+	if err := decodeJSONBody(r, &body, 32<<10); err != nil {
+		badJSON(w, err)
+		return
+	}
+	created, err := a.createUser(user.Username, body.Username, body.Password, body.Role, body.ExtraPerms, body.DenyPerms, body.QuotaMB, true)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, 201, map[string]any{"ok": true, "user": created.public(roles)})
+}
+
+func cloneUsers(users []*User) []*User {
+	out := make([]*User, 0, len(users))
+	for _, u := range users {
+		c := *u
+		c.ExtraPerms = append([]string{}, u.ExtraPerms...)
+		c.DenyPerms = append([]string{}, u.DenyPerms...)
+		out = append(out, &c)
+	}
+	return out
+}
+
+func (a *App) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
+	actor, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, actor, roles, "users.manage") {
+		return
+	}
+	target := r.PathValue("username")
+	var body struct {
+		Role       *string  `json:"role"`
+		Disabled   *bool    `json:"disabled"`
+		ExtraPerms []string `json:"extraPerms"`
+		DenyPerms  []string `json:"denyPerms"`
+		QuotaMB    *int     `json:"quotaMB"`
+	}
+	if err := decodeJSONBody(r, &body, 32<<10); err != nil {
+		badJSON(w, err)
+		return
+	}
+	if body.Role != nil && !knownRole(*body.Role) {
+		writeJSON(w, 400, map[string]any{"error": "Unknown role.", "code": "BAD_REQUEST"})
+		return
+	}
+	if body.Disabled != nil && *body.Disabled && target == actor.Username {
+		writeJSON(w, 400, map[string]any{"error": "You cannot disable your own account.", "code": "SELF_LOCKOUT"})
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	store, err := a.loadUsers()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	candidate := cloneUsers(store.Users)
+	cu := findUser(&UsersStore{Users: candidate}, target)
+	if cu == nil {
+		writeJSON(w, 404, map[string]any{"error": "User not found.", "code": "NOT_FOUND"})
+		return
+	}
+	details := []string{}
+	if body.Role != nil {
+		if cu.Role != *body.Role {
+			details = append(details, fmt.Sprintf("role %s->%s", cu.Role, *body.Role))
+		}
+		cu.Role = *body.Role
+	}
+	if body.Disabled != nil {
+		if cu.Disabled != *body.Disabled {
+			details = append(details, fmt.Sprintf("disabled=%v", *body.Disabled))
+		}
+		cu.Disabled = *body.Disabled
+		if *body.Disabled {
+			cu.SessionVersion++ // kill live sessions immediately
+		}
+	}
+	if body.ExtraPerms != nil {
+		cu.ExtraPerms = filterKnownPerms(body.ExtraPerms)
+		details = append(details, "extraPerms updated")
+	}
+	if body.DenyPerms != nil {
+		cu.DenyPerms = filterKnownPerms(body.DenyPerms)
+		details = append(details, "denyPerms updated")
+	}
+	if body.QuotaMB != nil {
+		cu.QuotaMB = *body.QuotaMB
+		details = append(details, fmt.Sprintf("quotaMB=%d", *body.QuotaMB))
+	}
+	currentRoles, err := a.loadRoles()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if !protectedAdminExists(candidate, currentRoles) {
+		writeErr(w, lastAdminErr())
+		return
+	}
+	cu.UpdatedAt = nowStr()
+	store.Users = candidate
+	if err := a.saveUsers(store); err != nil {
+		writeErr(w, err)
+		return
+	}
+	a.appendAudit(actor.Username, "USER_UPDATED", target, strings.Join(details, "; "))
+	updated := findUser(store, target)
+	writeJSON(w, 200, map[string]any{"ok": true, "user": updated.public(currentRoles)})
+}
+
+func (a *App) handleResetUserPassword(w http.ResponseWriter, r *http.Request) {
+	actor, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, actor, roles, "users.manage") {
+		return
+	}
+	target := r.PathValue("username")
+	var body struct {
+		Password string `json:"password"`
+	}
+	if err := decodeJSONBody(r, &body, 16<<10); err != nil {
+		badJSON(w, err)
+		return
+	}
+	updated, err := a.setUserPassword(actor.Username, target, body.Password, true, true)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "user": updated.public(roles)})
+}
+
+func (a *App) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
+	actor, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, actor, roles, "users.manage") {
+		return
+	}
+	target := r.PathValue("username")
+	if target == actor.Username {
+		writeJSON(w, 400, map[string]any{"error": "You cannot delete your own account.", "code": "SELF_LOCKOUT"})
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	store, err := a.loadUsers()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if findUser(store, target) == nil {
+		writeJSON(w, 404, map[string]any{"error": "User not found.", "code": "NOT_FOUND"})
+		return
+	}
+	candidate := []*User{}
+	for _, u := range store.Users {
+		if u.Username != target {
+			cpy := *u
+			candidate = append(candidate, &cpy)
+		}
+	}
+	currentRoles, err := a.loadRoles()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if !protectedAdminExists(candidate, currentRoles) {
+		writeErr(w, lastAdminErr())
+		return
+	}
+	store.Users = candidate
+	if err := a.saveUsers(store); err != nil {
+		writeErr(w, err)
+		return
+	}
+	// Preserve (never auto-delete) the user's personal files.
+	personal := filepath.Join(a.cfg.StorageDir, "personal", target)
+	if _, err := os.Stat(personal); err == nil {
+		archived := filepath.Join(a.cfg.StorageDir, "personal",
+			fmt.Sprintf("_orphaned-%s-%s", target, time.Now().Format("20060102-150405")))
+		_ = os.Rename(personal, archived)
+	}
+	a.appendAudit(actor.Username, "USER_DELETED", target, "personal folder archived if present")
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+/* ------------------------------------------------------------ admin: roles */
+
+func (a *App) handleGetRoles(w http.ResponseWriter, r *http.Request) {
+	user, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, user, roles, "roles.manage") {
+		return
+	}
+	writeJSON(w, 200, map[string]any{"roles": roles.Roles, "roleNames": roleNames, "permissions": allPermissions})
+}
+
+func validateRoleDefs(in map[string]RoleDef) (RolesStore, error) {
+	out := RolesStore{Version: 1, Roles: map[string]RoleDef{}}
+	if len(in) != len(roleNames) {
+		return out, badRequest("Exactly the admin, editor and viewer roles are required.")
+	}
+	for _, name := range roleNames {
+		def, ok := in[name]
+		if !ok {
+			return out, badRequest("Missing role: " + name)
+		}
+		for _, p := range def.Permissions {
+			if !knownPermission(p) {
+				return out, badRequest("Unknown permission: " + p)
+			}
+		}
+		label := strings.TrimSpace(def.Label)
+		if label == "" {
+			label = name
+		}
+		out.Roles[name] = RoleDef{Label: label, Permissions: filterKnownPerms(def.Permissions)}
+	}
+	return out, nil
+}
+
+func (a *App) handleUpdateRoles(w http.ResponseWriter, r *http.Request) {
+	actor := mustUser(r)
+	if !requirePerm(w, actor, mustRoles(r), "roles.manage") {
+		return
+	}
+	var body struct {
+		Roles map[string]RoleDef `json:"roles"`
+	}
+	if err := decodeJSONBody(r, &body, 64<<10); err != nil {
+		badJSON(w, err)
+		return
+	}
+	candidate, err := validateRoleDefs(body.Roles)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	store, err := a.loadUsers()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if !protectedAdminExists(store.Users, candidate) {
+		writeErr(w, lastAdminErr())
+		return
+	}
+	if err := a.saveRoles(candidate); err != nil {
+		writeErr(w, err)
+		return
+	}
+	a.appendAudit(actor.Username, "ROLES_UPDATED", "roles", "permission bundles saved")
+	writeJSON(w, 200, map[string]any{"ok": true, "roles": candidate.Roles})
+}
+
+func (a *App) handleResetRoles(w http.ResponseWriter, r *http.Request) {
+	actor := mustUser(r)
+	if !requirePerm(w, actor, mustRoles(r), "roles.manage") {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	store, err := a.loadUsers()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	def := defaultRoles()
+	if !protectedAdminExists(store.Users, def) {
+		writeErr(w, lastAdminErr())
+		return
+	}
+	if err := a.saveRoles(def); err != nil {
+		writeErr(w, err)
+		return
+	}
+	a.appendAudit(actor.Username, "ROLES_RESET", "roles", "")
+	writeJSON(w, 200, map[string]any{"ok": true, "roles": def.Roles})
+}
+
+func (a *App) handleAudit(w http.ResponseWriter, r *http.Request) {
+	user, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, user, roles, "audit.view") {
+		return
+	}
+	q := strings.ToLower(r.URL.Query().Get("q"))
+	entries := a.readAudit(500)
+	out := []auditEntry{}
+	for _, e := range entries {
+		if q == "" || strings.Contains(strings.ToLower(e.Actor+" "+e.Action+" "+e.Target+" "+e.Detail), q) {
+			out = append(out, e)
+		}
+		if len(out) >= 200 {
+			break
+		}
+	}
+	writeJSON(w, 200, map[string]any{"entries": out})
+}
+
+/* ------------------------------------------------------------ links + status */
+
+func (a *App) handleListLinks(w http.ResponseWriter, r *http.Request) {
+	links, err := a.loadLinks()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"links": links})
+}
+
+func (a *App) handleCreateLink(w http.ResponseWriter, r *http.Request) {
+	actor, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, actor, roles, "links.manage") {
+		return
+	}
+	var body Link
+	if err := decodeJSONBody(r, &body, 16<<10); err != nil {
+		badJSON(w, err)
+		return
+	}
+	body.Name = strings.TrimSpace(body.Name)
+	body.URL = strings.TrimSpace(body.URL)
+	if body.Name == "" {
+		writeJSON(w, 400, map[string]any{"error": "Name is required.", "code": "BAD_REQUEST"})
+		return
+	}
+	if err := validLinkURL(body.URL); err != nil {
+		writeErr(w, err)
+		return
+	}
+	body.Kind = strings.TrimSpace(body.Kind)
+	if body.Kind == "" {
+		body.Kind = "link"
+	}
+	if body.Kind != "link" && body.Kind != "ecosystem" {
+		writeJSON(w, 400, map[string]any{"error": "Kind must be link or ecosystem.", "code": "BAD_REQUEST"})
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	links, err := a.loadLinks()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	body.ID = newID()
+	body.URL = strings.TrimRight(body.URL, "/")
+	links = append(links, body)
+	if err := a.saveLinks(links); err != nil {
+		writeErr(w, err)
+		return
+	}
+	a.appendAudit(actor.Username, "LINK_CREATED", body.Name, body.URL)
+	writeJSON(w, 201, map[string]any{"ok": true, "link": body})
+}
+
+func (a *App) handleUpdateLink(w http.ResponseWriter, r *http.Request) {
+	actor, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, actor, roles, "links.manage") {
+		return
+	}
+	id := r.PathValue("id")
+	var body Link
+	if err := decodeJSONBody(r, &body, 16<<10); err != nil {
+		badJSON(w, err)
+		return
+	}
+	if strings.TrimSpace(body.Name) != "" {
+		body.Name = strings.TrimSpace(body.Name)
+	}
+	if strings.TrimSpace(body.URL) != "" {
+		if err := validLinkURL(body.URL); err != nil {
+			writeErr(w, err)
+			return
+		}
+		body.URL = strings.TrimRight(strings.TrimSpace(body.URL), "/")
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	links, err := a.loadLinks()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	found := false
+	for i := range links {
+		if links[i].ID == id {
+			found = true
+			if body.Name != "" {
+				links[i].Name = body.Name
+			}
+			if body.URL != "" {
+				links[i].URL = body.URL
+			}
+			links[i].Desc = body.Desc
+			links[i].Emoji = body.Emoji
+			if body.Kind == "link" || body.Kind == "ecosystem" {
+				links[i].Kind = body.Kind
+			}
+		}
+	}
+	if !found {
+		writeJSON(w, 404, map[string]any{"error": "Link not found.", "code": "NOT_FOUND"})
+		return
+	}
+	if err := a.saveLinks(links); err != nil {
+		writeErr(w, err)
+		return
+	}
+	a.appendAudit(actor.Username, "LINK_UPDATED", id, body.Name)
+	writeJSON(w, 200, map[string]any{"ok": true, "links": links})
+}
+
+func (a *App) handleDeleteLink(w http.ResponseWriter, r *http.Request) {
+	actor, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, actor, roles, "links.manage") {
+		return
+	}
+	id := r.PathValue("id")
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	links, err := a.loadLinks()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	out := []Link{}
+	for _, l := range links {
+		if l.ID != id {
+			out = append(out, l)
+		}
+	}
+	if len(out) == len(links) {
+		writeJSON(w, 404, map[string]any{"error": "Link not found.", "code": "NOT_FOUND"})
+		return
+	}
+	if err := a.saveLinks(out); err != nil {
+		writeErr(w, err)
+		return
+	}
+	a.appendAudit(actor.Username, "LINK_DELETED", id, "")
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+func (a *App) handleStatus(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, map[string]any{
+		"disk":       a.diskStatus(),
+		"ecosystem":  a.ecosystemOnline(),
+		"serverTime": nowStr(),
+		"version":    "0.1.0",
+	})
+}

@@ -1,0 +1,202 @@
+# Home Server — private LAN website for the old Centrino laptop
+
+A single static Go binary (stdlib only, cross-compiled `linux/386`) serving a
+family portal on the repurposed 32-bit laptop: sign-in with roles/permissions,
+a file manager for photos/videos/documents, a thumbnail cache, and a tile that
+redirects to the **Automation Ecosystem Command Center running on the main PC**
+(the Centrino only ever *shows* the frontend tile + an online indicator — all
+test work stays on the main system).
+
+Design decisions (from the planning session):
+
+- **32-bit target** → no Node (official `linux-x86` builds are long gone); one
+  Go binary, ~7.5 MB, idle RAM in the tens of MB. Debian **12** i386 (last
+  release with an i386 installer/kernel — do **not** upgrade to Debian 13).
+- **Auth reuses the Command Center login rules** (`dashboard/phase3/server/auth.js`):
+  scrypt hashes (Go implementation is vector-verified compatible with Node's),
+  HMAC session cookie 12h, 5-fail/15-min lockout, same username/password rules.
+- **Roles `admin` / `editor` / `viewer` only (MVP)** with editable permission
+  bundles + per-user extra/deny overrides, managed **in the Admin UI**
+  (no CLI needed day-to-day). A **last-admin safeguard** rejects any
+  users/roles change that would leave no active admin holding
+  `users.manage` + `roles.manage`.
+- **Storage is the internal HDD only.** No external backup — accepted risk;
+  mitigations are the trash bin, disk-full guards, SMART checks, and keeping
+  originals on phones for anything precious.
+
+---
+
+## Develop / build (main PC, Windows)
+
+Prereq: Go ≥ 1.22 (`winget install GoLang.Go`).
+
+```powershell
+cd D:\Automation-Ecosystem-clean\home-server
+.\build.ps1            # vet + test + linux/386 + windows binaries into dist\
+go test ./...          # unit + httptest integration suites
+```
+
+Run locally for a smoke test:
+
+```powershell
+$env:HOME_DATA_DIR   = "$env:TEMP\home-data"
+$env:HOME_STORAGE_DIR= "$env:TEMP\home-storage"
+$env:HOME_ADDR       = "127.0.0.1:18080"
+$env:HOME_ECO_URL    = "http://127.0.0.1:3000"
+$env:HOME_USER_PASSWORD = "Admin1!"
+.\dist\home-server-windows-amd64.exe create-user admin --role admin
+.\dist\home-server-windows-amd64.exe      # serve
+# open http://127.0.0.1:18080
+```
+
+### Configuration (environment)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HOME_ADDR` | `0.0.0.0:8080` | Listen address |
+| `HOME_DATA_DIR` | `data` | App state: `auth/`, links, audit log, trash, thumbs, meta |
+| `HOME_STORAGE_DIR` | `<data>/storage` | The collection: `photos/ videos/ docs/ shared/ personal/<user>/` |
+| `HOME_ECO_URL` | `http://127.0.0.1:3000` | Main-PC Command Center base (tile seeding + status ping source; the editable UI tile wins when set) |
+| `HOME_THUMB_CACHE_MB` | `2048` | Thumbnail/preview cache cap (LRU-pruned) |
+| `HOME_USER_PASSWORD` | — | CLI password input (else stdin prompt) |
+
+---
+
+## Install on the Centrino (Debian 12 i386, headless)
+
+1. **Install Debian 12 i386 netinst**, minimal (no desktop). Partition manually:
+   - ~20 GB `/` for the OS, **the rest as a second partition mounted at `/srv/home`**
+     (your photos survive an OS reinstall).
+   - Create a normal user, enable SSH. During install give the machine a name
+     like `home-server` (used for the mDNS name below).
+2. **Boot behaviour:** disable lid suspend:
+   `sed -i 's/^#HandleLidSwitch.*/HandleLidSwitch=ignore/' /etc/systemd/logind.conf`
+   then `systemctl restart systemd-logind`. Confirm with a cold boot later.
+3. **Packages:** `sudo apt update && sudo apt install -y openssh-server ufw avahi-daemon smartmontools`
+4. **Firewall:** `sudo ufw allow from 192.168.0.0/16 to any port 8080 proto tcp comment 'home-server'`
+   and `sudo ufw allow ssh`, then `sudo ufw enable`.
+5. **Service user + dirs:**
+   ```bash
+   sudo useradd --system --home-dir /srv/home-server --shell /usr/sbin/nologin home-server
+   sudo mkdir -p /srv/home-server/data /srv/home /opt/home-server
+   sudo chown -R home-server:home-server /srv/home-server /srv/home
+   ```
+6. **Copy the binary** from the main PC:
+   ```powershell
+   scp dist\home-server-linux-386 <user>@<laptop-ip>:/tmp/home-server
+   ```
+   ```bash
+   sudo install -m 0755 /tmp/home-server /opt/home-server/home-server
+   ```
+7. **Environment file** `/etc/home-server.env`:
+   ```
+   HOME_ADDR=0.0.0.0:8080
+   HOME_DATA_DIR=/srv/home-server/data
+   HOME_STORAGE_DIR=/srv/home
+   HOME_ECO_URL=http://<MAIN-PC-LAN-IP>:3000
+   ```
+   (Point the main PC at a fixed IP via a router DHCP reservation; do the same
+   reservation for the laptop, e.g. `192.168.1.50`.)
+8. **Install the unit:** copy `deploy/home-server.service` to
+   `/etc/systemd/system/`, then:
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now home-server
+   journalctl -u home-server -n 20        # check it is listening
+   ```
+9. **First admin (CLI bootstrap only):**
+   ```bash
+   export HOME_DATA_DIR=/srv/home-server/data HOME_STORAGE_DIR=/srv/home
+   export HOME_USER_PASSWORD='Admin1!'     # temporary; change it in the UI right after
+   sudo -E /opt/home-server/home-server create-user admin --role admin
+   ```
+   Then sign in at `http://home-server.local:8080` (or the reserved IP),
+   change the password under **Profile**, and create everyone else in
+   **Admin → Users** (temp password + forced change at first login).
+
+Adding files later: upload in the UI, or copy over SSH/SCP/rsync into
+`/srv/home/photos|videos|docs|shared` (keep ownership `home-server`).
+Rename/move/delete from the UI afterwards — the server keeps the audit log.
+
+### Updating
+
+```powershell
+.\build.ps1 -SkipTests   # after go test has passed once
+scp dist\home-server-linux-386 <user>@<laptop-ip>:/tmp/home-server
+```
+```bash
+sudo systemctl stop home-server
+sudo install -m 0755 /tmp/home-server /opt/home-server/home-server
+sudo systemctl start home-server
+```
+
+---
+
+## Roles & permissions (defaults; editable in Admin → Roles)
+
+| Permission | Admin | Editor | Viewer |
+|---|---|---|---|
+| `files.browse`, `files.download`, `files.pin` | ✓ | ✓ | ✓ |
+| `files.upload`, `files.create_folder`, `files.rename`, `files.move` | ✓ | ✓ | – |
+| `files.delete` (to trash), `files.restore` | ✓ | ✓ | – |
+| `files.permanent_delete` (purge trash) | ✓ | – | – |
+| `files.view_others_personal` | ✓ | – | – |
+| `links.manage` | ✓ | – | – |
+| `users.manage` | ✓ | – | – |
+| `roles.manage` | ✓ | – | – |
+| `audit.view` | ✓ | – | – |
+
+Per-user **extra/deny overrides** are set in Admin → Users → Permissions.
+Personal folders (`personal/<username>/`) are visible only to their owner and
+holders of `files.view_others_personal`.
+
+**CLI (bootstrap/recovery only):** `create-user`, `set-password`, `set-role`,
+`disable-user`, `enable-user`, `list-users`. The same last-admin safeguard
+applies — if the state is ever broken, `set-role <user> admin` on an SSH
+console is the recovery path. Stop the service before CLI writes.
+
+## Caching
+
+- Portal CSS/JS: `Cache-Control: private, max-age=3600`; login page `no-cache`.
+- Photo thumbnails + previews: generated once (one at a time, ~320px / ~1280px
+  JPEG) under `<data>/thumbs/`, served immutable, LRU-pruned at
+  `HOME_THUMB_CACHE_MB`. Delete the directory anytime to rebuild.
+- Favorites + Recently-viewed shelves on the home screen are served from that
+  cache. Videos are streamed originals (HTTP Range) — **no transcoding** on
+  this CPU. `.webp` previews serve the original file (Go stdlib has no webp
+  decoder).
+- Ecosystem tile logo/status: status ping result cached 10 s. The live
+  Command Center app is **not** copied or proxied.
+
+## Disk & health notes
+
+- Uploads are refused when free space drops below 1 GB or 5% of the disk;
+  the portal storage bar warns from 85%.
+- Check drive health weekly: `sudo smartctl -H /dev/sda` (adjust device).
+  **This is your only copy** — if SMART starts failing, copy the collection
+  off the laptop (from the main PC over the LAN) before it dies.
+- Trash lives under `<data>/trash/` until purged by an admin.
+
+## Troubleshooting
+
+- **Page not loading from phone:** same Wi-Fi? `<laptop-ip>:8080` reachable
+  (`ping`, then try the IP instead of `home-server.local` — mDNS range).
+  `journalctl -u home-server` for crashes; `ss -ltnp | grep 8080`.
+- **Ecosystem tile shows Offline:** main PC on, dashboard running on :3000,
+  and `HOME_ECO_URL` (or the tile URL edited in the UI) points at it.
+  Quick check from the laptop: `curl http://<main-pc>:3000/api/health`.
+- **Locked out / lost admin:** SSH in, `systemctl stop home-server`,
+  `home-server set-role <user> admin` (see CLI above), start again.
+  Password rules still apply (min 6, digit, one of `!@#$%^&*`).
+- **Slow first photo preview:** expected — the Centrino decodes one JPEG at a
+  time (large images > 40 MP are skipped with "Preview unavailable").
+
+## Tests
+
+- Go: `go test ./...` — scrypt vectors (RFC 7914 + Node defaults), auth gate,
+  role matrix, must-change flow, last-admin safeguard, session revocation on
+  disable/reset, personal-folder ACLs, trash/restore/purge, thumbnails +
+  Range content, links/status, lockout, user deletion archiving.
+- Playwright (optional, against a running server):
+  `tests/web-functional/home-server.spec.ts` — set `HOME_SERVER_URL`,
+  `HOME_ADMIN_USER`, `HOME_ADMIN_PASSWORD`; skipped when unset.

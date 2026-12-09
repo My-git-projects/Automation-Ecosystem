@@ -1,0 +1,22 @@
+[Unit]
+Description=Home Server (private LAN portal, files, photos)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=home-server
+Group=home-server
+WorkingDirectory=/srv/home-server
+EnvironmentFile=-/etc/home-server.env
+ExecStart=/opt/home-server/home-server
+Restart=on-failure
+RestartSec=5
+# The Centrino has 2 GB RAM and 1 core — hard-cap the service well below that.
+MemoryMax=600M
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/srv/home-server /srv/home
+
+[Install]
+WantedBy=multi-user.target

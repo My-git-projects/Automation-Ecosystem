@@ -1,0 +1,503 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+type testEnv struct {
+	app    *App
+	srv    *httptest.Server
+	client *http.Client
+}
+
+func newTestEnv(t *testing.T) *testEnv {
+	t.Helper()
+	root := t.TempDir()
+	cfg := Config{
+		Addr:            "127.0.0.1:0",
+		DataDir:         filepath.Join(root, "data"),
+		StorageDir:      filepath.Join(root, "storage"),
+		EcoURL:          "http://127.0.0.1:1", // closed port: ecosystem offline
+		ThumbCacheBytes: 1 << 20,
+	}
+	app, err := NewApp(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(app.routes())
+	t.Cleanup(srv.Close)
+	noRedirect := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	_ = noRedirect
+	return &testEnv{app: app, srv: srv, client: srv.Client()}
+}
+
+func (e *testEnv) seed(t *testing.T, username, role, password string, mustChange bool) {
+	t.Helper()
+	if _, err := e.app.createUser("test", username, password, role, nil, nil, 0, mustChange); err != nil {
+		t.Fatalf("seed %s: %v", username, err)
+	}
+}
+
+type resp struct {
+	status int
+	body   map[string]any
+	header http.Header
+	raw    []byte
+}
+
+func (e *testEnv) req(t *testing.T, method, path string, body any, cookie string) resp {
+	t.Helper()
+	var reader io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		reader = bytes.NewReader(b)
+	}
+	r, err := http.NewRequest(method, e.srv.URL+path, reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body != nil {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	r.Header.Set("X-Home-App", "1")
+	if cookie != "" {
+		r.Header.Set("Cookie", cookie)
+	}
+	hresp, err := e.client.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hresp.Body.Close()
+	raw, _ := io.ReadAll(hresp.Body)
+	var m map[string]any
+	_ = json.Unmarshal(raw, &m)
+	return resp{status: hresp.StatusCode, body: m, header: hresp.Header, raw: raw}
+}
+
+func (e *testEnv) login(t *testing.T, username, password string) (string, resp) {
+	t.Helper()
+	r := e.req(t, "POST", "/api/auth/login", map[string]any{"username": username, "password": password}, "")
+	if r.status != 200 {
+		return "", r
+	}
+	sc := r.header.Get("Set-Cookie")
+	cookie := strings.Split(sc, ";")[0]
+	if !strings.Contains(sc, "HttpOnly") {
+		t.Fatalf("session cookie must be HttpOnly, got %q", sc)
+	}
+	return cookie, r
+}
+
+func (e *testEnv) mustLogin(t *testing.T, username, password string) string {
+	t.Helper()
+	c, r := e.login(t, username, password)
+	if c == "" {
+		t.Fatalf("login %s failed: %d %s", username, r.status, r.raw)
+	}
+	return c
+}
+
+func (e *testEnv) upload(t *testing.T, cookie, destDir, filename, content string) resp {
+	t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	if err := mw.WriteField("path", destDir); err != nil {
+		t.Fatal(err)
+	}
+	fw, err := mw.CreateFormFile("file", filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(fw, content); err != nil {
+		t.Fatal(err)
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	r, err := http.NewRequest("POST", e.srv.URL+"/api/files/upload", &buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("Content-Type", mw.FormDataContentType())
+	r.Header.Set("X-Home-App", "1")
+	r.Header.Set("Cookie", cookie)
+	hresp, err := e.client.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hresp.Body.Close()
+	raw, _ := io.ReadAll(hresp.Body)
+	var m map[string]any
+	_ = json.Unmarshal(raw, &m)
+	return resp{status: hresp.StatusCode, body: m, header: hresp.Header, raw: raw}
+}
+
+func bodyStr(r resp, key string) string {
+	s, _ := r.body[key].(string)
+	return s
+}
+
+func entries(res resp) []any {
+	e, _ := res.body["entries"].([]any)
+	return e
+}
+
+func TestGateAndLogin(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+
+	r := e.req(t, "GET", "/api/files", nil, "")
+	if r.status != 401 || bodyStr(r, "code") != "AUTH_REQUIRED" {
+		t.Fatalf("unauth API must be 401 AUTH_REQUIRED, got %d %s", r.status, r.raw)
+	}
+	r = e.req(t, "GET", "/api/auth/me", nil, "")
+	if r.status != 401 {
+		t.Fatalf("me without cookie must be 401, got %d", r.status)
+	}
+	// wrong-case password fails (case-sensitive)
+	if _, lr := e.login(t, "admin1", "admin1!"); lr.status != 401 {
+		t.Fatalf("wrong-case password must fail, got %d", lr.status)
+	}
+	cookie := e.mustLogin(t, "admin1", "Admin1!")
+	me := e.req(t, "GET", "/api/auth/me", nil, cookie)
+	if me.status != 200 {
+		t.Fatalf("me with cookie: %d %s", me.status, me.raw)
+	}
+	user, _ := me.body["user"].(map[string]any)
+	perms, _ := user["permissions"].([]any)
+	found := false
+	for _, p := range perms {
+		if p == "users.manage" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("admin must hold users.manage, perms=%v", perms)
+	}
+	out := e.req(t, "POST", "/api/auth/logout", map[string]any{}, cookie)
+	if out.status != 200 {
+		t.Fatalf("logout: %d", out.status)
+	}
+}
+
+func TestRoleMatrixMustChangeAndFileCRUD(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	adminCookie := e.mustLogin(t, "admin1", "Admin1!")
+
+	// Admin creates a viewer from the UI API with a temporary password.
+	cr := e.req(t, "POST", "/api/admin/users", map[string]any{
+		"username": "viewer1", "password": "Viewer1!", "role": "viewer",
+	}, adminCookie)
+	if cr.status != 201 {
+		t.Fatalf("admin create viewer: %d %s", cr.status, cr.raw)
+	}
+	viewerCookie := e.mustLogin(t, "viewer1", "Viewer1!")
+	me := e.req(t, "GET", "/api/auth/me", nil, viewerCookie)
+	u, _ := me.body["user"].(map[string]any)
+	if u["mustChangePassword"] != true {
+		t.Fatalf("new UI user must have mustChangePassword=true: %s", me.raw)
+	}
+	blocked := e.req(t, "GET", "/api/files?path=shared", nil, viewerCookie)
+	if blocked.status != 403 || bodyStr(blocked, "code") != "PASSWORD_CHANGE_REQUIRED" {
+		t.Fatalf("must-change user must be blocked from files, got %d %s", blocked.status, blocked.raw)
+	}
+	ch := e.req(t, "POST", "/api/auth/change-password", map[string]any{
+		"currentPassword": "Viewer1!", "newPassword": "Mine2@x",
+	}, viewerCookie)
+	if ch.status != 200 {
+		t.Fatalf("change password: %d %s", ch.status, ch.raw)
+	}
+	viewerCookie = strings.Split(ch.header.Get("Set-Cookie"), ";")[0]
+
+	// Viewer can browse but not upload, and cannot manage users.
+	if r := e.req(t, "GET", "/api/files?path=shared", nil, viewerCookie); r.status != 200 {
+		t.Fatalf("viewer browse: %d %s", r.status, r.raw)
+	}
+	if r := e.upload(t, viewerCookie, "shared", "nope.txt", "x"); r.status != 403 {
+		t.Fatalf("viewer upload must be 403, got %d %s", r.status, r.raw)
+	}
+	if r := e.req(t, "GET", "/api/admin/users", nil, viewerCookie); r.status != 403 {
+		t.Fatalf("viewer user management must be 403, got %d", r.status)
+	}
+
+	// Editor full file lifecycle: upload -> rename -> trash -> restore -> trash -> (admin purge)
+	e.seed(t, "editor1", "editor", "Editor1!", false)
+	editorCookie := e.mustLogin(t, "editor1", "Editor1!")
+	up := e.upload(t, editorCookie, "shared", "hello.txt", "hello home")
+	if up.status != 201 {
+		t.Fatalf("editor upload: %d %s", up.status, up.raw)
+	}
+	if r := e.req(t, "POST", "/api/files/rename", map[string]any{"path": "shared/hello.txt", "newName": "renamed.txt"}, editorCookie); r.status != 200 {
+		t.Fatalf("rename: %d %s", r.status, r.raw)
+	}
+	if r := e.req(t, "POST", "/api/files/trash", map[string]any{"paths": []string{"shared/renamed.txt"}}, editorCookie); r.status != 200 {
+		t.Fatalf("trash: %d %s", r.status, r.raw)
+	}
+	tr := e.req(t, "GET", "/api/files/trash", nil, editorCookie)
+	items, _ := tr.body["items"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("trash must hold 1 item, got %s", tr.raw)
+	}
+	id, _ := items[0].(map[string]any)["id"].(string)
+	if r := e.req(t, "POST", "/api/files/trash/restore", map[string]any{"id": id}, editorCookie); r.status != 200 {
+		t.Fatalf("restore: %d %s", r.status, r.raw)
+	}
+	if r := e.req(t, "POST", "/api/files/trash", map[string]any{"paths": []string{"shared/renamed.txt"}}, editorCookie); r.status != 200 {
+		t.Fatalf("re-trash: %d", r.status)
+	}
+	tr = e.req(t, "GET", "/api/files/trash", nil, editorCookie)
+	items, _ = tr.body["items"].([]any)
+	id, _ = items[0].(map[string]any)["id"].(string)
+	if r := e.req(t, "DELETE", "/api/files/trash/"+id, nil, editorCookie); r.status != 403 {
+		t.Fatalf("editor permanent delete must be 403, got %d", r.status)
+	}
+	if r := e.req(t, "DELETE", "/api/files/trash/"+id, nil, adminCookie); r.status != 200 {
+		t.Fatalf("admin purge: %d %s", r.status, r.raw)
+	}
+	if _, err := os.Stat(filepath.Join(e.app.cfg.StorageDir, "shared", "renamed.txt")); !os.IsNotExist(err) {
+		t.Fatal("purged file must not exist on disk")
+	}
+}
+
+func TestLastAdminSafeguardAndOverrides(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	adminCookie := e.mustLogin(t, "admin1", "Admin1!")
+
+	// Editing the admin bundle to drop users.manage must be rejected.
+	roles := e.req(t, "GET", "/api/admin/roles", nil, adminCookie)
+	if roles.status != 200 {
+		t.Fatalf("get roles: %d %s", roles.status, roles.raw)
+	}
+	raw := roles.body["roles"].(map[string]any)
+	for name, def := range raw {
+		m := def.(map[string]any)
+		perms := m["permissions"].([]any)
+		if name == "admin" {
+			kept := []any{}
+			for _, p := range perms {
+				if p != "users.manage" {
+					kept = append(kept, p)
+				}
+			}
+			m["permissions"] = kept
+		}
+		raw[name] = m
+	}
+	put := e.req(t, "PUT", "/api/admin/roles", map[string]any{"roles": raw}, adminCookie)
+	if put.status != 409 || bodyStr(put, "code") != "LAST_ADMIN_PROTECTED" {
+		t.Fatalf("dropping users.manage from sole admin must be 409 LAST_ADMIN_PROTECTED, got %d %s", put.status, put.raw)
+	}
+	// Deny-overriding it away on the sole admin must also be rejected.
+	deny := e.req(t, "PUT", "/api/admin/users/admin1", map[string]any{"denyPerms": []string{"users.manage"}}, adminCookie)
+	if deny.status != 409 {
+		t.Fatalf("deny override on sole admin must be 409, got %d %s", deny.status, deny.raw)
+	}
+	// Self-delete is blocked outright.
+	if r := e.req(t, "DELETE", "/api/admin/users/admin1", nil, adminCookie); r.status != 400 {
+		t.Fatalf("self-delete must be 400, got %d", r.status)
+	}
+
+	// Grant an editor users.manage: users page opens, roles page stays shut.
+	e.seed(t, "editor1", "editor", "Editor1!", false)
+	grant := e.req(t, "PUT", "/api/admin/users/editor1", map[string]any{"extraPerms": []string{"users.manage"}}, adminCookie)
+	if grant.status != 200 {
+		t.Fatalf("grant extra perm: %d %s", grant.status, grant.raw)
+	}
+	editorCookie := e.mustLogin(t, "editor1", "Editor1!")
+	if r := e.req(t, "GET", "/api/admin/users", nil, editorCookie); r.status != 200 {
+		t.Fatalf("editor with users.manage grant must list users, got %d", r.status)
+	}
+	if r := e.req(t, "GET", "/api/admin/roles", nil, editorCookie); r.status != 403 {
+		t.Fatalf("editor without roles.manage must get 403 on roles, got %d", r.status)
+	}
+	// With a second protected admin present, the first can be demoted.
+	e.seed(t, "admin2", "admin", "Admin2!", false)
+	if r := e.req(t, "PUT", "/api/admin/users/admin2", map[string]any{"role": "editor"}, adminCookie); r.status != 200 {
+		t.Fatalf("demoting a non-last admin must succeed: %d %s", r.status, r.raw)
+	}
+}
+
+func TestDisableAndResetRevokeSessions(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "editor1", "editor", "Editor1!", false)
+	adminCookie := e.mustLogin(t, "admin1", "Admin1!")
+	editorCookie := e.mustLogin(t, "editor1", "Editor1!")
+	if r := e.req(t, "GET", "/api/files?path=shared", nil, editorCookie); r.status != 200 {
+		t.Fatalf("editor session must work initially: %d", r.status)
+	}
+	if r := e.req(t, "PUT", "/api/admin/users/editor1", map[string]any{"disabled": true}, adminCookie); r.status != 200 {
+		t.Fatalf("disable: %d %s", r.status, r.raw)
+	}
+	if r := e.req(t, "GET", "/api/files?path=shared", nil, editorCookie); r.status != 401 {
+		t.Fatalf("disabled user's live cookie must die immediately, got %d", r.status)
+	}
+	if r := e.req(t, "POST", "/api/admin/users/editor1/reset-password", map[string]any{"password": "Reset1!"}, adminCookie); r.status != 200 {
+		t.Fatalf("reset: %d %s", r.status, r.raw)
+	}
+	if r := e.req(t, "PUT", "/api/admin/users/editor1", map[string]any{"disabled": false}, adminCookie); r.status != 200 {
+		t.Fatalf("re-enable: %d", r.status)
+	}
+	if r := e.req(t, "GET", "/api/files?path=shared", nil, editorCookie); r.status != 401 {
+		t.Fatalf("pre-reset cookie must stay dead after re-enable, got %d", r.status)
+	}
+	if _, r := e.login(t, "editor1", "Reset1!"); r.status != 200 {
+		t.Fatalf("login with reset temp password must work: %d", r.status)
+	}
+}
+
+func TestPersonalFolderACL(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "alice1", "editor", "Alice1!", false)
+	e.seed(t, "bob22", "editor", "Bob123!", false)
+	admin := e.mustLogin(t, "admin1", "Admin1!")
+	alice := e.mustLogin(t, "alice1", "Alice1!")
+	bob := e.mustLogin(t, "bob22", "Bob123!")
+
+	if r := e.upload(t, alice, "personal/alice1", "mine.txt", "secret"); r.status != 201 {
+		t.Fatalf("alice upload to own personal: %d %s", r.status, r.raw)
+	}
+	if r := e.req(t, "GET", "/api/files?path=personal/alice1", nil, bob); r.status != 403 {
+		t.Fatalf("bob must not list alice's personal folder, got %d", r.status)
+	}
+	list := e.req(t, "GET", "/api/files?path=personal", nil, bob)
+	for _, en := range entries(list) {
+		m, _ := en.(map[string]any)
+		if m["name"] == "alice1" {
+			t.Fatal("bob's personal listing must not show alice1")
+		}
+	}
+	if r := e.req(t, "GET", "/api/files?path=personal/alice1", nil, admin); r.status != 200 {
+		t.Fatalf("admin must see alice's personal folder: %d", r.status)
+	}
+	// Grant view_others_personal → access opens.
+	if r := e.req(t, "PUT", "/api/admin/users/bob22", map[string]any{"extraPerms": []string{"files.view_others_personal"}}, admin); r.status != 200 {
+		t.Fatalf("grant view_others: %d %s", r.status, r.raw)
+	}
+	if r := e.req(t, "GET", "/api/files?path=personal/alice1", nil, bob); r.status != 200 {
+		t.Fatalf("bob with grant must list alice's folder: %d %s", r.status, r.raw)
+	}
+}
+
+func TestThumbnailAndRangeContent(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	cookie := e.mustLogin(t, "admin1", "Admin1!")
+
+	imgPath := filepath.Join(e.app.cfg.StorageDir, "photos", "pic.jpg")
+	img := image.NewRGBA(image.Rect(0, 0, 800, 400))
+	for y := 0; y < 400; y++ {
+		for x := 0; x < 800; x++ {
+			img.Set(x, y, color.RGBA{200, 40, 40, 255})
+		}
+	}
+	f, err := os.Create(imgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := jpeg.Encode(f, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+
+	th := e.req(t, "GET", "/api/files/thumb?path=photos/pic.jpg&size=thumb", nil, cookie)
+	if th.status != 200 || !strings.Contains(th.header.Get("Content-Type"), "image/jpeg") {
+		t.Fatalf("thumb: %d %s", th.status, th.header.Get("Content-Type"))
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(th.raw))
+	if err != nil || cfg.Width != 320 {
+		t.Fatalf("thumb width must be 320, got %+v err=%v", cfg, err)
+	}
+	// second request hits the disk cache
+	th2 := e.req(t, "GET", "/api/files/thumb?path=photos/pic.jpg&size=thumb", nil, cookie)
+	if th2.status != 200 || len(th2.raw) != len(th.raw) {
+		t.Fatalf("cached thumb mismatch: %d vs %d bytes", th2.status, len(th2.raw))
+	}
+
+	// Range request for video-style seeking.
+	req, _ := http.NewRequest("GET", e.srv.URL+"/api/files/content?path=photos/pic.jpg", nil)
+	req.Header.Set("Cookie", cookie)
+	req.Header.Set("X-Home-App", "1")
+	req.Header.Set("Range", "bytes=0-3")
+	hresp, err := e.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hresp.Body.Close()
+	body, _ := io.ReadAll(hresp.Body)
+	if hresp.StatusCode != 206 || len(body) != 4 {
+		t.Fatalf("range must return 206 with 4 bytes, got %d len=%d", hresp.StatusCode, len(body))
+	}
+}
+
+func TestLinksStatusAndLockout(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
+	admin := e.mustLogin(t, "admin1", "Admin1!")
+	viewer := e.mustLogin(t, "viewer1", "Viewer1!")
+
+	if r := e.req(t, "POST", "/api/links", map[string]any{"name": "x", "url": "http://127.0.0.1:9"}, viewer); r.status != 403 {
+		t.Fatalf("viewer link create must be 403, got %d", r.status)
+	}
+	cr := e.req(t, "POST", "/api/links", map[string]any{"name": "Ecosystem", "url": "http://127.0.0.1:1", "kind": "ecosystem"}, admin)
+	if cr.status != 201 {
+		t.Fatalf("admin link create: %d %s", cr.status, cr.raw)
+	}
+	st := e.req(t, "GET", "/api/status", nil, viewer)
+	eco, _ := st.body["ecosystem"].(map[string]any)
+	if eco["online"] != false {
+		t.Fatalf("closed-port ecosystem must report offline: %s", st.raw)
+	}
+	// Lockout: 5 failures then even the right password is refused.
+	for i := 0; i < 5; i++ {
+		if _, r := e.login(t, "viewer1", "Wrong1!"); r.status != 401 {
+			t.Fatalf("wrong login %d must be 401, got %d", i, r.status)
+		}
+	}
+	if _, r := e.login(t, "viewer1", "Viewer1!"); r.status != 429 {
+		t.Fatalf("6th attempt while locked must be 429, got %d", r.status)
+	}
+}
+
+func TestDeleteUserArchivesPersonalFolder(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "carol1", "editor", "Carol1!", false)
+	admin := e.mustLogin(t, "admin1", "Admin1!")
+	carol := e.mustLogin(t, "carol1", "Carol1!")
+	if r := e.upload(t, carol, "personal/carol1", "keep.txt", "precious"); r.status != 201 {
+		t.Fatalf("carol upload: %d %s", r.status, r.raw)
+	}
+	if r := e.req(t, "DELETE", "/api/admin/users/carol1", nil, admin); r.status != 200 {
+		t.Fatalf("delete user: %d %s", r.status, r.raw)
+	}
+	archived := filepath.Join(e.app.cfg.StorageDir, "personal", "_orphaned-carol1-")
+	matches, _ := filepath.Glob(archived + "*")
+	if len(matches) != 1 {
+		t.Fatalf("personal folder must be archived, glob=%v", matches)
+	}
+	if _, err := os.Stat(filepath.Join(matches[0], "keep.txt")); err != nil {
+		t.Fatalf("archived file must survive user deletion: %v", err)
+	}
+	if _, r := e.login(t, "carol1", "Carol1!"); r.status != 401 {
+		t.Fatalf("deleted user must not log in, got %d", r.status)
+	}
+	_ = fmt.Sprintf
+}
