@@ -30,6 +30,7 @@
     var t = $('toast');
     t.textContent = msg;
     t.classList.toggle('error', !!isError);
+    t.classList.toggle('success', !isError);
     t.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3400);
@@ -79,15 +80,45 @@
     var d = new Date(iso);
     return isNaN(d) ? iso : d.toLocaleString();
   }
-  function iconFor(name) {
+  var ICON_PATHS = {
+    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+    video: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m10 9.5 5 2.5-5 2.5z" fill="currentColor" stroke="none"/>',
+    doc: '<path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/><path d="M9 12h6M9 16h6"/>',
+    pdf: '<path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/><text x="9" y="17" font-size="5.2" fill="currentColor" stroke="none" font-weight="700">PDF</text>',
+    music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    archive: '<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/>',
+    lock: '<rect x="4.5" y="11" width="15" height="9.5" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="15.7" r="1.3" fill="currentColor" stroke="none"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.4 3.3-5 6.5-5s5.8 1.6 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.6M18.6 15.4c1.6.7 2.6 2.1 3 4.6"/>',
+    flask: '<path d="M9.5 3h5"/><path d="M10.5 3v5.2L4.8 18a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3L13.5 8.2V3"/><path d="M7.8 14.5h8.4"/>',
+    pin: '<path d="M12 21.5s-6.8-5.4-6.8-10.8a6.8 6.8 0 0 1 13.6 0C18.8 16.1 12 21.5 12 21.5z"/><circle cx="12" cy="10.5" r="2.4"/>',
+    download: '<path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.6 3.6a2.1 2.1 0 0 1 3 3L7.5 18.7 3.5 19.7l1-4z"/>',
+    move: '<path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/>',
+    trash: '<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>',
+    more: '<circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7.1l1.7-1.7"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    home2: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>'
+  };
+  function svgIcon(name, cls) {
+    cls = cls || '';
+    return '<svg class="ic ' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_PATHS[name] || ICON_PATHS.doc) + '</svg>';
+  }
+  function kindFor(name) {
     var ext = (name.split('.').pop() || '').toLowerCase();
-    if (['mp4', 'webm', 'mov', 'mkv', 'avi'].indexOf(ext) >= 0) return '🎬';
-    if (['mp3', 'wav', 'flac', 'ogg'].indexOf(ext) >= 0) return '🎵';
-    if (ext === 'pdf') return '📕';
-    if (['txt', 'md', 'json', 'log'].indexOf(ext) >= 0) return '📄';
-    if (['zip', 'rar', '7z'].indexOf(ext) >= 0) return '🗜️';
-    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].indexOf(ext) >= 0) return '🖼️';
-    return '📄';
+    if (['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v'].indexOf(ext) >= 0) return { icon: 'video', cls: 'ic-video' };
+    if (['mp3', 'wav', 'flac', 'ogg'].indexOf(ext) >= 0) return { icon: 'music', cls: 'ic-video' };
+    if (ext === 'pdf') return { icon: 'pdf', cls: '' };
+    if (['zip', 'rar', '7z', 'tar', 'gz'].indexOf(ext) >= 0) return { icon: 'archive', cls: 'ic-shared' };
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].indexOf(ext) >= 0) return { icon: 'image', cls: 'ic-photo' };
+    return { icon: 'doc', cls: 'ic-doc' };
+  }
+  function iconFor(name) {
+    var k = kindFor(name);
+    return svgIcon(k.icon, k.cls);
   }
   function isImage(name) { return ['jpg', 'jpeg', 'png', 'gif', 'webp'].indexOf((name.split('.').pop() || '').toLowerCase()) >= 0; }
   function isVideo(name) { return ['mp4', 'webm', 'mov', 'm4v'].indexOf((name.split('.').pop() || '').toLowerCase()) >= 0; }
@@ -120,17 +151,17 @@
   function ecoTileHTML(link, eco) {
     var online = eco && eco.online;
     var target = (link.url || '').replace(/\/+$/, '') + '/login.html';
-    return '<a class="card tile eco-tile" href="' + esc(target) + '" target="_blank" rel="noopener">' +
-      '<span class="emoji">🧪</span>' +
-      '<h3>Automation Ecosystem</h3>' +
-      '<p><span class="status-dot' + (online ? ' on' : '') + '"></span>' +
-      (online ? 'Command Center is online' : 'Command Center is offline — start it on the main PC') + '</p>' +
-      '<p class="small">Run tests on the main PC → opens its sign-in page</p></a>';
+    return '<a class="eco-tile" href="' + esc(target) + '" target="_blank" rel="noopener">' +
+      '<span class="eco-icon">' + svgIcon('flask') + '</span>' +
+      '<span><h3>Automation Ecosystem</h3>' +
+      '<span class="eco-status-line"><span class="status-dot' + (online ? ' on' : '') + '"></span>' +
+      (online ? 'Command Center is online' : 'Command Center is offline — start it on the main PC') + '</span>' +
+      '<p>Run tests on the main PC → opens its sign-in page</p></span></a>';
   }
 
   function loadPortal() {
     api('/api/status').then(function (st) {
-      $('greeting').textContent = 'Good day, ' + state.me.username + '.';
+      $('greeting').innerHTML = 'Good day, ' + esc(state.me.username) + '.<span class="sparkle" aria-hidden="true">✦</span>';
       if (st.disk && st.disk.known) {
         var pct = st.disk.percent;
         $('diskBar').style.width = pct + '%';
@@ -150,15 +181,16 @@
     }).catch(function () {});
 
     var areas = [
-      { name: 'photos', label: 'Photos', emoji: '🖼️', desc: 'Family photos' },
-      { name: 'videos', label: 'Videos', emoji: '🎬', desc: 'Family videos' },
-      { name: 'docs', label: 'Documents', emoji: '📄', desc: 'Documents & PDFs' },
-      { name: 'shared', label: 'Shared', emoji: '🤝', desc: 'Shared with everyone' },
-      { name: 'personal/' + state.me.username, label: 'My Personal', emoji: '🔒', desc: 'Only you (and admins)' }
+      { name: 'photos', label: 'Photos', icon: 'image', cls: 'ic-photo', desc: 'Family photos' },
+      { name: 'videos', label: 'Videos', icon: 'video', cls: 'ic-video', desc: 'Family videos' },
+      { name: 'docs', label: 'Documents', icon: 'doc', cls: 'ic-doc', desc: 'Documents & PDFs' },
+      { name: 'shared', label: 'Shared', icon: 'users', cls: 'ic-shared', desc: 'Shared with everyone' },
+      { name: 'personal/' + state.me.username, label: 'My Personal', icon: 'lock', cls: 'ic-lock', desc: 'Only you (and admins)', lock: true }
     ];
     $('areaGrid').innerHTML = areas.map(function (a) {
-      return '<button type="button" class="card tile" data-area="' + esc(a.name) + '">' +
-        '<span class="emoji">' + a.emoji + '</span><h3>' + esc(a.label) + '</h3><p>' + esc(a.desc) + '</p></button>';
+      return '<button type="button" class="card tile area-card" data-area="' + esc(a.name) + '">' +
+        (a.lock ? '<span class="corner-lock">' + svgIcon('lock') + '</span>' : '') +
+        '<span class="area-icon ' + a.cls + '">' + svgIcon(a.icon) + '</span><h3>' + esc(a.label) + '</h3><p>' + esc(a.desc) + '</p></button>';
     }).join('');
     $('areaGrid').querySelectorAll('[data-area]').forEach(function (b) {
       b.addEventListener('click', function () { state.path = b.dataset.area; showView('files'); });
@@ -170,7 +202,7 @@
     el.innerHTML = entries.map(function (e) {
       var media = isImage(e.name)
         ? '<img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy">'
-        : '<img src="" alt="" style="display:none"><div style="height:105px;display:flex;align-items:center;justify-content:center;font-size:2rem;background:var(--surface-2);border-radius:10px;border:1px solid var(--line)">' + iconFor(e.name) + '</div>';
+        : '<span class="shelf-fallback">' + iconFor(e.name) + '</span>';
       return '<div class="shelf-item" data-path="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + media +
         '<div class="sname">' + esc(e.name) + '</div></div>';
     }).join('');
@@ -187,9 +219,11 @@
       $('ecoArea').innerHTML = ecoLink ? ecoTileHTML(ecoLink, eco) :
         '<div class="card"><p class="muted small">No Automation Ecosystem tile configured yet.</p></div>';
       $('linkGrid').innerHTML = others.map(function (l) {
-        return '<a class="card tile" href="' + esc(l.url) + '" target="_blank" rel="noopener">' +
-          '<span class="emoji">' + esc(l.emoji || '🔗') + '</span><h3>' + esc(l.name) + '</h3><p>' + esc(l.desc || '') + '</p>' +
-          (has('links.manage') ? '<span class="btn small-btn danger" style="margin-top:0.5rem" data-delete-link="' + esc(l.id) + '">Delete</span>' : '') +
+        var iconHtml = l.emoji ? esc(l.emoji) : svgIcon('link', 'ic-photo');
+        return '<a class="card tile link-tile" href="' + esc(l.url) + '" target="_blank" rel="noopener">' +
+          '<span class="area-icon">' + iconHtml + '</span>' +
+          '<span><h3>' + esc(l.name) + '</h3><p>' + esc(l.desc || '') + '</p></span>' +
+          (has('links.manage') ? '<span class="btn small-btn danger delete-link-chip" data-delete-link="' + esc(l.id) + '">Delete</span>' : '') +
           '</a>';
       }).join('') || '<p class="muted small">No links yet.</p>';
       $('linkGrid').querySelectorAll('[data-delete-link]').forEach(function (b) {
@@ -220,7 +254,7 @@
   /* ---------------- files ---------------- */
   function renderCrumbs(p) {
     var parts = p ? p.split('/') : [];
-    var html = '<button type="button" data-crumb="">🏠 Home</button>';
+    var html = '<button type="button" data-crumb="">' + svgIcon('home2') + 'Home</button>';
     var acc = '';
     parts.forEach(function (seg, i) {
       acc = acc ? acc + '/' + seg : seg;
@@ -230,7 +264,8 @@
     $('crumbs').querySelectorAll('[data-crumb]').forEach(function (b) {
       b.addEventListener('click', function () { state.path = b.dataset.crumb; $('fileSearch').value = ''; loadFiles(state.path); });
     });
-    $('filesTitle').textContent = p ? ('Files — ' + p) : 'Files';
+    var lastSeg = parts.length ? parts[parts.length - 1] : '';
+    $('filesTitle').textContent = lastSeg ? (lastSeg.charAt(0).toUpperCase() + lastSeg.slice(1)) : 'Files';
   }
 
   function loadFiles(p) {
@@ -244,32 +279,75 @@
     }).catch(function (e) { toast(e.message, true); });
   }
 
+  function closeFileMenus() {
+    document.querySelectorAll('.file-card.menu-open').forEach(function (card) {
+      card.classList.remove('menu-open');
+      var menu = card.querySelector('.card-menu');
+      if (menu) menu.hidden = true;
+      var btn = card.querySelector('[data-menu-btn]');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    });
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.file-card')) closeFileMenus();
+    else if (e.target.closest('.card-menu button, .card-menu a')) closeFileMenus();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeFileMenus();
+  });
+
   function renderFiles() {
     var grid = $('fileGrid');
     $('filesEmpty').hidden = state.entries.length > 0;
     grid.innerHTML = state.entries.map(function (e) {
-      var thumb = e.type === 'dir'
-        ? '<div class="thumb" data-open="' + esc(e.path) + '">📁</div>'
-        : isImage(e.name)
-          ? '<div class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy"></div>'
-          : '<div class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + iconFor(e.name) + '</div>';
-      var actions = '';
+      var extLc = (e.name.split('.').pop() || '').toLowerCase();
+      var kind = kindFor(e.name);
+      var thumb;
       if (e.type === 'dir') {
-        actions += '<button class="btn small-btn" data-open="' + esc(e.path) + '">Open</button>';
+        thumb = '<div class="thumb" data-open="' + esc(e.path) + '">' + svgIcon('folder', 'ic-shared') + '</div>';
+      } else if (isImage(e.name)) {
+        thumb = '<div class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy"></div>';
+      } else if (isVideo(e.name)) {
+        thumb = '<div class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><span class="play-badge"></span><span class="type-badge">' + svgIcon('video') + '</span></div>';
+      } else if (extLc === 'pdf' || ['txt', 'md', 'json', 'log', 'csv'].indexOf(extLc) >= 0) {
+        thumb = '<div class="thumb doc-thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + iconFor(e.name) + '<span class="type-badge">' + svgIcon(kind.icon) + '</span></div>';
       } else {
-        actions += '<button class="btn small-btn" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">Preview</button>';
-        if (has('files.download')) actions += '<a class="btn small-btn" href="' + esc(contentUrl(e.path)) + '" download>Download</a>';
-        if (has('files.pin')) actions += '<button class="btn small-btn" data-pin="' + esc(e.path) + '">' + (state.favSet.has(e.path) ? '📌 Unpin' : '📌 Pin') + '</button>';
+        thumb = '<div class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + iconFor(e.name) + '<span class="type-badge">' + svgIcon(kind.icon) + '</span></div>';
       }
       var topLevel = e.path === '' || e.path.indexOf('/') < 0 || /^personal\/[^/]+$/.test(e.path);
-      if (has('files.rename') && !topLevel) actions += '<button class="btn small-btn" data-rename="' + esc(e.path) + '" data-name="' + esc(e.name) + '">Rename</button>';
-      if (has('files.move') && !topLevel) actions += '<button class="btn small-btn" data-move="' + esc(e.path) + '">Move</button>';
-      if (has('files.delete') && !topLevel) actions += '<button class="btn small-btn danger" data-delete="' + esc(e.path) + '">Delete</button>';
-      return '<div class="card file-card">' + thumb +
+      var menuItems = '';
+      if (e.type === 'dir') {
+        menuItems += '<button type="button" data-open="' + esc(e.path) + '">' + svgIcon('folder') + 'Open</button>';
+      } else {
+        menuItems += '<button type="button" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + svgIcon('eye') + 'Preview</button>';
+        if (has('files.download')) menuItems += '<a href="' + esc(contentUrl(e.path)) + '" download>' + svgIcon('download') + 'Download</a>';
+        if (has('files.pin')) menuItems += '<button type="button" data-pin="' + esc(e.path) + '">' + svgIcon('pin') + (state.favSet.has(e.path) ? 'Unpin' : 'Pin') + '</button>';
+      }
+      if (has('files.rename') && !topLevel) menuItems += '<button type="button" data-rename="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + svgIcon('edit') + 'Rename</button>';
+      if (has('files.move') && !topLevel) menuItems += '<button type="button" data-move="' + esc(e.path) + '">' + svgIcon('move') + 'Move</button>';
+      if (has('files.delete') && !topLevel) menuItems += '<button type="button" class="menu-danger" data-delete="' + esc(e.path) + '">' + svgIcon('trash') + 'Delete</button>';
+      var menuBtn = menuItems ? '<button type="button" class="btn small-btn card-menu-btn" data-menu-btn aria-haspopup="menu" aria-expanded="false" aria-label="More actions for ' + esc(e.name) + '">' + svgIcon('more') + '</button>' : '';
+      var menuHtml = menuItems ? '<div class="card-menu" role="menu" hidden>' + menuItems + '</div>' : '';
+      return '<div class="card file-card">' + thumb + menuHtml +
         '<div class="fname">' + esc(e.name) + '</div>' +
-        '<div class="fmeta">' + (e.type === 'dir' ? 'Folder' : fmtSize(e.size)) + ' · ' + esc(fmtDate(e.modTime)) + '</div>' +
-        '<div class="actions">' + actions + '</div></div>';
+        '<div class="file-card-foot"><div class="fmeta">' + (e.type === 'dir' ? 'Folder' : fmtSize(e.size)) + ' · ' + esc(fmtDate(e.modTime)) + '</div>' + menuBtn + '</div></div>';
     }).join('');
+
+    grid.querySelectorAll('[data-menu-btn]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var card = btn.closest('.file-card');
+        var menu = card ? card.querySelector('.card-menu') : null;
+        if (!card || !menu) return;
+        var willOpen = menu.hidden;
+        closeFileMenus();
+        if (willOpen) {
+          menu.hidden = false;
+          card.classList.add('menu-open');
+          btn.setAttribute('aria-expanded', 'true');
+        }
+      });
+    });
 
     grid.querySelectorAll('[data-open]').forEach(function (b) {
       b.addEventListener('click', function () { loadFiles(b.dataset.open); });
@@ -334,6 +412,38 @@
       .catch(function (e) { toast(e.message, true); });
   });
 
+  function uploadOne(file, idx, total) {
+    var status = $('uploadStatus');
+    return new Promise(function (resolve, reject) {
+      var fd = new FormData();
+      fd.append('path', state.path);
+      fd.append('file', file);
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/files/upload');
+      xhr.setRequestHeader('X-Home-App', '1');
+      xhr.upload.onprogress = function (e) {
+        var pct = e.lengthComputable ? Math.round((e.loaded / Math.max(1, e.total)) * 100) : '?';
+        status.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span>';
+        status.lastElementChild.textContent = 'Uploading ' + (idx + 1) + '/' + total + ': ' + file.name +
+          (e.lengthComputable ? ' (' + pct + '%)' : ' …');
+      };
+      xhr.onload = function () {
+        var data = {};
+        try { data = JSON.parse(xhr.responseText || '{}'); } catch (err) { /* ignore */ }
+        if (xhr.status === 401) { loginRedirect(); reject(new Error('Signed out.')); return; }
+        if (xhr.status === 403 && data.code === 'PASSWORD_CHANGE_REQUIRED') {
+          showView('profile');
+          reject(new Error(data.error || 'You must change your password first.'));
+          return;
+        }
+        if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+        else reject(new Error(data.error || ('Upload failed (' + xhr.status + ')')));
+      };
+      xhr.onerror = function () { reject(new Error('Upload failed — connection error.')); };
+      xhr.send(fd);
+    });
+  }
+
   $('uploadInput').addEventListener('change', function () {
     var files = Array.prototype.slice.call(this.files || []);
     this.value = '';
@@ -341,20 +451,14 @@
     var status = $('uploadStatus');
     var chain = Promise.resolve();
     files.forEach(function (f, idx) {
-      chain = chain.then(function () {
-        status.textContent = 'Uploading ' + (idx + 1) + '/' + files.length + ': ' + f.name + ' …';
-        var fd = new FormData();
-        fd.append('path', state.path);
-        fd.append('file', f);
-        return api('/api/files/upload', { method: 'POST', body: fd });
-      });
+      chain = chain.then(function () { return uploadOne(f, idx, files.length); });
     });
     chain.then(function () {
       status.textContent = '';
-      toast('Upload complete');
+      toast('✓ File uploaded successfully');
       loadFiles(state.path);
     }).catch(function (e) {
-      status.textContent = '';
+      status.innerHTML = '';
       toast('Upload failed: ' + e.message, true);
       loadFiles(state.path);
     });

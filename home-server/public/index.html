@@ -9,13 +9,13 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="mark" aria-hidden="true">🏠</span><span class="brand-text">Home Server</span></div>
+  <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></span><span class="brand-text">Home Server</span></div>
   <nav class="nav" id="mainNav" aria-label="Main">
-    <button type="button" data-view="portal" class="active">Home</button>
-    <button type="button" data-view="files">Files</button>
-    <button type="button" data-view="trash" id="navTrash">Trash</button>
-    <button type="button" data-view="admin" id="navAdmin" hidden>Admin</button>
-    <button type="button" data-view="profile">Profile</button>
+    <button type="button" data-view="portal" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>Home</button>
+    <button type="button" data-view="files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Files</button>
+    <button type="button" data-view="trash" id="navTrash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>Trash</button>
+    <button type="button" data-view="admin" id="navAdmin" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>Admin</button>
+    <button type="button" data-view="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-3.8 3.8-5.5 7.5-5.5s6.7 1.7 7.5 5.5"/></svg>Profile</button>
   </nav>
   <div class="spacer"></div>
   <span class="user-chip" id="userChip" title="Signed in">
@@ -23,7 +23,7 @@
     <span class="who" id="chipUser">…</span>
     <span class="role" id="chipRole"></span>
   </span>
-  <button type="button" class="btn small-btn" id="logoutBtn">⏻ Logout</button>
+  <button type="button" class="btn small-btn" id="logoutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.3 6.4a8 8 0 1 0 11.4 0"/></svg>Logout</button>
 </header>
 
 <main>
@@ -31,26 +31,29 @@
   <section id="view-portal">
     <h1 id="greeting">Welcome home</h1>
 
-    <h2>Automation</h2>
-    <div id="ecoArea"></div>
-
-    <h2>Storage</h2>
-    <div class="card">
-      <div class="progress" id="diskBarWrap"><div id="diskBar"></div></div>
-      <p class="muted small" id="diskText">Checking disk…</p>
+    <div class="portal-top">
+      <div id="ecoArea"></div>
+      <div class="card storage-card">
+        <h3>Storage</h3>
+        <div class="progress" id="diskBarWrap"><div id="diskBar"></div></div>
+        <p class="disk-text" id="diskText">Checking disk…</p>
+      </div>
     </div>
 
-    <h2>Browse</h2>
+    <h2>Browse Cards</h2>
     <div class="grid areas" id="areaGrid"></div>
 
-    <h2>Favorites</h2>
-    <div class="shelf" id="favShelf"><p class="muted small">Nothing pinned yet — pin photos from Files.</p></div>
+    <div class="portal-cols">
+      <div>
+        <h2>Favorites</h2>
+        <div class="shelf" id="favShelf"><p class="muted small">Nothing pinned yet — pin photos from Files.</p></div>
 
-    <h2>Recently viewed</h2>
-    <div class="shelf" id="recentShelf"><p class="muted small">Nothing viewed yet.</p></div>
-
-    <h2>Our apps &amp; links</h2>
-    <div class="grid tiles" id="linkGrid"></div>
+        <h2>Recently Viewed</h2>
+        <div class="shelf" id="recentShelf"><p class="muted small">Nothing viewed yet.</p></div>
+      </div>
+      <div>
+        <h2>Our Apps &amp; Links</h2>
+        <div class="grid link-tiles" id="linkGrid"></div>
     <form id="linkForm" class="card hidden" style="margin-top:0.9rem">
       <div class="inline-form">
         <label class="field"><span>Name</span><input type="text" id="linkName" required maxlength="60"></label>
@@ -63,6 +66,8 @@
       </div>
       <label class="field"><span>Description</span><input type="text" id="linkDesc" maxlength="140"></label>
     </form>
+      </div>
+    </div>
   </section>
 
   <!-- ============ FILES ============ -->
@@ -71,15 +76,16 @@
     <div class="crumbs" id="crumbs"></div>
 
     <div class="toolbar">
-      <span class="grow"><input type="search" id="fileSearch" placeholder="Search in this folder…"></span>
+      <span class="grow"><input type="search" id="fileSearch" placeholder="Search in this folder…" aria-label="Search in this folder"></span>
       <label class="btn primary" id="uploadLabel" style="margin:0">
-        ⬆ Upload
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m6.5 9.5 5.5-5.5 5.5 5.5"/><path d="M4 20h16"/></svg>
+        Upload
         <input type="file" id="uploadInput" multiple hidden>
       </label>
-      <button type="button" class="btn" id="newFolderBtn">📁 New folder</button>
-      <button type="button" class="btn" id="refreshFilesBtn">↻ Refresh</button>
+      <button type="button" class="btn" id="newFolderBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>New folder</button>
+      <button type="button" class="btn" id="refreshFilesBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Refresh</button>
     </div>
-    <p class="muted small" id="uploadStatus"></p>
+    <p class="upload-status" id="uploadStatus" role="status"></p>
 
     <div class="grid file-grid" id="fileGrid"></div>
     <p class="muted" id="filesEmpty" hidden>This folder is empty.</p>
