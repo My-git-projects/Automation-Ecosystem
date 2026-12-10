@@ -473,11 +473,9 @@
       <p id="triage-summary">No summary loaded yet.</p>
     </article>
 
-    <div class="triage-layout">
-    <div class="triage-left">
+    <div class="triage-top">
     <div class="outcomes triage-kpis" id="triage-cards"></div>
-
-    <article class="panel">
+    <article class="panel triage-mix">
       <div class="panel-head">
         <div><span class="eyebrow">Classification mix</span><h2>Script vs runtime errors</h2></div>
       </div>
@@ -486,17 +484,8 @@
       <div class="panel-head"><div><span class="eyebrow">Trend</span><h2>Failures per recent run</h2></div></div>
       <div id="triage-trend"></div>
     </article>
-
-    <article class="panel">
-      <div class="panel-head">
-        <div><span class="eyebrow">Healer impact</span><h2>Healed by patching</h2></div>
-        <span class="count-badge zero" id="triage-healed-count">0</span>
-      </div>
-      <ul class="concerns" id="triage-healed"></ul>
-    </article>
-
-    </div><!-- /triage-left -->
-
+    </div>
+    <div class="triage-bottom">
     <aside class="panel triage-right">
       <div class="panel-head">
         <div><span class="eyebrow">Failures</span><h2>Distinct failures by run</h2><p class="panel-note">Open a run to see its detected issues, then select one for full triage details below.</p></div>
@@ -509,7 +498,14 @@
         <button type="button" class="button" id="triage-next">Next →</button>
       </div>
     </aside>
-    </div><!-- /triage-layout -->
+    <article class="panel triage-healed-panel">
+      <div class="panel-head">
+        <div><span class="eyebrow">Healer impact</span><h2>Healed by patching</h2></div>
+        <span class="count-badge zero" id="triage-healed-count">0</span>
+      </div>
+      <ul class="concerns" id="triage-healed"></ul>
+    </article>
+    </div>
     <div id="triage-detail" class="triage-detail-card">
       <p class="section-meta">Select a failure above to see its triage details here.</p>
     </div>

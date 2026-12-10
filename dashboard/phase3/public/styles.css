@@ -741,17 +741,16 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .triage-trend { display: flex; gap: 0.5rem; align-items: flex-end; min-height: 4.5rem; border-bottom: 1px solid var(--line); padding-bottom: 0.4rem; }
 .trend-col { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; }
 .trend-bar { width: 1.1rem; background: var(--rose); border-radius: 4px 4px 0 0; }
-.triage-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 1.25rem; align-items: start; margin-top: 1.25rem; }
-.triage-left { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
-.triage-left .panel { margin: 0; }
+.triage-top, .triage-bottom { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 1.25rem; align-items: start; margin-top: 1.25rem; }
+.triage-mix, .triage-healed-panel { margin: 0; }
 .triage-right { margin: 0; }
 .triage-kpis { grid-template-columns: repeat(3, 1fr); gap: 1rem; }
 .triage-kpis .outcome { margin: 0; }
-@media (max-width: 1100px) { .triage-layout { grid-template-columns: 1fr; } .triage-kpis { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 1100px) { .triage-top, .triage-bottom { grid-template-columns: 1fr; } .triage-kpis { grid-template-columns: repeat(2, 1fr); } }
 #triage-healed li { display: block; width: auto; max-width: none; }
 .triage-pager { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; }
 #screen-triage .panel { margin-bottom: 1.25rem; }
-#screen-triage .triage-left .panel, #screen-triage .triage-right { margin-bottom: 0; }
+#screen-triage .triage-mix, #screen-triage .triage-healed-panel, #screen-triage .triage-right { margin-bottom: 0; }
 .run-group { border-top: 1px solid var(--line); padding: 0.35rem 0; }
 .run-group:first-child { border-top: 0; }
 .run-head { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; background: none; border: 0; padding: 0.6rem 0.5rem; min-height: 44px; font: inherit; font-weight: 700; font-size: 0.92rem; color: var(--ink); cursor: pointer; border-radius: var(--radius); }
