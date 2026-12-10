@@ -301,33 +301,88 @@ func findUser(store *UsersStore, username string) *User {
 
 func (a *App) authDir() string { return filepath.Join(a.cfg.DataDir, "auth") }
 
+func cloneRoles(r RolesStore) RolesStore {
+	out := RolesStore{Version: r.Version, Roles: make(map[string]RoleDef, len(r.Roles))}
+	for k, v := range r.Roles {
+		out.Roles[k] = RoleDef{Label: v.Label, Permissions: append([]string{}, v.Permissions...)}
+	}
+	return out
+}
+
 func (a *App) loadUsers() (*UsersStore, error) {
 	path := filepath.Join(a.authDir(), "users.json")
+	stamp := stampOf(path)
+	a.cacheMu.RLock()
+	if a.usersSnap != nil && a.usersSnapStamp == stamp && stamp.exists {
+		snap := a.usersSnap
+		a.cacheMu.RUnlock()
+		return &UsersStore{Version: snap.Version, Users: cloneUsers(snap.Users)}, nil
+	}
+	a.cacheMu.RUnlock()
 	var s UsersStore
 	if err := readJSON(path, &s); err != nil {
 		if os.IsNotExist(err) {
-			return &UsersStore{Version: 2, Users: []*User{}}, nil
+			empty := &UsersStore{Version: 2, Users: []*User{}}
+			a.cacheMu.Lock()
+			a.usersSnap = &UsersStore{Version: 2, Users: []*User{}}
+			a.usersSnapStamp = stamp
+			a.cacheMu.Unlock()
+			return empty, nil
 		}
-		return nil, err
+		// Corrupt store: fall back to the .bak kept by writeJSONAtomic
+		// instead of locking everyone out silently (exam F-06).
+		var bak UsersStore
+		if berr := readJSON(path+".bak", &bak); berr != nil {
+			logf("ERROR: users store corrupt (%v) and no usable .bak (%v)", err, berr)
+			return nil, err
+		}
+		logf("WARNING: users store corrupt (%v); recovered from users.json.bak", err)
+		s = bak
 	}
 	if s.Users == nil {
 		s.Users = []*User{}
 	}
+	a.cacheMu.Lock()
+	a.usersSnap = &UsersStore{Version: s.Version, Users: cloneUsers(s.Users)}
+	a.usersSnapStamp = stamp
+	a.cacheMu.Unlock()
 	return &s, nil
 }
 
 func (a *App) saveUsers(s *UsersStore) error {
-	return writeJSONAtomic(filepath.Join(a.authDir(), "users.json"), s)
+	path := filepath.Join(a.authDir(), "users.json")
+	if err := writeJSONAtomic(path, s); err != nil {
+		return err
+	}
+	a.cacheMu.Lock()
+	a.usersSnap = &UsersStore{Version: s.Version, Users: cloneUsers(s.Users)}
+	a.usersSnapStamp = stampOf(path)
+	a.cacheMu.Unlock()
+	return nil
 }
 
 func (a *App) loadRoles() (RolesStore, error) {
 	path := filepath.Join(a.authDir(), "roles.json")
+	stamp := stampOf(path)
+	a.cacheMu.RLock()
+	if a.rolesSnap != nil && a.rolesSnapStamp == stamp && stamp.exists {
+		snap := cloneRoles(*a.rolesSnap)
+		a.cacheMu.RUnlock()
+		return snap, nil
+	}
+	a.cacheMu.RUnlock()
 	var r RolesStore
 	if err := readJSON(path, &r); err != nil {
 		if os.IsNotExist(err) {
 			return defaultRoles(), nil
 		}
-		return r, err
+		var bak RolesStore
+		if berr := readJSON(path+".bak", &bak); berr != nil {
+			logf("ERROR: roles store corrupt (%v) and no usable .bak (%v)", err, berr)
+			return r, err
+		}
+		logf("WARNING: roles store corrupt (%v); recovered from roles.json.bak", err)
+		r = bak
 	}
 	def := defaultRoles()
 	if r.Roles == nil {
@@ -342,11 +397,25 @@ func (a *App) loadRoles() (RolesStore, error) {
 			r.Roles[name] = RoleDef{Label: def.Roles[name].Label, Permissions: r.Roles[name].Permissions}
 		}
 	}
+	a.cacheMu.Lock()
+	snap := cloneRoles(r)
+	a.rolesSnap = &snap
+	a.rolesSnapStamp = stamp
+	a.cacheMu.Unlock()
 	return r, nil
 }
 
 func (a *App) saveRoles(r RolesStore) error {
-	return writeJSONAtomic(filepath.Join(a.authDir(), "roles.json"), r)
+	path := filepath.Join(a.authDir(), "roles.json")
+	if err := writeJSONAtomic(path, r); err != nil {
+		return err
+	}
+	a.cacheMu.Lock()
+	snap := cloneRoles(r)
+	a.rolesSnap = &snap
+	a.rolesSnapStamp = stampOf(path)
+	a.cacheMu.Unlock()
+	return nil
 }
 
 func (a *App) loadSecret() (string, error) {
@@ -397,6 +466,7 @@ func (a *App) signToken(username string, sv int) string {
 type parsedToken struct {
 	username string
 	sv       int
+	exp      int64
 	expired  bool
 }
 
@@ -423,12 +493,22 @@ func (a *App) parseToken(token string) *parsedToken {
 	if json.Unmarshal(raw, &p) != nil || p.U == "" || p.Exp == 0 {
 		return nil
 	}
-	return &parsedToken{username: p.U, sv: p.Sv, expired: p.Exp < time.Now().Unix()}
+	now := time.Now().Unix()
+	if p.Iat > now+60 { // future-issued token (exam F-24)
+		return nil
+	}
+	if p.Exp-p.Iat > int64(sessionTTL/time.Second)+300 {
+		return nil
+	}
+	return &parsedToken{username: p.U, sv: p.Sv, exp: p.Exp, expired: p.Exp < now}
 }
 
 func (a *App) setSessionCookie(w http.ResponseWriter, r *http.Request, username string, sv int) {
+	// X-Forwarded-Proto is only trusted when the operator explicitly puts
+	// the server behind a proxy (HOME_TRUST_PROXY=1); a direct client can
+	// spoof it (exam F-23).
 	secure := ""
-	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+	if r.TLS != nil || (os.Getenv("HOME_TRUST_PROXY") == "1" && r.Header.Get("X-Forwarded-Proto") == "https") {
 		secure = "; Secure"
 	}
 	http.SetCookie(w, &http.Cookie{
@@ -505,6 +585,12 @@ func (a *App) createUser(actor, username, password, role string, extra, deny []s
 	if !knownRole(role) {
 		return nil, badRequest("Unknown role.")
 	}
+	// Hash BEFORE the lock: scrypt is the expensive part and must not block
+	// every other mu holder on a 1-core box (exam F-13).
+	salt, hash, err := hashPassword(password)
+	if err != nil {
+		return nil, err
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	store, err := a.loadUsers()
@@ -513,10 +599,6 @@ func (a *App) createUser(actor, username, password, role string, extra, deny []s
 	}
 	if findUser(store, uname) != nil {
 		return nil, conflict(fmt.Sprintf("User %q already exists.", uname), "USER_EXISTS")
-	}
-	salt, hash, err := hashPassword(password)
-	if err != nil {
-		return nil, err
 	}
 	now := nowStr()
 	u := &User{
@@ -550,6 +632,10 @@ func (a *App) setUserPassword(actor, username, password string, mustChange bool,
 	if err := validatePassword(password); err != nil {
 		return nil, badRequest(err.Error())
 	}
+	salt, hash, err := hashPassword(password) // outside the lock (exam F-13)
+	if err != nil {
+		return nil, err
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	store, err := a.loadUsers()
@@ -559,10 +645,6 @@ func (a *App) setUserPassword(actor, username, password string, mustChange bool,
 	u := findUser(store, username)
 	if u == nil {
 		return nil, &httpError{404, "User not found.", "NOT_FOUND"}
-	}
-	salt, hash, err := hashPassword(password)
-	if err != nil {
-		return nil, err
 	}
 	u.Salt, u.Hash = salt, hash
 	u.MustChangePassword = mustChange

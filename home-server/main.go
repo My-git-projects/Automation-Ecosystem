@@ -46,12 +46,27 @@ type App struct {
 	mu      sync.Mutex // users/roles/trash/meta mutations
 	auditMu sync.Mutex
 	thumbMu sync.Mutex
+	fsMu    sync.Mutex // filesystem check+rename critical sections
 
 	attempts map[string]*attemptRec
+	loginSem chan struct{} // bounds concurrent scrypt verifications (1-core)
+
+	cacheMu         sync.RWMutex
+	usersSnap       *UsersStore
+	usersSnapStamp  fileStamp
+	rolesSnap       *RolesStore
+	rolesSnapStamp  fileStamp
+	metaSnap        *userMeta
+	metaSnapStamp   fileStamp
+	storageRootEval string
 
 	ecoMu      sync.Mutex
 	ecoCache   *ecoStatus
 	ecoCacheAt time.Time
+}
+
+func logf(format string, args ...any) {
+	fmt.Fprintf(os.Stderr, "home-server: "+format+"\n", args...)
 }
 
 func configFromEnv() Config {
@@ -80,7 +95,7 @@ func envOr(key, def string) string {
 }
 
 func NewApp(cfg Config) (*App, error) {
-	a := &App{cfg: cfg, attempts: map[string]*attemptRec{}}
+	a := &App{cfg: cfg, attempts: map[string]*attemptRec{}, loginSem: make(chan struct{}, 2)}
 	for _, d := range []string{
 		a.authDir(),
 		filepath.Join(cfg.DataDir, "trash"),
@@ -111,6 +126,18 @@ func NewApp(cfg Config) (*App, error) {
 		}
 	}
 	a.seedLinks()
+	if eval, err := filepath.EvalSymlinks(cfg.StorageDir); err == nil {
+		a.storageRootEval = eval
+	} else if abs, aerr := filepath.Abs(cfg.StorageDir); aerr == nil {
+		a.storageRootEval = abs
+	} else {
+		a.storageRootEval = cfg.StorageDir
+	}
+	a.sweepOrphanTemps()
+	a.migrateLegacyTrash()
+	if !sameDevice(cfg.DataDir, cfg.StorageDir) {
+		logf("WARNING: data dir (%s) and storage dir (%s) are on different devices; keep an eye on free space in both", cfg.DataDir, cfg.StorageDir)
+	}
 	if store, err := a.loadUsers(); err == nil {
 		for _, u := range store.Users {
 			_ = os.MkdirAll(filepath.Join(cfg.StorageDir, "personal", u.Username), 0o750)
@@ -172,7 +199,9 @@ var publicStaticPaths = map[string]bool{
 }
 
 var mustChangeAllowedPaths = map[string]bool{
-	"/": true, "/index.html": true, "/api/auth/me": true,
+	// /app.js MUST stay allowed: without it the SPA never loads and a
+	// temp-password user can never reach the change-password screen.
+	"/": true, "/index.html": true, "/app.js": true, "/api/auth/me": true,
 	"/api/auth/logout": true, "/api/auth/change-password": true,
 }
 

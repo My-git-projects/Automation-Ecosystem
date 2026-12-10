@@ -16,7 +16,6 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
-	"mime"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -56,9 +55,47 @@ func cleanLogical(p string) (string, error) {
 	return c, nil
 }
 
+// canonicalAbs resolves symlinks in the existing ancestor chain of abs and
+// re-appends any non-existent tail. Used to detect storage escapes (exam F-09).
+func (a *App) canonicalAbs(abs string) (string, error) {
+	root := a.storageRootEval
+	if root == "" {
+		root = a.cfg.StorageDir
+	}
+	var suffix []string
+	cur := abs
+	for {
+		if eval, err := filepath.EvalSymlinks(cur); err == nil {
+			parts := append([]string{eval}, suffix...)
+			// suffix was built tail-first; reverse it
+			for i, j := 1, len(parts)-1; i < j; i, j = i+1, j-1 {
+				parts[i], parts[j] = parts[j], parts[i]
+			}
+			return filepath.Join(parts...), nil
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return "", fmt.Errorf("cannot resolve path")
+		}
+		suffix = append(suffix, filepath.Base(cur))
+		cur = parent
+	}
+}
+
+func withinRoot(root, target string) bool {
+	rel, err := filepath.Rel(root, target)
+	if err != nil {
+		return false
+	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
+}
+
 // resolveLogical maps a logical path to an absolute path, enforcing the
-// personal-folder ACL. Returns canonical logical path too.
-func (a *App) resolveLogical(user *User, roles RolesStore, logical string) (string, string, error) {
+// personal-folder ACL. write=true applies the stricter rule that another
+// user's personal folder is read-only for non-admins even when granted
+// files.view_others_personal (exam F-10). Symlink escapes are rejected and
+// the canonical (post-symlink) location is ACL-checked too (exam F-09).
+func (a *App) resolveLogical(user *User, roles RolesStore, logical string, write bool) (string, string, error) {
 	c, err := cleanLogical(logical)
 	if err != nil {
 		return "", "", err
@@ -67,24 +104,60 @@ func (a *App) resolveLogical(user *User, roles RolesStore, logical string) (stri
 		return a.cfg.StorageDir, "", nil
 	}
 	parts := strings.Split(c, "/")
+	var abs string
 	switch {
 	case parts[0] == "personal":
 		if len(parts) < 2 {
+			if write {
+				return "", "", forbidden("The personal root is read-only.")
+			}
 			return filepath.Join(a.cfg.StorageDir, "personal"), c, nil
 		}
 		owner := parts[1]
-		if owner != user.Username && !user.hasPerm(roles, "files.view_others_personal") {
-			return "", "", forbidden("That personal folder belongs to another user.")
+		if owner != user.Username {
+			if !user.hasPerm(roles, "files.view_others_personal") {
+				return "", "", forbidden("That personal folder belongs to another user.")
+			}
+			if write && user.Role != "admin" {
+				return "", "", forbidden("That personal folder is read-only for you.")
+			}
 		}
 		rest := append([]string{}, parts[2:]...)
 		elems := append([]string{a.cfg.StorageDir, "personal", owner}, rest...)
-		return filepath.Join(elems...), c, nil
+		abs = filepath.Join(elems...)
 	case isArea(parts[0]):
 		elems := append([]string{a.cfg.StorageDir, parts[0]}, parts[1:]...)
-		return filepath.Join(elems...), c, nil
+		abs = filepath.Join(elems...)
 	default:
 		return "", "", &httpError{404, "Folder not found.", "NOT_FOUND"}
 	}
+	// Symlink containment + canonical ACL re-check.
+	root := a.storageRootEval
+	if root == "" {
+		root = a.cfg.StorageDir
+	}
+	canonAbs, cerr := a.canonicalAbs(abs)
+	if cerr != nil || !withinRoot(root, canonAbs) {
+		return "", "", forbidden("Path escapes the storage area.")
+	}
+	if rel, rerr := filepath.Rel(root, canonAbs); rerr == nil {
+		canonLogical := filepath.ToSlash(rel)
+		if canonLogical == "." {
+			canonLogical = ""
+		}
+		if canonLogical != c && canonLogical != "" {
+			cp := strings.Split(canonLogical, "/")
+			if cp[0] == "personal" && len(cp) >= 2 && cp[1] != user.Username {
+				if !user.hasPerm(roles, "files.view_others_personal") {
+					return "", "", forbidden("That personal folder belongs to another user.")
+				}
+				if write && user.Role != "admin" {
+					return "", "", forbidden("That personal folder is read-only for you.")
+				}
+			}
+		}
+	}
+	return abs, c, nil
 }
 
 func logicalParent(p string) string {
@@ -196,7 +269,7 @@ func (a *App) handleListFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	abs, canon, err := a.resolveLogical(user, roles, logical)
+	abs, canon, err := a.resolveLogical(user, roles, logical, false)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -228,7 +301,12 @@ func (a *App) handleListFiles(w http.ResponseWriter, r *http.Request) {
 		entries = append(entries, entryFor(filepath.Join(abs, name), joinLogical(canon, name), fi))
 	}
 	sortEntries(entries)
-	writeJSON(w, 200, map[string]any{"path": canon, "entries": entries})
+	truncated := false
+	if len(entries) > 500 {
+		entries = entries[:500]
+		truncated = true
+	}
+	writeJSON(w, 200, map[string]any{"path": canon, "entries": entries, "truncated": truncated})
 }
 
 func cleanLogicalOrEmpty(p string) string {
@@ -268,7 +346,7 @@ func (a *App) searchFiles(user *User, roles RolesStore, logical, q string) []fil
 			}
 		}
 	} else {
-		abs, canon, err := a.resolveLogical(user, roles, logical)
+		abs, canon, err := a.resolveLogical(user, roles, logical, false)
 		if err != nil {
 			return []fileEntry{}
 		}
@@ -278,8 +356,11 @@ func (a *App) searchFiles(user *User, roles RolesStore, logical, q string) []fil
 	visited := 0
 	for _, root := range roots {
 		_ = filepath.WalkDir(root.abs, func(p string, d os.DirEntry, err error) error {
-			if err != nil || len(out) >= 200 || visited > 10000 {
+			if err != nil {
 				return nil
+			}
+			if len(out) >= 200 || visited > 10000 {
+				return filepath.SkipAll // actually stop walking (exam F-14)
 			}
 			visited++
 			name := d.Name()
@@ -319,7 +400,7 @@ func (a *App) handleContent(w http.ResponseWriter, r *http.Request) {
 	if !requirePerm(w, user, roles, "files.download") {
 		return
 	}
-	abs, canon, err := a.resolveLogical(user, roles, r.URL.Query().Get("path"))
+	abs, canon, err := a.resolveLogical(user, roles, r.URL.Query().Get("path"), false)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -337,10 +418,47 @@ func (a *App) handleContent(w http.ResponseWriter, r *http.Request) {
 	}
 	a.recordRecent(user.Username, canon)
 	name := info.Name()
-	ctype := mime.TypeByExtension(filepath.Ext(name))
+	// Safe serving (exam F-05): only media/PDF/text inline types are served
+	// inline; everything else downloads as an opaque attachment, always with
+	// nosniff and (for non-inline) a sandbox CSP so uploaded HTML/SVG/JS can
+	// never execute in this origin.
+	ct, inline := serveContentType(name)
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if !inline {
+		w.Header().Set("Content-Security-Policy", "sandbox")
+		w.Header().Set("Content-Disposition", "attachment; filename=\""+strings.ReplaceAll(name, "\"", "")+"\"")
+	}
 	// ServeContent handles Range (video seek) and conditional requests.
 	http.ServeContent(w, r, name, info.ModTime(), f)
-	_ = ctype
+}
+
+// serveContentType returns (contentType, inlineAllowed).
+func serveContentType(name string) (string, bool) {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".jpg", ".jpeg":
+		return "image/jpeg", true
+	case ".png":
+		return "image/png", true
+	case ".gif":
+		return "image/gif", true
+	case ".webp":
+		return "image/webp", true
+	case ".mp4", ".m4v":
+		return "video/mp4", true
+	case ".webm":
+		return "video/webm", true
+	case ".mov":
+		return "video/quicktime", true
+	case ".pdf":
+		return "application/pdf", true
+	case ".txt", ".md", ".log", ".csv":
+		return "text/plain; charset=utf-8", true
+	case ".json":
+		return "application/json", true
+	default:
+		return "application/octet-stream", false
+	}
 }
 
 func (a *App) handleThumb(w http.ResponseWriter, r *http.Request) {
@@ -348,7 +466,7 @@ func (a *App) handleThumb(w http.ResponseWriter, r *http.Request) {
 	if !requirePerm(w, user, roles, "files.browse") {
 		return
 	}
-	abs, canon, err := a.resolveLogical(user, roles, r.URL.Query().Get("path"))
+	abs, canon, err := a.resolveLogical(user, roles, r.URL.Query().Get("path"), false)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -364,6 +482,11 @@ func (a *App) handleThumb(w http.ResponseWriter, r *http.Request) {
 	}
 	ext := strings.ToLower(filepath.Ext(info.Name()))
 	if ext == ".webp" {
+		// stdlib has no webp decoder; the fallthrough serves the ORIGINAL,
+		// so it requires download permission, not just browse (exam F-18).
+		if !requirePerm(w, user, roles, "files.download") {
+			return
+		}
 		// stdlib has no webp decoder; serve the original (browsers scale it).
 		f, ferr := os.Open(abs)
 		if ferr != nil {
@@ -377,6 +500,7 @@ func (a *App) handleThumb(w http.ResponseWriter, r *http.Request) {
 	key := thumbCacheKey(abs, info, sizeClass)
 	cachePath := filepath.Join(a.thumbDir(), key+".jpg")
 	if _, err := os.Stat(cachePath); err == nil {
+		_ = os.Chtimes(cachePath, time.Now(), time.Now()) // LRU touch (exam F-08)
 		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 		http.ServeFile(w, r, cachePath)
 		return
@@ -385,6 +509,7 @@ func (a *App) handleThumb(w http.ResponseWriter, r *http.Request) {
 	a.thumbMu.Lock()
 	defer a.thumbMu.Unlock()
 	if _, err := os.Stat(cachePath); err == nil {
+		_ = os.Chtimes(cachePath, time.Now(), time.Now()) // LRU touch (exam F-08)
 		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 		http.ServeFile(w, r, cachePath)
 		return
@@ -419,7 +544,7 @@ func (a *App) generateThumb(srcAbs, cachePath, sizeClass string) error {
 		return err
 	}
 	_ = format
-	if cfg.Width*cfg.Height > maxThumbPixels {
+	if int64(cfg.Width)*int64(cfg.Height) > int64(maxThumbPixels) { // int64: 32-bit int overflows on linux/386 (exam F-08)
 		return fmt.Errorf("image too large for thumbnailing")
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
@@ -559,7 +684,7 @@ func (a *App) handleCreateFolder(w http.ResponseWriter, r *http.Request) {
 		badJSON(w, err)
 		return
 	}
-	abs, canon, err := a.resolveLogical(user, roles, body.Path)
+	abs, canon, err := a.resolveLogical(user, roles, body.Path, true)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -623,10 +748,45 @@ func (a *App) handleUpload(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 400, map[string]any{"error": "No file received.", "code": "BAD_REQUEST"})
 }
 
+var errUploadTooLarge = fmt.Errorf("upload exceeds quota")
+var errUploadDiskFull = fmt.Errorf("disk is full")
+
+// uploadGuardWriter enforces the personal quota DURING the stream and
+// re-checks free disk space every 64MiB (exam F-11) — pre-checks alone were
+// bypassed by a single large upload.
+type uploadGuardWriter struct {
+	app       *App
+	w         io.Writer
+	limit     int64 // max bytes this upload may write; -1 = unlimited
+	written   int64
+	nextCheck int64
+}
+
+func (g *uploadGuardWriter) Write(p []byte) (int, error) {
+	if g.limit >= 0 && g.written+int64(len(p)) > g.limit {
+		return 0, errUploadTooLarge
+	}
+	n, err := g.w.Write(p)
+	g.written += int64(n)
+	if err == nil && g.written >= g.nextCheck {
+		g.nextCheck += 64 << 20
+		if st := g.app.diskStatus(); st.Known && st.FreeBytes < (256<<20) {
+			return n, errUploadDiskFull
+		}
+	}
+	return n, err
+}
+
 func (a *App) streamUploadTo(w http.ResponseWriter, r *http.Request, user *User, roles RolesStore, part *multipart.Part, destDirLogical string) {
-	dirAbs, dirCanon, err := a.resolveLogical(user, roles, destDirLogical)
+	dirAbs, dirCanon, err := a.resolveLogical(user, roles, destDirLogical, true)
 	if err != nil {
 		writeErr(w, err)
+		return
+	}
+	// Destination must be an area or a personal/<user> folder — never the
+	// storage root or the personal/ root (exam F-17: stranded files).
+	if dirCanon == "" || dirCanon == "personal" {
+		writeJSON(w, 400, map[string]any{"error": "Choose a destination folder inside an area.", "code": "BAD_REQUEST"})
 		return
 	}
 	info, err := os.Stat(dirAbs)
@@ -643,12 +803,16 @@ func (a *App) streamUploadTo(w http.ResponseWriter, r *http.Request, user *User,
 		writeJSON(w, 400, map[string]any{"error": "Invalid file name.", "code": "BAD_REQUEST"})
 		return
 	}
-	// Personal quota (own folder only).
+	// Personal quota (own folder only), enforced during the stream.
+	var limit int64 = -1
 	if user.QuotaMB > 0 && strings.HasPrefix(dirCanon, "personal/"+user.Username) {
-		if dirSize(filepath.Join(a.cfg.StorageDir, "personal", user.Username)) >= int64(user.QuotaMB)*1024*1024 {
+		used := dirSize(filepath.Join(a.cfg.StorageDir, "personal", user.Username))
+		remaining := int64(user.QuotaMB)*1024*1024 - used
+		if remaining <= 0 {
 			writeJSON(w, 507, map[string]any{"error": "Your personal folder quota is full.", "code": "QUOTA_EXCEEDED"})
 			return
 		}
+		limit = remaining
 	}
 	tmpName := fmt.Sprintf(".upload-%s.part", newID())
 	tmpAbs := filepath.Join(dirAbs, tmpName)
@@ -658,20 +822,42 @@ func (a *App) streamUploadTo(w http.ResponseWriter, r *http.Request, user *User,
 		return
 	}
 	h := sha256.New()
-	written, copyErr := io.Copy(io.MultiWriter(out, h), part)
+	guard := &uploadGuardWriter{app: a, w: io.MultiWriter(out, h), limit: limit, nextCheck: 64 << 20}
+	written, copyErr := io.Copy(guard, part)
 	closeErr := out.Close()
 	if copyErr != nil || closeErr != nil {
 		os.Remove(tmpAbs)
+		if copyErr == errUploadTooLarge {
+			writeJSON(w, 507, map[string]any{"error": "Upload exceeds your remaining personal quota.", "code": "QUOTA_EXCEEDED"})
+			return
+		}
+		if copyErr == errUploadDiskFull {
+			writeJSON(w, 507, map[string]any{"error": "Disk filled up during upload.", "code": "DISK_FULL"})
+			return
+		}
 		writeJSON(w, 500, map[string]any{"error": "Upload failed while writing to disk.", "code": "IO_ERROR"})
 		return
 	}
-	finalAbs := filepath.Join(dirAbs, name)
-	finalAbs = uniqueAbsPath(finalAbs)
-	if err := os.Rename(tmpAbs, finalAbs); err != nil {
+	// Atomic no-overwrite finalise: hard-link the temp to a free final name
+	// (fails if the name exists), falling back to a locked rename.
+	var finalAbs string
+	for i := 0; i < 1000; i++ {
+		cand := filepath.Join(dirAbs, name)
+		if i > 0 {
+			ext := filepath.Ext(name)
+			cand = filepath.Join(dirAbs, fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(name, ext), i, ext))
+		}
+		if err := os.Link(tmpAbs, cand); err == nil {
+			finalAbs = cand
+			break
+		}
+	}
+	if finalAbs == "" {
 		os.Remove(tmpAbs)
-		writeErr(w, err)
+		writeJSON(w, 500, map[string]any{"error": "Upload failed while finalising the file.", "code": "IO_ERROR"})
 		return
 	}
+	os.Remove(tmpAbs)
 	finalName := filepath.Base(finalAbs)
 	canon := joinLogical(dirCanon, finalName)
 	sum := hex.EncodeToString(h.Sum(nil))
@@ -730,7 +916,7 @@ func (a *App) handleRename(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]any{"error": "Invalid name.", "code": "BAD_REQUEST"})
 		return
 	}
-	abs, canon, err := a.resolveLogical(user, roles, body.Path)
+	abs, canon, err := a.resolveLogical(user, roles, body.Path, true)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -740,12 +926,16 @@ func (a *App) handleRename(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dest := filepath.Join(filepath.Dir(abs), newName)
+	a.fsMu.Lock()
 	if _, err := os.Stat(dest); err == nil {
+		a.fsMu.Unlock()
 		writeJSON(w, 409, map[string]any{"error": "A file or folder with that name already exists here.", "code": "EXISTS"})
 		return
 	}
-	if err := os.Rename(abs, dest); err != nil {
-		writeErr(w, err)
+	renameErr := os.Rename(abs, dest)
+	a.fsMu.Unlock()
+	if renameErr != nil {
+		writeErr(w, renameErr)
 		return
 	}
 	newCanon := joinLogical(logicalParent(canon), newName)
@@ -766,14 +956,27 @@ func (a *App) handleMove(w http.ResponseWriter, r *http.Request) {
 		badJSON(w, err)
 		return
 	}
-	srcAbs, srcCanon, err := a.resolveLogical(user, roles, body.From)
+	srcAbs, srcCanon, err := a.resolveLogical(user, roles, body.From, true)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
-	dstAbs, dstCanon, err := a.resolveLogical(user, roles, body.ToDir)
+	dstAbs, dstCanon, err := a.resolveLogical(user, roles, body.ToDir, true)
 	if err != nil {
 		writeErr(w, err)
+		return
+	}
+	// Top-level shape guards (exam F-03): never move the storage root, a
+	// whole area, or the personal tree/<user> roots; never move INTO the
+	// root or personal/ root.
+	srcParts := strings.Split(srcCanon, "/")
+	if srcCanon == "" || isArea(srcCanon) || srcCanon == "personal" ||
+		(len(srcParts) == 2 && srcParts[0] == "personal") {
+		writeJSON(w, 400, map[string]any{"error": "Top-level folders cannot be moved.", "code": "BAD_REQUEST"})
+		return
+	}
+	if dstCanon == "" || dstCanon == "personal" {
+		writeJSON(w, 400, map[string]any{"error": "Choose a destination folder inside an area.", "code": "BAD_REQUEST"})
 		return
 	}
 	if info, err := os.Stat(dstAbs); err != nil || !info.IsDir() {
@@ -784,9 +987,12 @@ func (a *App) handleMove(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]any{"error": "Cannot move a folder into itself.", "code": "BAD_REQUEST"})
 		return
 	}
+	a.fsMu.Lock()
 	dest := uniqueAbsPath(filepath.Join(dstAbs, filepath.Base(srcAbs)))
-	if err := os.Rename(srcAbs, dest); err != nil {
-		writeErr(w, err)
+	moveErr := os.Rename(srcAbs, dest)
+	a.fsMu.Unlock()
+	if moveErr != nil {
+		writeErr(w, moveErr)
 		return
 	}
 	newCanon := joinLogical(dstCanon, filepath.Base(dest))
@@ -825,6 +1031,92 @@ func (a *App) loadTrash() ([]trashItem, error) {
 
 func (a *App) saveTrash(items []trashItem) error { return writeJSONAtomic(a.trashPath(), items) }
 
+// trashDir is on the STORAGE filesystem on purpose (exam F-02): data and
+// storage may be different mounts, and os.Rename cannot cross devices.
+func (a *App) trashDir() string { return filepath.Join(a.cfg.StorageDir, ".trash") }
+
+// movePath renames, falling back to copy+delete across devices.
+func movePath(src, dst string) error {
+	if err := os.Rename(src, dst); err == nil {
+		return nil
+	}
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		data, rerr := os.ReadFile(src)
+		if rerr != nil {
+			return rerr
+		}
+		if werr := os.WriteFile(dst, data, info.Mode().Perm()); werr != nil {
+			return werr
+		}
+		return os.Remove(src)
+	}
+	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, rerr := filepath.Rel(src, p)
+		if rerr != nil {
+			return rerr
+		}
+		target := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o750)
+		}
+		fi, ierr := d.Info()
+		if ierr != nil {
+			return ierr
+		}
+		data, rerr := os.ReadFile(p)
+		if rerr != nil {
+			return rerr
+		}
+		return os.WriteFile(target, data, fi.Mode().Perm())
+	})
+}
+
+// migrateLegacyTrash moves pre-fix trash payloads (under DataDir/trash) onto
+// the storage filesystem and drops entries whose payload is gone (exam
+// F-02/F-26 startup reconciliation). Runs once at startup.
+func (a *App) migrateLegacyTrash() {
+	items, err := a.loadTrash()
+	if err != nil || len(items) == 0 {
+		return
+	}
+	changed := false
+	kept := []trashItem{}
+	for _, it := range items {
+		stored := it.StoredPath
+		legacyPrefix := filepath.Join(a.cfg.DataDir, "trash") + string(filepath.Separator)
+		if strings.HasPrefix(stored, legacyPrefix) {
+			newStored := filepath.Join(a.trashDir(), it.ID, it.Name)
+			if err := os.MkdirAll(filepath.Dir(newStored), 0o750); err == nil {
+				if merr := movePath(stored, newStored); merr == nil {
+					it.StoredPath = newStored
+					stored = newStored
+					changed = true
+				} else {
+					logf("trash migration failed for %s: %v", it.ID, merr)
+				}
+			}
+		}
+		if _, serr := os.Stat(stored); serr != nil {
+			logf("dropping dangling trash entry %s (payload missing: %s)", it.ID, it.OriginalPath)
+			changed = true
+			continue
+		}
+		kept = append(kept, it)
+	}
+	if changed {
+		if err := a.saveTrash(kept); err != nil {
+			logf("trash migration save failed: %v", err)
+		}
+	}
+}
+
 func (a *App) handleTrashCreate(w http.ResponseWriter, r *http.Request) {
 	user, roles := mustUser(r), mustRoles(r)
 	if !requirePerm(w, user, roles, "files.delete") {
@@ -848,39 +1140,56 @@ func (a *App) handleTrashCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	// Pass 1: validate everything first — no silent skips (exam F-02).
+	type prepared struct {
+		abs, canon string
+		info       os.FileInfo
+	}
+	var ready []prepared
 	for _, p := range body.Paths {
-		abs, canon, err := a.resolveLogical(user, roles, p)
+		abs, canon, err := a.resolveLogical(user, roles, p, true)
 		if err != nil {
-			continue
+			writeErr(w, err)
+			return
 		}
 		parts := strings.Split(canon, "/")
 		if canon == "" || isArea(canon) || canon == "personal" || (len(parts) == 2 && parts[0] == "personal") {
-			continue
+			writeJSON(w, 400, map[string]any{"error": "Top-level folders cannot be deleted.", "code": "BAD_REQUEST"})
+			return
 		}
 		info, err := os.Stat(abs)
 		if err != nil {
-			continue
+			writeJSON(w, 404, map[string]any{"error": "Not found: " + canon, "code": "NOT_FOUND"})
+			return
 		}
+		ready = append(ready, prepared{abs, canon, info})
+	}
+	// Pass 2: move onto the STORAGE filesystem (.trash), same device.
+	for _, it := range ready {
 		id := newID()
 		var size int64
-		if info.IsDir() {
-			size = dirSize(abs)
+		if it.info.IsDir() {
+			size = dirSize(it.abs)
 		} else {
-			size = info.Size()
+			size = it.info.Size()
 		}
-		storedDir := filepath.Join(a.cfg.DataDir, "trash", id)
+		storedDir := filepath.Join(a.trashDir(), id)
 		if err := os.MkdirAll(storedDir, 0o750); err != nil {
-			continue
+			_ = a.saveTrash(items)
+			writeErr(w, err)
+			return
 		}
-		stored := filepath.Join(storedDir, info.Name())
-		if err := os.Rename(abs, stored); err != nil {
-			continue
+		stored := filepath.Join(storedDir, it.info.Name())
+		if err := movePath(it.abs, stored); err != nil {
+			_ = a.saveTrash(items)
+			writeErr(w, err)
+			return
 		}
 		items = append(items, trashItem{
-			ID: id, Owner: user.Username, OriginalPath: canon, Name: info.Name(),
-			StoredPath: stored, TrashedAt: nowStr(), Size: size, IsDir: info.IsDir(),
+			ID: id, Owner: user.Username, OriginalPath: it.canon, Name: it.info.Name(),
+			StoredPath: stored, TrashedAt: nowStr(), Size: size, IsDir: it.info.IsDir(),
 		})
-		a.appendAudit(user.Username, "FILE_TRASHED", canon, fmt.Sprintf("size=%d", size))
+		a.appendAudit(user.Username, "FILE_TRASHED", it.canon, fmt.Sprintf("size=%d", size))
 	}
 	if err := a.saveTrash(items); err != nil {
 		writeErr(w, err)
@@ -901,10 +1210,20 @@ func (a *App) handleTrashList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	seesAll := user.hasPerm(roles, "files.permanent_delete")
-	out := []trashItem{}
+	// DTO without StoredPath: absolute server paths must not leak (exam F-19).
+	type trashPublic struct {
+		ID           string `json:"id"`
+		Owner        string `json:"owner"`
+		OriginalPath string `json:"originalPath"`
+		Name         string `json:"name"`
+		TrashedAt    string `json:"trashedAt"`
+		Size         int64  `json:"size"`
+		IsDir        bool   `json:"isDir"`
+	}
+	out := []trashPublic{}
 	for _, it := range items {
 		if seesAll || it.Owner == user.Username {
-			out = append(out, it)
+			out = append(out, trashPublic{it.ID, it.Owner, it.OriginalPath, it.Name, it.TrashedAt, it.Size, it.IsDir})
 		}
 	}
 	// newest first
@@ -950,15 +1269,18 @@ func (a *App) handleTrashRestore(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	destAbs, _, err := a.resolveLogical(user, roles, it.OriginalPath)
+	destAbs, _, err := a.resolveLogical(user, roles, it.OriginalPath, true)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
 	_ = os.MkdirAll(filepath.Dir(destAbs), 0o750)
+	a.fsMu.Lock()
 	destAbs = uniqueAbsPath(destAbs)
-	if err := os.Rename(it.StoredPath, destAbs); err != nil {
-		writeErr(w, err)
+	restoreErr := movePath(it.StoredPath, destAbs)
+	a.fsMu.Unlock()
+	if restoreErr != nil {
+		writeErr(w, restoreErr)
 		return
 	}
 	rest := []trashItem{}
@@ -1012,11 +1334,37 @@ type userMeta struct {
 
 func (a *App) metaPath() string { return filepath.Join(a.cfg.DataDir, "meta.json") }
 
+func cloneMeta(m userMeta) userMeta {
+	out := userMeta{Favorites: map[string][]string{}, Recent: map[string][]string{}}
+	for k, v := range m.Favorites {
+		out.Favorites[k] = append([]string{}, v...)
+	}
+	for k, v := range m.Recent {
+		out.Recent[k] = append([]string{}, v...)
+	}
+	return out
+}
+
 func (a *App) loadMeta() (userMeta, error) {
+	path := a.metaPath()
+	stamp := stampOf(path)
+	a.cacheMu.RLock()
+	if a.metaSnap != nil && a.metaSnapStamp == stamp && stamp.exists {
+		snap := cloneMeta(*a.metaSnap)
+		a.cacheMu.RUnlock()
+		return snap, nil
+	}
+	a.cacheMu.RUnlock()
 	var m userMeta
-	if err := readJSON(a.metaPath(), &m); err != nil {
+	if err := readJSON(path, &m); err != nil {
 		if os.IsNotExist(err) {
-			return userMeta{Favorites: map[string][]string{}, Recent: map[string][]string{}}, nil
+			empty := userMeta{Favorites: map[string][]string{}, Recent: map[string][]string{}}
+			a.cacheMu.Lock()
+			snap := cloneMeta(empty)
+			a.metaSnap = &snap
+			a.metaSnapStamp = stamp
+			a.cacheMu.Unlock()
+			return empty, nil
 		}
 		return m, err
 	}
@@ -1026,10 +1374,26 @@ func (a *App) loadMeta() (userMeta, error) {
 	if m.Recent == nil {
 		m.Recent = map[string][]string{}
 	}
+	a.cacheMu.Lock()
+	snap := cloneMeta(m)
+	a.metaSnap = &snap
+	a.metaSnapStamp = stamp
+	a.cacheMu.Unlock()
 	return m, nil
 }
 
-func (a *App) saveMeta(m userMeta) error { return writeJSONAtomic(a.metaPath(), m) }
+func (a *App) saveMeta(m userMeta) error {
+	path := a.metaPath()
+	if err := writeJSONAtomic(path, m); err != nil {
+		return err
+	}
+	a.cacheMu.Lock()
+	snap := cloneMeta(m)
+	a.metaSnap = &snap
+	a.metaSnapStamp = stampOf(path)
+	a.cacheMu.Unlock()
+	return nil
+}
 
 func (a *App) recordRecent(username, logical string) {
 	a.mu.Lock()
@@ -1068,8 +1432,13 @@ func (a *App) handlePin(w http.ResponseWriter, r *http.Request) {
 		badJSON(w, err)
 		return
 	}
-	if _, _, err := a.resolveLogical(user, roles, body.Path); err != nil {
+	abs, _, err := a.resolveLogical(user, roles, body.Path, false)
+	if err != nil {
 		writeErr(w, err)
+		return
+	}
+	if info, serr := os.Stat(abs); serr != nil || info.IsDir() {
+		writeJSON(w, 404, map[string]any{"error": "File not found.", "code": "NOT_FOUND"})
 		return
 	}
 	a.mu.Lock()
@@ -1080,6 +1449,10 @@ func (a *App) handlePin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	list := m.Favorites[user.Username]
+	if body.Pinned && len(list) >= 100 {
+		writeJSON(w, 400, map[string]any{"error": "Favorites limit reached (100). Unpin something first.", "code": "BAD_REQUEST"})
+		return
+	}
 	next := []string{}
 	if body.Pinned {
 		next = append(next, body.Path)
@@ -1100,7 +1473,7 @@ func (a *App) handlePin(w http.ResponseWriter, r *http.Request) {
 func (a *App) entriesForPaths(user *User, roles RolesStore, paths []string) []fileEntry {
 	out := []fileEntry{}
 	for _, p := range paths {
-		abs, canon, err := a.resolveLogical(user, roles, p)
+		abs, canon, err := a.resolveLogical(user, roles, p, false)
 		if err != nil {
 			continue
 		}

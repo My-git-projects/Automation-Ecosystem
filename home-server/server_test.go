@@ -480,12 +480,12 @@ func TestThemeStylesheetsServed(t *testing.T) {
 	e := newTestEnv(t)
 	// Both themes are public static (login page needs its theme before sign-in).
 	for path, marker := range map[string]string{
-		"/styles-day.css":    "neo-brutalist",
-		"/styles-night.css":  "glassmorphism",
-		"/login-day.css":     "neo-brutalist",
-		"/login-night.css":   "glass",
-		"/styles.css":        "neo-brutalist", // legacy alias → day
-		"/login.css":         "neo-brutalist", // legacy alias → day
+		"/styles-day.css":   "neo-brutalist",
+		"/styles-night.css": "glassmorphism",
+		"/login-day.css":    "neo-brutalist",
+		"/login-night.css":  "glass",
+		"/styles.css":       "neo-brutalist", // legacy alias → day
+		"/login.css":        "neo-brutalist", // legacy alias → day
 	} {
 		r := e.req(t, "GET", path, nil, "")
 		if r.status != 200 {
@@ -504,6 +504,242 @@ func TestThemeStylesheetsServed(t *testing.T) {
 	if r.status != 200 || !strings.Contains(string(r.raw), "themeToggle") ||
 		!strings.Contains(string(r.raw), "home-theme") {
 		t.Fatalf("index must contain the theme toggle + bootstrap, got %d", r.status)
+	}
+}
+
+/* ---- regression tests for the 2026-12-10 examination (p5d) ---- */
+
+func TestMustChangeCanLoadAppJS(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	adminCookie := e.mustLogin(t, "admin1", "Admin1!")
+	cr := e.req(t, "POST", "/api/admin/users", map[string]any{
+		"username": "tempuser1", "password": "Temp123!", "role": "viewer",
+	}, adminCookie)
+	if cr.status != 201 {
+		t.Fatalf("create temp user: %d %s", cr.status, cr.raw)
+	}
+	cookie := e.mustLogin(t, "tempuser1", "Temp123!")
+	if r := e.req(t, "GET", "/app.js", nil, cookie); r.status != 200 {
+		t.Fatalf("must-change user must be able to load /app.js (F-01), got %d", r.status)
+	}
+	if r := e.req(t, "GET", "/api/files?path=shared", nil, cookie); r.status != 403 {
+		t.Fatalf("must-change user must still be blocked from files, got %d", r.status)
+	}
+}
+
+func TestMoveGuardsTopLevel(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "editor1", "editor", "Editor1!", false)
+	e.seed(t, "alice1", "editor", "Alice1!", false)
+	bob := e.mustLogin(t, "editor1", "Editor1!")
+	for _, tc := range []struct{ from, to string }{
+		{"personal", "photos"},
+		{"docs", "shared"},
+		{"personal/alice1", "photos"},
+		{"shared/x.txt", ""},
+		{"shared/x.txt", "personal"},
+	} {
+		r := e.req(t, "POST", "/api/files/move", map[string]any{"from": tc.from, "toDir": tc.to}, bob)
+		if r.status != 400 && r.status != 403 {
+			t.Fatalf("move %q -> %q must be blocked (400/403), got %d %s", tc.from, tc.to, r.status, r.raw)
+		}
+	}
+}
+
+func TestLockoutFreshConnections(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
+	fresh := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
+	loginOnce := func(pw string) int {
+		b, _ := json.Marshal(map[string]any{"username": "viewer1", "password": pw})
+		req, _ := http.NewRequest("POST", e.srv.URL+"/api/auth/login", bytes.NewReader(b))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Home-App", "1")
+		resp, err := fresh.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		io.Copy(io.Discard, resp.Body)
+		return resp.StatusCode
+	}
+	for i := 0; i < 5; i++ {
+		if code := loginOnce("Wrong1!"); code != 401 {
+			t.Fatalf("attempt %d must be 401, got %d", i, code)
+		}
+	}
+	if code := loginOnce("Viewer1!"); code != 429 {
+		t.Fatalf("6th attempt on fresh connections must be 429 (F-04), got %d", code)
+	}
+}
+
+func TestContentServingHeadersBlockXSS(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "editor1", "editor", "Editor1!", false)
+	editor := e.mustLogin(t, "editor1", "Editor1!")
+	admin := e.mustLogin(t, "admin1", "Admin1!")
+	if r := e.upload(t, editor, "shared", "evil.html", "<script>alert(1)</script>"); r.status != 201 {
+		t.Fatalf("upload html: %d %s", r.status, r.raw)
+	}
+	r := e.req(t, "GET", "/api/files/content?path=shared/evil.html", nil, admin)
+	if r.status != 200 {
+		t.Fatalf("content: %d", r.status)
+	}
+	if cd := r.header.Get("Content-Disposition"); !strings.HasPrefix(cd, "attachment") {
+		t.Fatalf("html must be served as attachment, got %q", cd)
+	}
+	if r.header.Get("Content-Security-Policy") == "" || r.header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("missing CSP/nosniff: %v", r.header)
+	}
+	if ct := r.header.Get("Content-Type"); strings.Contains(ct, "text/html") {
+		t.Fatalf("html must not be served as text/html, got %q", ct)
+	}
+}
+
+func TestUploadQuotaEnforcedDuringStream(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "alice1", "editor", "Alice1!", false)
+	admin := e.mustLogin(t, "admin1", "Admin1!")
+	alice := e.mustLogin(t, "alice1", "Alice1!")
+	if r := e.req(t, "PUT", "/api/admin/users/alice1", map[string]any{"quotaMB": 1}, admin); r.status != 200 {
+		t.Fatalf("set quota: %d %s", r.status, r.raw)
+	}
+	big := strings.Repeat("x", 3<<20)
+	r := e.upload(t, alice, "personal/alice1", "big.txt", big)
+	if r.status != 507 {
+		t.Fatalf("over-quota upload must be 507, got %d %s", r.status, r.raw)
+	}
+	items, _ := os.ReadDir(filepath.Join(e.app.cfg.StorageDir, "personal", "alice1"))
+	for _, it := range items {
+		if strings.HasPrefix(it.Name(), ".upload-") || it.Name() == "big.txt" {
+			t.Fatalf("over-quota upload left residue: %s", it.Name())
+		}
+	}
+}
+
+func TestViewOthersPersonalIsReadOnly(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "alice1", "editor", "Alice1!", false)
+	e.seed(t, "bob22", "editor", "Bob123!", false)
+	admin := e.mustLogin(t, "admin1", "Admin1!")
+	alice := e.mustLogin(t, "alice1", "Alice1!")
+	bob := e.mustLogin(t, "bob22", "Bob123!")
+	if r := e.upload(t, alice, "personal/alice1", "mine.txt", "secret"); r.status != 201 {
+		t.Fatalf("alice upload: %d", r.status)
+	}
+	if r := e.req(t, "PUT", "/api/admin/users/bob22", map[string]any{"extraPerms": []string{"files.view_others_personal"}}, admin); r.status != 200 {
+		t.Fatalf("grant: %d", r.status)
+	}
+	if r := e.upload(t, bob, "personal/alice1", "bobwrites.txt", "x"); r.status != 403 {
+		t.Fatalf("view grant must not allow upload to others' personal, got %d", r.status)
+	}
+	if r := e.req(t, "POST", "/api/files/trash", map[string]any{"paths": []string{"personal/alice1/mine.txt"}}, bob); r.status != 403 {
+		t.Fatalf("view grant must not allow trash in others' personal, got %d", r.status)
+	}
+	if r := e.req(t, "GET", "/api/files?path=personal/alice1", nil, bob); r.status != 200 {
+		t.Fatalf("view grant must still allow listing, got %d", r.status)
+	}
+}
+
+func TestTrashLivesOnStorageTree(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "editor1", "editor", "Editor1!", false)
+	editor := e.mustLogin(t, "editor1", "Editor1!")
+	if r := e.upload(t, editor, "shared", "trashme.txt", "bye"); r.status != 201 {
+		t.Fatalf("upload: %d", r.status)
+	}
+	if r := e.req(t, "POST", "/api/files/trash", map[string]any{"paths": []string{"shared/trashme.txt"}}, editor); r.status != 200 {
+		t.Fatalf("trash: %d %s", r.status, r.raw)
+	}
+	matches, _ := filepath.Glob(filepath.Join(e.app.cfg.StorageDir, ".trash", "*", "trashme.txt"))
+	if len(matches) != 1 {
+		t.Fatalf("trashed payload must live under storage/.trash, glob=%v", matches)
+	}
+	list := e.req(t, "GET", "/api/files/trash", nil, editor)
+	if strings.Contains(string(list.raw), "storedPath") {
+		t.Fatalf("trash list must not leak storedPath: %s", list.raw)
+	}
+	items, _ := list.body["items"].([]any)
+	id, _ := items[0].(map[string]any)["id"].(string)
+	if r := e.req(t, "POST", "/api/files/trash/restore", map[string]any{"id": id}, editor); r.status != 200 {
+		t.Fatalf("restore: %d %s", r.status, r.raw)
+	}
+}
+
+func TestSymlinkEscapeBlocked(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
+	outside := filepath.Join(e.app.cfg.StorageDir, "..", "outside-secret")
+	if err := os.MkdirAll(outside, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outside, "secret.txt"), []byte("OUTSIDE"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(e.app.cfg.StorageDir, "photos", "escapelink")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skipf("symlink unavailable here: %v", err)
+	}
+	viewer := e.mustLogin(t, "viewer1", "Viewer1!")
+	r := e.req(t, "GET", "/api/files/content?path=photos/escapelink/secret.txt", nil, viewer)
+	if r.status == 200 {
+		t.Fatalf("symlink escape must be blocked, got 200 with body %q", r.raw)
+	}
+}
+
+func TestWebpThumbRequiresDownload(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
+	admin := e.mustLogin(t, "admin1", "Admin1!")
+	viewer := e.mustLogin(t, "viewer1", "Viewer1!")
+	roles := e.req(t, "GET", "/api/admin/roles", nil, admin)
+	raw := roles.body["roles"].(map[string]any)
+	m := raw["viewer"].(map[string]any)
+	kept := []any{}
+	for _, p := range m["permissions"].([]any) {
+		if p != "files.download" {
+			kept = append(kept, p)
+		}
+	}
+	m["permissions"] = kept
+	raw["viewer"] = m
+	if r := e.req(t, "PUT", "/api/admin/roles", map[string]any{"roles": raw}, admin); r.status != 200 {
+		t.Fatalf("strip download: %d %s", r.status, r.raw)
+	}
+	webpPath := filepath.Join(e.app.cfg.StorageDir, "shared", "fake.webp")
+	if err := os.WriteFile(webpPath, []byte("RIFFxxxxWEBPVP8 "), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if r := e.req(t, "GET", "/api/files/thumb?path=shared/fake.webp&size=thumb", nil, viewer); r.status != 403 {
+		t.Fatalf("webp thumb without download perm must be 403, got %d", r.status)
+	}
+}
+
+func TestLogoutRevokesAndChangePasswordThrottled(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "editor1", "editor", "Editor1!", false)
+	cookie := e.mustLogin(t, "editor1", "Editor1!")
+	if r := e.req(t, "POST", "/api/auth/logout", map[string]any{}, cookie); r.status != 200 {
+		t.Fatalf("logout: %d", r.status)
+	}
+	if r := e.req(t, "GET", "/api/files?path=shared", nil, cookie); r.status != 401 {
+		t.Fatalf("cookie must be revoked after logout (F-16), got %d", r.status)
+	}
+	cookie2 := e.mustLogin(t, "editor1", "Editor1!")
+	for i := 0; i < 5; i++ {
+		r := e.req(t, "POST", "/api/auth/change-password", map[string]any{"currentPassword": "Wrong1!", "newPassword": "New123!"}, cookie2)
+		if r.status != 401 {
+			t.Fatalf("wrong current %d must be 401, got %d", i, r.status)
+		}
+	}
+	r := e.req(t, "POST", "/api/auth/change-password", map[string]any{"currentPassword": "Wrong1!", "newPassword": "New123!"}, cookie2)
+	if r.status != 429 {
+		t.Fatalf("6th wrong-current attempt must be 429 (F-20), got %d", r.status)
 	}
 }
 

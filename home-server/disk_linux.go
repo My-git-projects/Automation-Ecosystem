@@ -13,3 +13,14 @@ func diskFreeBytes(dir string) (total, free int64, err error) {
 	free = int64(st.Bsize) * int64(st.Bavail)
 	return total, free, nil
 }
+
+func sameDevice(a, b string) bool {
+	var sa, sb syscall.Statfs_t
+	if err := syscall.Statfs(a, &sa); err != nil {
+		return true
+	}
+	if err := syscall.Statfs(b, &sb); err != nil {
+		return true
+	}
+	return sa.Dev == sb.Dev
+}

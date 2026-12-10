@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -89,14 +90,33 @@ type attemptRec struct {
 	lockedUntil time.Time
 }
 
+// clientIP strips the TCP source port from RemoteAddr. The lockout key
+// MUST be IP-based: RemoteAddr is "IP:port" and ports change per connection,
+// which made lockout never engage for fresh-connection attackers (exam F-04).
+func clientIP(r *http.Request) string {
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return host
+	}
+	return r.RemoteAddr
+}
+
 func (a *App) lockState(key string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	now := time.Now()
+	// Opportunistic sweep so a spray of distinct keys can't grow the map
+	// forever on a 2GB box (exam F-14).
+	if len(a.attempts) > 1024 {
+		for k, rec := range a.attempts {
+			if now.Sub(rec.firstAt) > 15*time.Minute {
+				delete(a.attempts, k)
+			}
+		}
+	}
 	rec, ok := a.attempts[key]
 	if !ok {
 		return false
 	}
-	now := time.Now()
 	if !rec.lockedUntil.IsZero() && rec.lockedUntil.After(now) {
 		return true
 	}
@@ -106,7 +126,9 @@ func (a *App) lockState(key string) bool {
 	return false
 }
 
-func (a *App) recordFailure(key string) {
+func (a *App) recordFailure(key string) { a.recordFailureLimit(key, 5) }
+
+func (a *App) recordFailureLimit(key string, limit int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	now := time.Now()
@@ -116,7 +138,7 @@ func (a *App) recordFailure(key string) {
 		return
 	}
 	rec.count++
-	if rec.count >= 5 {
+	if rec.count >= limit {
 		rec.lockedUntil = now.Add(15 * time.Minute)
 	}
 }
@@ -130,6 +152,12 @@ func (a *App) clearFailures(key string) {
 /* ------------------------------------------------------------ auth endpoints */
 
 func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
+	// Login is exempt from the gate's CSRF header check (no session yet);
+	// enforce it here so a cross-site form post can't plant a session (F-23).
+	if r.Header.Get("X-Home-App") != "1" {
+		writeJSON(w, 403, map[string]any{"error": "Cross-site request rejected.", "code": "CSRF_REJECTED"})
+		return
+	}
 	var body struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
@@ -147,9 +175,20 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]any{"error": err.Error(), "code": "BAD_REQUEST"})
 		return
 	}
-	key := r.RemoteAddr + "|" + uname
-	if a.lockState(key) {
+	ip := clientIP(r)
+	key := ip + "|" + uname
+	ipKey := ip + "|*"
+	if a.lockState(key) || a.lockState(ipKey) {
 		writeJSON(w, 429, map[string]any{"error": "Too many failed attempts. Try again later.", "code": "LOCKED"})
+		return
+	}
+	// Bound concurrent scrypt work: on a 1-core box, parallel verifies queue
+	// memory+CPU unbounded (exam F-15).
+	select {
+	case a.loginSem <- struct{}{}:
+		defer func() { <-a.loginSem }()
+	case <-time.After(3 * time.Second):
+		writeJSON(w, 429, map[string]any{"error": "Sign-in is busy. Try again in a moment.", "code": "LOGIN_BUSY"})
 		return
 	}
 	store, err := a.loadUsers()
@@ -158,6 +197,10 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := findUser(store, uname)
+	snapshotHash := ""
+	if user != nil {
+		snapshotHash = user.Hash
+	}
 	ok := false
 	if user != nil && !user.Disabled {
 		ok = verifyPassword(body.Password, user.Salt, user.Hash)
@@ -167,20 +210,30 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if !ok {
 		a.recordFailure(key)
-		a.audit(uname, "LOGIN_FAILED", uname, r.RemoteAddr)
+		a.recordFailureLimit(ipKey, 20)
+		a.audit(uname, "LOGIN_FAILED", uname, ip+" authenticated=false")
 		writeJSON(w, 401, map[string]any{"error": "Invalid username or password.", "code": "BAD_CREDENTIALS"})
 		return
 	}
 	a.clearFailures(key)
-	// lastLoginAt (best effort)
+	// Re-check inside the lock: a disable/reset landing during verification
+	// must not yield a usable session (exam F-12).
 	a.mu.Lock()
-	if s2, err := a.loadUsers(); err == nil {
-		if u2 := findUser(s2, uname); u2 != nil {
-			u2.LastLoginAt = nowStr()
-			_ = a.saveUsers(s2)
-			user = u2
-		}
+	s2, err := a.loadUsers()
+	if err != nil {
+		a.mu.Unlock()
+		writeErr(w, err)
+		return
 	}
+	u2 := findUser(s2, uname)
+	if u2 == nil || u2.Disabled || u2.Hash != snapshotHash {
+		a.mu.Unlock()
+		writeJSON(w, 401, map[string]any{"error": "Invalid username or password.", "code": "BAD_CREDENTIALS"})
+		return
+	}
+	u2.LastLoginAt = nowStr()
+	_ = a.saveUsers(s2)
+	user = u2
 	a.mu.Unlock()
 	roles, _ := a.loadRoles()
 	a.setSessionCookie(w, r, user.Username, user.SessionVersion)
@@ -194,7 +247,18 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if u := mustUser(r); u != nil {
-		a.audit(u.Username, "LOGOUT", u.Username, "")
+		// Revoke server-side too (exam F-16): bump sessionVersion so a copied
+		// cookie dies everywhere, not just in this browser. This signs the
+		// user out on all their devices — acceptable for a family portal.
+		a.mu.Lock()
+		if store, err := a.loadUsers(); err == nil {
+			if fu := findUser(store, u.Username); fu != nil {
+				fu.SessionVersion++
+				_ = a.saveUsers(store)
+			}
+		}
+		a.mu.Unlock()
+		a.audit(u.Username, "LOGOUT", u.Username, "session revoked")
 	}
 	a.clearSessionCookie(w, r)
 	writeJSON(w, 200, map[string]any{"ok": true})
@@ -205,6 +269,11 @@ func (a *App) handleMe(w http.ResponseWriter, r *http.Request) {
 	if user == nil {
 		writeJSON(w, 401, map[string]any{"authenticated": false})
 		return
+	}
+	// Sliding renewal: quietly re-issue when <1h remains so an active
+	// session doesn't die mid-browse (exam A11).
+	if _, _, pt := a.resolveSession(r); pt != nil && pt.exp-time.Now().Unix() < 3600 {
+		a.setSessionCookie(w, r, user.Username, user.SessionVersion)
 	}
 	writeJSON(w, 200, map[string]any{
 		"authenticated": true,
@@ -226,6 +295,16 @@ func (a *App) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		badJSON(w, err)
 		return
 	}
+	if err := validatePassword(body.New); err != nil {
+		writeJSON(w, 400, map[string]any{"error": err.Error(), "code": "BAD_REQUEST"})
+		return
+	}
+	// Throttle current-password guesses with the login tracker (exam F-20).
+	key := clientIP(r) + "|" + user.Username
+	if a.lockState(key) {
+		writeJSON(w, 429, map[string]any{"error": "Too many failed attempts. Try again later.", "code": "LOCKED"})
+		return
+	}
 	store, err := a.loadUsers()
 	if err != nil {
 		writeErr(w, err)
@@ -233,15 +312,46 @@ func (a *App) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	cur := findUser(store, user.Username)
 	if cur == nil || !verifyPassword(body.Current, cur.Salt, cur.Hash) {
+		a.recordFailure(key)
 		writeJSON(w, 401, map[string]any{"error": "Current password is incorrect.", "code": "BAD_CREDENTIALS"})
 		return
 	}
-	updated, err := a.setUserPassword(user.Username, user.Username, body.New, false, true)
+	snapshotHash := cur.Hash
+	newSalt, newHash, err := hashPassword(body.New) // outside the lock
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
-	a.setSessionCookie(w, r, updated.Username, updated.SessionVersion)
+	// Compare-and-swap inside the lock (exam F-12/F-11): if an admin reset
+	// landed while we verified, the stored hash changed — reject instead of
+	// silently clobbering the reset.
+	a.mu.Lock()
+	fresh, err := a.loadUsers()
+	if err != nil {
+		a.mu.Unlock()
+		writeErr(w, err)
+		return
+	}
+	fu := findUser(fresh, user.Username)
+	if fu == nil || fu.Hash != snapshotHash {
+		a.mu.Unlock()
+		writeJSON(w, 401, map[string]any{"error": "Your password was changed elsewhere. Sign in again.", "code": "BAD_CREDENTIALS"})
+		return
+	}
+	fu.Salt, fu.Hash = newSalt, newHash
+	fu.MustChangePassword = false
+	fu.UpdatedAt = nowStr()
+	fu.SessionVersion++
+	if err := a.saveUsers(fresh); err != nil {
+		a.mu.Unlock()
+		writeErr(w, err)
+		return
+	}
+	updatedSV := fu.SessionVersion
+	a.mu.Unlock()
+	a.clearFailures(key)
+	a.audit(user.Username, "PASSWORD_SET", user.Username, "self-service change")
+	a.setSessionCookie(w, r, user.Username, updatedSV)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 

@@ -26,6 +26,29 @@ func readJSON(path string, v any) error {
 	return json.Unmarshal(b, v)
 }
 
+type fileStamp struct {
+	mod    int64
+	size   int64
+	exists bool
+}
+
+func stampOf(path string) fileStamp {
+	info, err := os.Stat(path)
+	if err != nil {
+		return fileStamp{}
+	}
+	return fileStamp{mod: info.ModTime().UnixNano(), size: info.Size(), exists: true}
+}
+
+func syncDir(dir string) {
+	d, err := os.Open(dir)
+	if err != nil {
+		return
+	}
+	_ = d.Sync()
+	d.Close()
+}
+
 func writeJSONAtomic(path string, v any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
@@ -34,11 +57,61 @@ func writeJSONAtomic(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	// Unique tmp name: CLI and server processes can't collide (exam F-22).
+	tmp := fmt.Sprintf("%s.tmp-%d-%s", path, os.Getpid(), newID())
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	if _, err := f.Write(b); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	// Keep the previous version as .bak before replacing (exam F-06): a
+	// corrupt store can be recovered instead of locking everyone out.
+	if prev, err := os.ReadFile(path); err == nil {
+		_ = os.WriteFile(path+".bak", prev, 0o600)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	syncDir(filepath.Dir(path))
+	return nil
+}
+
+// sweepOrphanTemps removes upload/JSON temp files left by a killed previous
+// process. Safe at startup: a running server's in-flight temps belong to a
+// live process that would conflict with this instance anyway.
+func (a *App) sweepOrphanTemps() {
+	removed := 0
+	sweep := func(root string, match func(name string) bool) {
+		_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && match(d.Name()) {
+				if os.Remove(p) == nil {
+					removed++
+				}
+			}
+			return nil
+		})
+	}
+	sweep(a.cfg.StorageDir, func(n string) bool {
+		return strings.HasPrefix(n, ".upload-") && strings.HasSuffix(n, ".part")
+	})
+	sweep(a.cfg.DataDir, func(n string) bool { return strings.Contains(n, ".tmp-") || strings.HasSuffix(n, ".tmp") })
+	if removed > 0 {
+		logf("swept %d orphan temp files at startup", removed)
+	}
 }
 
 /* ------------------------------------------------------------ audit */
@@ -80,11 +153,37 @@ func (a *App) appendAudit(actor, action, target, detail string) {
 }
 
 func (a *App) readAudit(limit int) []auditEntry {
-	b, err := os.ReadFile(a.auditPath())
+	// Tail-read: only the last 4MB is parsed (exam F-14); the UI shows the
+	// newest entries anyway.
+	f, err := os.Open(a.auditPath())
 	if err != nil {
 		return []auditEntry{}
 	}
-	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return []auditEntry{}
+	}
+	const tailBytes = 4 << 20
+	start := int64(0)
+	if info.Size() > tailBytes {
+		start = info.Size() - tailBytes
+	}
+	if _, err := f.Seek(start, io.SeekStart); err != nil {
+		return []auditEntry{}
+	}
+	b, err := io.ReadAll(f)
+	if err != nil && len(b) == 0 {
+		return []auditEntry{}
+	}
+	text := string(b)
+	if start > 0 {
+		// drop the partial first line
+		if nl := strings.Index(text, "\n"); nl >= 0 {
+			text = text[nl+1:]
+		}
+	}
+	lines := strings.Split(strings.TrimSpace(text), "\n")
 	out := []auditEntry{}
 	for _, line := range lines {
 		if strings.TrimSpace(line) == "" {
@@ -151,8 +250,8 @@ func (a *App) seedLinks() {
 
 func validLinkURL(raw string) error {
 	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return badRequest("URL must be a valid http(s) address.")
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+		return badRequest("URL must be a valid http(s) address without embedded credentials.")
 	}
 	return nil
 }
@@ -165,16 +264,10 @@ type ecoStatus struct {
 	CheckedAt string `json:"checkedAt"`
 }
 
-// ecoBaseURL prefers the configured ecosystem portal tile URL so editing
-// the tile in the UI also retargets the status ping.
+// ecoBaseURL is pinned to the operator-configured HOME_ECO_URL (exam F-22):
+// the editable portal tile must not become a server-side SSRF oracle. The
+// tile URL in the UI still controls where the *browser* is sent on click.
 func (a *App) ecoBaseURL() string {
-	if links, err := a.loadLinks(); err == nil {
-		for _, l := range links {
-			if l.Kind == "ecosystem" && strings.TrimSpace(l.URL) != "" {
-				return strings.TrimRight(l.URL, "/")
-			}
-		}
-	}
 	if a.cfg.EcoURL != "" {
 		return strings.TrimRight(a.cfg.EcoURL, "/")
 	}

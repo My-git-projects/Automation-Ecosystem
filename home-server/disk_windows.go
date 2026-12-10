@@ -24,3 +24,7 @@ func diskFreeBytes(dir string) (total, free int64, err error) {
 	}
 	return int64(totalBytes), int64(freeAvail), nil
 }
+
+// Windows: volume comparison is not needed for correctness here (trash now
+// lives on the storage tree); report same-device to avoid false warnings.
+func sameDevice(a, b string) bool { return true }
