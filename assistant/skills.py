@@ -39,9 +39,9 @@ SKILLS: Dict[str, Dict[str, Any]] = {
         "model": None,
     },
     "web-search-query": {
-        "description": "Answer current-information queries via the opt-in freellmapi route.",
+        "description": "Answer current-information queries via the opt-in Parallel MCP web search route.",
         "trigger": "User explicitly asks for a web/current-information lookup.",
-        "tools": ["search_web"],  # explicit per-query opt-in; env-configured, off by default
+        "tools": ["search_web"],  # explicit per-query opt-in only (Parallel MCP; off by default)
         "mutating": False,
         "model": None,
     },

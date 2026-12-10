@@ -546,7 +546,7 @@ def tool_specs() -> List[Dict[str, Any]]:
         fn("apply_healing_patch", "Apply a proposed test-code patch. Refused unless permitted=true was set after explicit user confirmation.", {"path": {"type": "string"}, "old": {"type": "string"}, "new": {"type": "string"}, "permitted": {"type": "boolean"}}, ["path", "old", "new"]),
         fn("lookup_faq", "Deterministic FAQ lookup (no LLM). Use for how-to questions about this ecosystem.", {"query": {"type": "string"}}, ["query"]),
         fn("home_server_guidance", "Deterministic home-server guidance from home-server/README.md. Use for home-server setup/users/Wi-Fi questions.", {"query": {"type": "string"}}, ["query"]),
-        fn("search_web", "External lookup via the opt-in free LLM route. Refused unless opt_in=true for this single query and FREELLM_URL is configured. Only the query text is sent.", {"query": {"type": "string"}, "opt_in": {"type": "boolean"}}, ["query"]),
+        fn("search_web", "External web lookup via the opt-in Parallel MCP server (web_search). Refused unless opt_in=true for this single query. Only the redacted query text is sent.", {"query": {"type": "string"}, "opt_in": {"type": "boolean"}}, ["query"]),
     ]
 
 
