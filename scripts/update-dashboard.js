@@ -42,7 +42,15 @@ function projectFor(file, catalog) {
     const value = String(pattern).toLowerCase();
     return value.includes('/') ? normalized.endsWith(value) : baseName === value;
   }));
-  return project || { id: 'unmapped-tests', name: 'Unmapped tests', suites: {} };
+  if (project) return project;
+  // Generic framework suites (not owned by an application project) belong to
+  // the automation-ecosystem project — this is what desktop/assistant triage
+  // reads for project scope "automation-ecosystem".
+  const generic = !normalized.includes('/projects/') &&
+    /(^|\/)(web-functional|android-functional|e2e-cross-platform|non-functional)\//.test(normalized);
+  const ecosystem = (catalog.projects || []).find((entry) => entry.id === 'automation-ecosystem');
+  if (generic && ecosystem) return ecosystem;
+  return { id: 'unmapped-tests', name: 'Unmapped tests', suites: {} };
 }
 
 function annotationMetadata(test) {
@@ -168,6 +176,56 @@ function main() {
   history = history.filter((run) => !replacedIds.has(run.runId)).concat(runs).slice(-MAX_RUNS);
   fs.mkdirSync(path.dirname(historyFile), { recursive: true });
   fs.writeFileSync(historyFile, JSON.stringify(history, null, 2));
+
+  // Phase 6.10: also emit schema-valid phase3 run records
+  // (dashboard/phase3/data/runs/, see dashboard/phase3/run-schema.json) so the
+  // phase3 dashboard and the AI assistant triage read the same fresh runs
+  // instead of stale Dec-2026 files. RunId suffix is a deterministic hash of
+  // the history runId, so re-ingesting the same report overwrites one file.
+  const crypto = require('crypto');
+  const phase3Dir = path.join(root, 'dashboard', 'phase3', 'data', 'runs');
+  fs.mkdirSync(phase3Dir, { recursive: true });
+  const stampDigits = stamp.replace(/\D/g, '').slice(0, 14);
+  for (const run of runs) {
+    const suffix = crypto.createHash('sha256').update(run.runId).digest('hex').slice(0, 4);
+    const phase3RunId = 'run-' + stampDigits.slice(0, 8) + '-' + stampDigits.slice(8, 14) + '-' + suffix;
+    const actualSec = Math.round((run.durationMs || 0) / 100) / 10;
+    const record = {
+      schemaVersion: 1,
+      runId: phase3RunId,
+      projectId: run.projectId,
+      projectName: run.projectName,
+      suiteId: run.projectId + '-' + run.runner.replace(/\W+/g, '-').toLowerCase(),
+      suiteName: run.projectName + ' (' + run.runner + ')',
+      tool: 'playwright',
+      caseIds: [],
+      fullSuite: true,
+      status: run.failed ? 'failed' : 'passed',
+      startedAt: stamp,
+      finishedAt: new Date(Date.parse(stamp) + (run.durationMs || 0)).toISOString(),
+      durations: { estimatedSec: actualSec, actualSec, varianceSec: 0, etaBasis: 'defaults' },
+      summary: { total: run.total, passed: run.passed, failed: run.failed, skipped: run.skipped, source: 'structured' },
+      steps: [{ tool: 'playwright', command: 'ingest: scripts/update-dashboard.js <- reports/latest-run.json', exitCode: run.failed ? 1 : 0, durationSec: actualSec }],
+      cases: run.tests.map((t) => ({
+        caseId: (run.runner + '-' + t.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 90),
+        // Spec title only (last segment): matches the name triage derives
+        // from reports/latest-run.json, so cross-source fingerprint dedupe holds.
+        name: t.title.split(' > ').pop(),
+        tool: 'playwright',
+        status: t.status === 'passed' ? 'passed' : t.status === 'failed' ? 'failed' : 'skipped',
+        durationMs: t.durationMs || 0,
+        inputs: {},
+        error: t.status === 'failed' ? { message: t.errorMessage || '', stack: t.stack || '' } : null,
+        attachments: [],
+      })),
+      issues: [],
+      logs: [],
+      credential: null,
+      environment: { name: 'dev', dataScope: 'dev-test', machine: require('os').hostname(), platform: process.platform },
+      reportPath: 'reports/latest-run.json',
+    };
+    fs.writeFileSync(path.join(phase3Dir, phase3RunId + '.json'), JSON.stringify(record, null, 2));
+  }
 
   const status = readJson(statusFile, {});
   status.lastRun = {

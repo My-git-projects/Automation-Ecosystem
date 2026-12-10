@@ -205,12 +205,12 @@
     "next": "Sign in as admin in the browser opened by the launcher (gate live on port 3000), verify the phone LAN flow (device key then login); commit and push p4 when ready"
   },
   "lastRun": {
-    "updatedAt": "2026-12-10T19:12:55.118Z",
+    "updatedAt": "2026-12-10T19:22:39.854Z",
     "runs": [
       {
-        "runId": "run-20261210191246-unmapped-tests-chromium",
-        "projectId": "unmapped-tests",
-        "projectName": "Unmapped tests",
+        "runId": "run-20261210191246-automation-ecosystem-chromium",
+        "projectId": "automation-ecosystem",
+        "projectName": "Automation Ecosystem",
         "runner": "chromium",
         "platform": "Web",
         "total": 1,

@@ -50,6 +50,13 @@ class TriageTest(unittest.TestCase):
                   "error": {"message": msg}}
         self.assertEqual(triage.fingerprint(phase3), triage.fingerprint(latest))
 
+    def test_fingerprint_ignores_ansi_escapes(self):
+        # Phase 6.10: latest-run messages carry ANSI codes; phase3 ingest
+        # strips them. Same failure must still collide.
+        plain = {"caseId": "a", "name": "t", "error": {"message": "Error: expect(locator).toBeVisible() failed"}}
+        ansi = {"caseId": "b", "name": "t", "error": {"message": "Error: \x1b[2mexpect(\x1b[22mlocator\x1b[39m).toBeVisible() failed"}}
+        self.assertEqual(triage.fingerprint(plain), triage.fingerprint(ansi))
+
     def test_fingerprint_differs_for_different_titles(self):
         msg = "element(s) not found"
         a = {"caseId": "x1", "name": "first check", "error": {"message": msg}}

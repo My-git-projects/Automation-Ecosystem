@@ -67,7 +67,10 @@ def _title_core(case: Dict[str, Any]) -> str:
 
 
 def fingerprint(case: Dict[str, Any], category_hint: str = "") -> str:
-    msg = ((case.get("error") or {}).get("message") or "")[:300]
+    msg = ((case.get("error") or {}).get("message") or "")
+    # latest-run messages may carry raw ANSI escapes; phase3 ingest strips
+    # them (safeMessage) — normalize here so both sources collide (6.10).
+    msg = re.sub(r"\x1b\[[0-9;]*m", "", msg)[:300]
     msg = re.sub(r"\d+", "#", redact(msg)).strip().lower()
     msg = re.sub(r"\s+", " ", msg).strip()
     raw = f"{_title_core(case)}|{category_hint}|{TEMPLATE_VERSION}|{MODEL}|{msg}"

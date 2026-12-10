@@ -1507,5 +1507,54 @@
         "stack": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Welcome to Example' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Welcome to Example' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Welcome to Example' })\n\n    at D:\\Automation-Ecosystem-clean\\tests\\web-functional\\tmp-triage-uat.spec.ts:8:75"
       }
     ]
+  },
+  {
+    "runId": "run-20261210191246-automation-ecosystem-chromium",
+    "timestamp": "2026-12-10T19:12:46.099Z",
+    "projectId": "automation-ecosystem",
+    "projectName": "Automation Ecosystem",
+    "runner": "chromium",
+    "platform": "Web",
+    "iteration": 3,
+    "iterationLabel": "Run 3",
+    "sample": false,
+    "total": 1,
+    "passed": 0,
+    "failed": 1,
+    "skipped": 0,
+    "durationMs": 5285,
+    "tests": [
+      {
+        "suite": "web-functional/tmp-triage-uat.spec.ts",
+        "title": "web-functional\\tmp-triage-uat.spec.ts > triaging: example.com heading (uat fixture)",
+        "runner": "chromium",
+        "status": "failed",
+        "durationMs": 5285,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "failed",
+            "durationMs": 5285,
+            "errorCategory": "Assertion Failure",
+            "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Welcome to Example' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Welcome to Example' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Welcome to Example' })\n"
+          }
+        ],
+        "module": "tmp triage uat",
+        "testType": "functional",
+        "method": "Playwright UI / API assertions",
+        "dataUsed": "Not recorded in the test report",
+        "raisedConcerns": [
+          {
+            "title": "Assertion Failure",
+            "detail": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Welcome to Example' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Welcome to Example' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Welcome to Example' })\n",
+            "kind": "failed"
+          }
+        ],
+        "errorCategory": "Assertion Failure",
+        "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Welcome to Example' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Welcome to Example' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Welcome to Example' })\n",
+        "stack": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Welcome to Example' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Welcome to Example' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Welcome to Example' })\n\n    at D:\\Automation-Ecosystem-clean\\tests\\web-functional\\tmp-triage-uat.spec.ts:8:75"
+      }
+    ]
   }
 ]

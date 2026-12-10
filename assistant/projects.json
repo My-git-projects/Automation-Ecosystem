@@ -1,6 +1,6 @@
 {
   "_comment": "Config for the Phase 2A assistant. Suite keys are assistant-level names, not npm scripts (package.json has no test:web/test:android/test:e2e). Commands run with cwd = repo root, never through a shell.",
-  "root": "D:\\Automation-Ecosystem",
+  "root": "D:\\Automation-Ecosystem-clean",
   "protected_branches": ["main", "master"],
   "suites": {
     "test:web": {
