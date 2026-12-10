@@ -15,6 +15,8 @@
 - Exact next step: Slice 3 — faq-lookup + home-server-guidance deterministic skills in the registry/UI.
 - **Slice 3 done (same day):** `assistant/knowledge.py` + versioned `assistant/knowledge/faqs.json` / `home-server.json`; `lookup_faq` and `home_server_guidance` tools (deterministic keyword scoring, no LLM; home-server answers sourced live from `home-server/README.md` sections so they cannot drift). Registry skills updated; how-to/faq/home-server intents trigger tools. Verification: `python -m unittest test_knowledge test_triage` **13/13 PASS**; live tool calls return FAQ match + README source.
 - Exact next step: Slice 4 — opt-in web-search-query (freellmapi) route with redacted-context preview; confirm provider details with user.
+- **Slice 4 done (same day):** `assistant/websearch.py` + `search_web` tool — **disabled by default**: refuses without per-query `opt_in=true`, refuses when `FREELLM_URL` unset; returns a redacted payload preview before any opt-in; OpenAI-compatible `/chat/completions` via `FREELLM_URL`/`FREELLM_API_KEY`/`FREELLM_MODEL`; only query text is sent. Verification: `test_websearch` + prior suites **17/17 PASS**; live call without opt-in → `confirmation_required` with preview. **User action needed:** set `FREELLM_URL` (+ key/model if required) in the assistant environment to enable.
+- Exact next step: Slice 5 — voice-command coverage review (confirm every mutating tool is gated), docs update, then replicate successful `p6.0` → `p6.1`.
 
 ## Home Server — UAT APPROVED, Security Confirmed, Dump Data Deleted, `p5f` Promoted to `main` (2026-12-10)
 

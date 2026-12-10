@@ -41,7 +41,7 @@ SKILLS: Dict[str, Dict[str, Any]] = {
     "web-search-query": {
         "description": "Answer current-information queries via the opt-in freellmapi route.",
         "trigger": "User explicitly asks for a web/current-information lookup.",
-        "tools": ["search_web"],  # added in a later slice; explicit opt-in only
+        "tools": ["search_web"],  # explicit per-query opt-in; env-configured, off by default
         "mutating": False,
         "model": None,
     },

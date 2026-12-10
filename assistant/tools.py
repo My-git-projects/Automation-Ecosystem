@@ -502,7 +502,7 @@ def read_handoff_and_status() -> Dict[str, Any]:
 # ----------------------------------------------------------------------------
 # registry / dispatch / Ollama tool schemas
 # ----------------------------------------------------------------------------
-TOOL_NAMES = ["run_check_status", "start_dashboard", "run_test_suite", "parse_latest_report", "append_note", "read_handoff_and_status", "triage_failures", "inspect_script", "propose_healing_patch", "apply_healing_patch", "lookup_faq", "home_server_guidance"]
+TOOL_NAMES = ["run_check_status", "start_dashboard", "run_test_suite", "parse_latest_report", "append_note", "read_handoff_and_status", "triage_failures", "inspect_script", "propose_healing_patch", "apply_healing_patch", "lookup_faq", "home_server_guidance", "search_web"]
 
 
 def tool_specs() -> List[Dict[str, Any]]:
@@ -546,6 +546,7 @@ def tool_specs() -> List[Dict[str, Any]]:
         fn("apply_healing_patch", "Apply a proposed test-code patch. Refused unless permitted=true was set after explicit user confirmation.", {"path": {"type": "string"}, "old": {"type": "string"}, "new": {"type": "string"}, "permitted": {"type": "boolean"}}, ["path", "old", "new"]),
         fn("lookup_faq", "Deterministic FAQ lookup (no LLM). Use for how-to questions about this ecosystem.", {"query": {"type": "string"}}, ["query"]),
         fn("home_server_guidance", "Deterministic home-server guidance from home-server/README.md. Use for home-server setup/users/Wi-Fi questions.", {"query": {"type": "string"}}, ["query"]),
+        fn("search_web", "External lookup via the opt-in free LLM route. Refused unless opt_in=true for this single query and FREELLM_URL is configured. Only the query text is sent.", {"query": {"type": "string"}, "opt_in": {"type": "boolean"}}, ["query"]),
     ]
 
 
@@ -592,6 +593,9 @@ def call_tool(name: str, args: Optional[Dict[str, Any]] = None) -> Dict[str, Any
         elif name == "home_server_guidance":
             import knowledge as _knowledge
             res = _knowledge.home_server_guidance(str(args.get("query", "")))
+        elif name == "search_web":
+            import websearch as _websearch
+            res = _websearch.search_web(str(args.get("query", "")), opt_in=bool(args.get("opt_in")))
         else:
             res = {"ok": False, "error": f"Unknown tool '{name}'", "allowed": TOOL_NAMES}
     except Exception as exc:
@@ -600,6 +604,6 @@ def call_tool(name: str, args: Optional[Dict[str, Any]] = None) -> Dict[str, Any
     # bounded bundle pass intact instead of truncating it at the generic 2,500-char cap.
     if name == "read_handoff_and_status" and len(json.dumps(res, ensure_ascii=False)) <= 6500:
         return res
-    if name in {"triage_failures", "inspect_script", "propose_healing_patch", "apply_healing_patch", "lookup_faq", "home_server_guidance"} and len(json.dumps(res, ensure_ascii=False)) <= 6500:
+    if name in {"triage_failures", "inspect_script", "propose_healing_patch", "apply_healing_patch", "lookup_faq", "home_server_guidance", "search_web"} and len(json.dumps(res, ensure_ascii=False)) <= 6500:
         return res
     return _cap(res)
