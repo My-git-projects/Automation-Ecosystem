@@ -3,6 +3,10 @@
 Covers: MUTATING_TOOLS completeness, registry/schemas consistency,
 apply_healing_patch permission gate, search_web opt-in gate, and the
 inspect_script tests/ scope guard.
+
+Phase 6.1 hardening: confirmation gating applies to ALL inputs (text,
+voice, quick action), and the server — not the model — injects
+permitted/opt_in only for confirmed tools.
 """
 import unittest
 
@@ -40,6 +44,43 @@ class GatingTest(unittest.TestCase):
         r = triage.inspect_script("../HANDOFF.md")
         self.assertFalse(r.get("ok"))
         self.assertIn("tests/", str(r))
+
+    # ---- phase 6.1 hardening ----
+    def test_confirm_tools_set(self):
+        self.assertEqual(
+            server.CONFIRM_TOOLS,
+            {"run_test_suite", "append_note", "apply_healing_patch", "search_web"},
+        )
+
+    def test_confirmation_needed_unconfirmed(self):
+        for name in server.CONFIRM_TOOLS:
+            self.assertTrue(server.confirmation_needed(name, []), name)
+            self.assertTrue(server.confirmation_needed(name, ["other"]), name)
+
+    def test_confirmation_needed_after_confirm(self):
+        for name in server.CONFIRM_TOOLS:
+            self.assertFalse(server.confirmation_needed(name, [name]), name)
+
+    def test_readonly_tools_never_gated(self):
+        for name in ("triage_failures", "lookup_faq", "parse_latest_report"):
+            self.assertFalse(server.confirmation_needed(name, []), name)
+
+    def test_server_injects_permitted_only_via_helper(self):
+        out = server.with_confirmed_args(
+            "apply_healing_patch", {"path": "tests/x.spec.ts", "old": "a", "new": "b", "permitted": False}
+        )
+        self.assertIs(out["permitted"], True)
+        out2 = server.with_confirmed_args("search_web", {"query": "q", "opt_in": False})
+        self.assertIs(out2["opt_in"], True)
+        # Non-gated tools pass through unchanged.
+        out3 = server.with_confirmed_args("lookup_faq", {"query": "q"})
+        self.assertEqual(out3, {"query": "q"})
+
+    def test_model_supplied_permission_does_not_bypass_gate(self):
+        # A model setting permitted/opt_in itself must still be gated:
+        # confirmation_needed depends only on the confirmed set.
+        self.assertTrue(server.confirmation_needed("apply_healing_patch", []))
+        self.assertTrue(server.confirmation_needed("search_web", []))
 
 
 if __name__ == "__main__":

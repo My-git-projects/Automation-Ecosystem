@@ -117,6 +117,7 @@ class ChatRequest(BaseModel):
     file_ids: List[str] = Field(default_factory=list)
     voice_input: bool = False
     confirmed_voice_tools: List[str] = Field(default_factory=list)
+    confirmed_tools: List[str] = Field(default_factory=list)
 
 
 class WakeRequest(BaseModel):
@@ -249,9 +250,37 @@ FORMATTERS = {
     "triage_failures": fmt_triage,
 }
 
-# Mutating tools: voice requests need confirmation; apply_healing_patch additionally
-# requires permitted=true (enforced in triage.apply_healing_patch).
+# Mutating tools always need explicit confirmation (text, voice, quick action).
+# apply_healing_patch additionally requires permitted=true (enforced in
+# triage.apply_healing_patch); the server injects it ONLY after confirmation.
 MUTATING_TOOLS = {"run_test_suite", "append_note", "apply_healing_patch"}
+
+# Tools gated behind an explicit confirmation prompt in the chat UI.
+CONFIRM_TOOLS = MUTATING_TOOLS | {"search_web"}
+
+
+def _confirmed_tools(req: ChatRequest) -> set:
+    return set(req.confirmed_voice_tools or []) | set(req.confirmed_tools or [])
+
+
+def confirmation_needed(name: str, confirmed) -> bool:
+    """True when a tool call must wait for the UI confirmation prompt."""
+    return name in CONFIRM_TOOLS and name not in set(confirmed or [])
+
+
+def with_confirmed_args(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    """Copy args, injecting the permission flags only after UI confirmation.
+
+    The model must never be able to grant itself permission: any
+    model-supplied permitted/opt_in value is overwritten here, and this is
+    only called when the tool is in the confirmed set.
+    """
+    out = dict(args or {})
+    if name == "apply_healing_patch":
+        out["permitted"] = True
+    elif name == "search_web":
+        out["opt_in"] = True
+    return out
 
 
 # ----------------------------------------------------------------------------
@@ -355,10 +384,11 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
             yield {"type": "error", "message": f"Unknown quick action '{req.quick_action}'"}
             return
         args = dict(qa["args"])
-        if req.voice_input and qa["tool"] in MUTATING_TOOLS and qa["tool"] not in req.confirmed_voice_tools:
+        if confirmation_needed(qa["tool"], _confirmed_tools(req)):
             yield {"type": "confirmation_required", "name": qa["tool"], "args": args}
             yield {"type": "done"}
             return
+        args = with_confirmed_args(qa["tool"], args)
         if req.quick_action == "summarize_last_run":
             ids = {p["id"] for p in _catalog_projects()}
             args["project"] = req.project if req.project in ids else "all"
@@ -481,13 +511,12 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                     fn = call.get("function") or {}
                     name = str(fn.get("name", ""))
                     args = _parse_args(fn.get("arguments"))
-                    if ((req.voice_input and name in MUTATING_TOOLS)
-                            or (name == "apply_healing_patch" and args.get("permitted") is not True)) \
-                            and name not in req.confirmed_voice_tools:
+                    if confirmation_needed(name, _confirmed_tools(req)):
                         yield {"type": "confirmation_required", "name": name, "args": args}
                         confirmation_pending = True
                         confirmation_waiting = True
                         break
+                    args = with_confirmed_args(name, args)
                     tool_result: Dict[str, Any] = {}
                     async for ev in _exec_tool(f"t{round_no}-{i}", name, args):
                         yield ev
