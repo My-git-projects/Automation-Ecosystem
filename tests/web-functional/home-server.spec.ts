@@ -16,6 +16,81 @@ test.skip(!base || !adminPassword, 'HOME_SERVER_URL / HOME_ADMIN_PASSWORD not se
 test.describe('Home Server portal', () => {
   // Tests share one admin account and server state — run serially.
   test.describe.configure({ mode: 'serial' });
+
+  // Self-cleaning: remove every pw* artifact this suite creates (users,
+  // links, notes, broadcasts, uploaded files/folders) via the API, so runs
+  // against a shared instance (UAT) leave no debris behind.
+  test.afterAll(async ({ request }) => {
+    if (!base || !adminPassword) return;
+    const headers = { 'X-Home-App': '1' };
+    const login = await request.post(`${base}/api/auth/login`, {
+      data: { username: adminUser, password: adminPassword }, headers,
+    });
+    if (!login.ok()) return;
+
+    const usersRes = await request.get(`${base}/api/admin/users`, { headers });
+    if (usersRes.ok()) {
+      const { users } = await usersRes.json();
+      for (const u of users || []) {
+        if (/^pw(viewer|temp|chrome)/.test(u.username)) {
+          await request.delete(`${base}/api/admin/users/${encodeURIComponent(u.username)}`, { headers });
+        }
+      }
+    }
+
+    const linksRes = await request.get(`${base}/api/links`, { headers });
+    if (linksRes.ok()) {
+      const { links } = await linksRes.json();
+      for (const l of links || []) {
+        if (String(l.name || '').startsWith('pwlink')) {
+          await request.delete(`${base}/api/links/${encodeURIComponent(l.id)}`, { headers });
+        }
+      }
+    }
+
+    for (const scope of ['personal', 'shared']) {
+      const notesRes = await request.get(`${base}/api/notes?scope=${scope}`, { headers });
+      if (!notesRes.ok()) continue;
+      const { notes } = await notesRes.json();
+      for (const n of notes || []) {
+        if (String(n.title || '').startsWith('pw ')) {
+          await request.delete(`${base}/api/notes/${encodeURIComponent(n.id)}`, { headers });
+        }
+      }
+    }
+
+    const notifRes = await request.get(`${base}/api/admin/notifications`, { headers });
+    if (notifRes.ok()) {
+      const { notifications } = await notifRes.json();
+      for (const n of notifications || []) {
+        if (String(n.title || '').startsWith('pw broadcast')) {
+          await request.delete(`${base}/api/admin/notifications/${encodeURIComponent(n.id)}`, { headers });
+        }
+      }
+    }
+
+    const trashPaths: string[] = [];
+    for (const dir of ['shared', 'photos']) {
+      const listRes = await request.get(`${base}/api/files?path=${dir}`, { headers });
+      if (!listRes.ok()) continue;
+      const { entries } = await listRes.json();
+      for (const en of entries || []) {
+        if (/^pw(upload-|quick-|folder)/.test(en.name)) trashPaths.push(en.path);
+      }
+    }
+    if (trashPaths.length) {
+      await request.post(`${base}/api/files/trash`, { data: { paths: trashPaths }, headers });
+      const trashRes = await request.get(`${base}/api/files/trash`, { headers });
+      if (trashRes.ok()) {
+        const { items } = await trashRes.json();
+        for (const it of items || []) {
+          if (/^pw(upload-|quick-|folder)/.test(it.name)) {
+            await request.delete(`${base}/api/files/trash/${encodeURIComponent(it.id)}`, { headers });
+          }
+        }
+      }
+    }
+  });
   test('sign-in reaches the portal with the Ecosystem tile', async ({ page }) => {
     await page.goto(`${base}/login.html`);
     await expect(page.getByRole('heading', { name: 'Home Server' })).toBeVisible();
