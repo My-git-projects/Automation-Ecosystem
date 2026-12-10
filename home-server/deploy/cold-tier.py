@@ -13,7 +13,7 @@ Policy (agreed 2026-12-10):
     after being moved cold) moves back to the storage dir, same relative path.
   * Relative paths are preserved in both directions.
 
-Runs every 15 minutes via deploy/home-server-cold.timer. Cross-device moves
+Runs every 15 minutes via deploy/cold-tier.cron (busybox crond). Cross-device moves
 are streamed copies (shutil.copy2 streams in chunks — safe on 2 GB RAM),
 verified by size, then the source is deleted. Stdlib only.
 """

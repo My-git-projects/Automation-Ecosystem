@@ -1,0 +1,30 @@
+#!/sbin/openrc-run
+# Home Server — OpenRC init script for Alpine (replaces the old systemd unit).
+# Install: cp deploy/home-server.init /etc/init.d/home-server && chmod +x /etc/init.d/home-server
+#          rc-update add home-server default
+# Note: systemd's MemoryMax=600M, ProtectSystem=full, ReadWritePaths and
+# NoNewPrivileges have no OpenRC equivalent and were dropped deliberately
+# (the service runs as the unprivileged "home-server" user).
+
+name="Home Server (private LAN portal, files, photos)"
+command="/opt/home-server/home-server"
+command_user="home-server"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+directory="/srv/home-server"
+output_log="/var/log/home-server.log"
+error_log="/var/log/home-server.err"
+
+depend() {
+	after net
+}
+
+start_pre() {
+	# Environment (HOME_DATA_DIR, HOME_STORAGE_DIR, HOME_COLD_DIR, ...) lives
+	# in /etc/home-server.env; source it so the vars reach the daemon.
+	if [ -f /etc/home-server.env ]; then
+		set -a
+		. /etc/home-server.env
+		set +a
+	fi
+}

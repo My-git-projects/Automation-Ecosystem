@@ -10,8 +10,8 @@ test work stays on the main system).
 Design decisions (from the planning session):
 
 - **32-bit target** → no Node (official `linux-x86` builds are long gone); one
-  Go binary, ~7.5 MB, idle RAM in the tens of MB. Debian **12** i386 (last
-  release with an i386 installer/kernel — do **not** upgrade to Debian 13).
+  Go binary, ~7.5 MB, idle RAM in the tens of MB. **Alpine Linux (x86 i386)**
+  — very lightweight; the static `linux/386` binary runs unchanged on musl.
 - **Auth reuses the Command Center login rules** (`dashboard/phase3/server/auth.js`):
   scrypt hashes (Go implementation is vector-verified compatible with Node's),
   HMAC session cookie 12h, 5-fail/15-min lockout, same username/password rules.
@@ -68,25 +68,30 @@ $env:HOME_USER_PASSWORD = "Admin1!"
 
 ---
 
-## Install on the Centrino (Debian 12 i386, headless)
+## Install on the Centrino (Alpine x86 i386, headless)
 
-1. **Install Debian 12 i386 netinst**, minimal (no desktop). Partition manually:
-   - ~20 GB `/` for the OS, **the rest as a second partition mounted at `/srv/home`**
+1. **Install Alpine (x86 i386)** from the minirootfs tarball
+   (`https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86/alpine-minirootfs-*.tar.gz`,
+   adjust the release) or the i386 ISO. Partition manually:
+   - ~10 GB `/` on the C drive (30 GB) for the OS, **the rest of C free**,
+     and the D drive (~40 GB) as a second partition mounted at `/srv/home`
      (your photos survive an OS reinstall).
-   - Create a normal user, enable SSH. During install give the machine a name
-     like `home-server` (used for the mDNS name below).
-2. **Boot behaviour:** disable lid suspend:
-   `sed -i 's/^#HandleLidSwitch.*/HandleLidSwitch=ignore/' /etc/systemd/logind.conf`
-   then `systemctl restart systemd-logind`. Confirm with a cold boot later.
-3. **Packages:** `sudo apt update && sudo apt install -y openssh-server ufw avahi-daemon smartmontools`
-4. **Firewall:** `sudo ufw allow from 192.168.0.0/16 to any port 8080 proto tcp comment 'home-server'`
-   and `sudo ufw allow ssh`, then `sudo ufw enable`.
-5. **Service user + dirs:**
+   - Give the machine a name like `home-server` (used for the mDNS name below).
+2. **Packages:** `apk add openssh shadow cifs-utils python3 openrc smartmontools`
+   (all verified in Alpine's main/community repos for x86; `python3` is only
+   for the cold-tier mover). Then:
+   `rc-update add sshd default` and `rc-update add crond default`.
+   There is no firewall package wired up here, and no avahi (`.local` names
+   may not resolve — use the reserved IP).
+3. **Service user + dirs** (BusyBox `adduser`, no systemd):
    ```bash
-   sudo useradd --system --home-dir /srv/home-server --shell /usr/sbin/nologin home-server
-   sudo mkdir -p /srv/home-server/data /srv/home /opt/home-server
-   sudo chown -R home-server:home-server /srv/home-server /srv/home
+   addgroup -S home-server
+   adduser -S -D -H -h /srv/home-server -s /sbin/nologin -G home-server home-server
+   mkdir -p /srv/home-server/data /srv/home /opt/home-server
+   chown -R home-server:home-server /srv/home-server /srv/home
    ```
+   Note: Alpine has no logind, so there is no lid-suspend config to change;
+   if the laptop suspends on lid-close, disable it in BIOS/ACPI instead.
 6. **Copy the binary** from the main PC:
    ```powershell
    scp dist\home-server-linux-386 <user>@<laptop-ip>:/tmp/home-server
@@ -104,19 +109,25 @@ $env:HOME_USER_PASSWORD = "Admin1!"
    ```
    (Point the main PC at a fixed IP via a router DHCP reservation; do the same
    reservation for the laptop, e.g. `192.168.1.50`.)
-8. **Install the unit:** copy `deploy/home-server.service` to
-   `/etc/systemd/system/`, then:
+8. **Install the init script:** copy `deploy/home-server.init` to
+   `/etc/init.d/home-server`, then:
    ```bash
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now home-server
-   journalctl -u home-server -n 20        # check it is listening
+   chmod +x /etc/init.d/home-server
+   rc-update add home-server default
+   rc-service home-server start
+   rc-service home-server status    # check it is listening
+   tail -n 20 /var/log/home-server.err
    ```
+   (The old systemd unit's `MemoryMax=600M`/`ProtectSystem` hardening has no
+   OpenRC equivalent and was dropped; the daemon runs as `home-server`.)
 9. **First admin (CLI bootstrap only):**
    ```bash
    export HOME_DATA_DIR=/srv/home-server/data HOME_STORAGE_DIR=/srv/home
    export HOME_USER_PASSWORD='Admin1!'     # temporary; change it in the UI right after
    sudo -E /opt/home-server/home-server create-user admin --role admin
    ```
+   (On Alpine use `su -c '...' home-server` or run as root with the env
+   exported; `sudo` is not part of the base install.)
    Then sign in at `http://home-server.local:8080` (or the reserved IP),
    change the password under **Profile**, and create everyone else in
    **Admin → Users** (temp password + forced change at first login).
@@ -143,7 +154,7 @@ copy+verify+delete with relative paths preserved (`photos/x.jpg` →
    share it read/write for the laptop's account.
 2. **On the Centrino:**
    ```bash
-   sudo apt install -y cifs-utils
+   apk add cifs-utils
    sudo mkdir -p /mnt/cold
    # /etc/fstab (credentials file: mode 0600, owned by root):
    //MAIN-PC/Share/ColdFiles /mnt/cold cifs credentials=/etc/home-server-smb.cred,uid=home-server,gid=home-server,file_mode=0660,dir_mode=0770,nofail 0 0
@@ -152,13 +163,11 @@ copy+verify+delete with relative paths preserved (`photos/x.jpg` →
 3. **Env:** add `HOME_COLD_DIR=/mnt/cold` and `HOME_COLD_IDLE_DAYS=7`
    (optional) to `/etc/home-server.env`, restart the service. The server
    itself never writes to the cold share — only the mover does.
-4. **Install the mover + timer:**
+4. **Install the mover + cron entry:**
    ```bash
-   sudo install -m 0755 deploy/cold-tier.py /opt/home-server/cold-tier.py
-   sudo cp deploy/home-server-cold.service deploy/home-server-cold.timer /etc/systemd/system/
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now home-server-cold.timer
-   systemctl list-timers | grep cold
+   install -m 0755 deploy/cold-tier.py /opt/home-server/cold-tier.py
+   cp deploy/cold-tier.cron /etc/crontabs/root
+   rc-service crond start   # busybox crond; also rc-update add crond default
    ```
    Manual one-off redirect (same mover, skips the idle rule):
    ```bash
@@ -176,9 +185,9 @@ copy+verify+delete with relative paths preserved (`photos/x.jpg` →
 scp dist\home-server-linux-386 <user>@<laptop-ip>:/tmp/home-server
 ```
 ```bash
-sudo systemctl stop home-server
-sudo install -m 0755 /tmp/home-server /opt/home-server/home-server
-sudo systemctl start home-server
+rc-service home-server stop
+install -m 0755 /tmp/home-server /opt/home-server/home-server
+rc-service home-server start
 ```
 
 ---
@@ -232,11 +241,11 @@ console is the recovery path. Stop the service before CLI writes.
 
 - **Page not loading from phone:** same Wi-Fi? `<laptop-ip>:8080` reachable
   (`ping`, then try the IP instead of `home-server.local` — mDNS range).
-  `journalctl -u home-server` for crashes; `ss -ltnp | grep 8080`.
+  `rc-service home-server status` for crashes; `ss -ltnp | grep 8080`.
 - **Ecosystem tile shows Offline:** main PC on, dashboard running on :3000,
   and `HOME_ECO_URL` (or the tile URL edited in the UI) points at it.
   Quick check from the laptop: `curl http://<main-pc>:3000/api/health`.
-- **Locked out / lost admin:** SSH in, `systemctl stop home-server`,
+- **Locked out / lost admin:** SSH in, `rc-service home-server stop`,
   `home-server set-role <user> admin` (see CLI above), start again.
   Password rules still apply (min 6, digit, one of `!@#$%^&*`).
 - **Slow first photo preview:** expected — the Centrino decodes one JPEG at a

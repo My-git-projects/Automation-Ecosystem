@@ -1,0 +1,4 @@
+# Home Server cold-tier mover — runs every 15 minutes via busybox crond.
+# Install: cp deploy/cold-tier.cron /etc/crontabs/root (root's crontab).
+# The mover itself flock-guards against overlapping runs.
+*/15 * * * * /usr/bin/python3 /opt/home-server/cold-tier.py
