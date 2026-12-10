@@ -742,3 +742,16 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .triage-trend { display: flex; gap: 8px; align-items: flex-end; min-height: 76px; }
 .trend-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .trend-bar { width: 18px; background: #5ca8ff; border-radius: 4px 4px 0 0; }
+.triage-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 18px; align-items: start; margin-top: 16px; }
+.triage-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.triage-left .panel { margin-top: 0; }
+.triage-right { margin-top: 0; }
+.triage-kpis { grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.triage-kpis .outcome { margin: 0; }
+@media (max-width: 1100px) { .triage-layout { grid-template-columns: 1fr; } .triage-kpis { grid-template-columns: repeat(2, 1fr); } }
+#triage-healed li { display: block; width: auto; max-width: none; }
+.triage-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.case-row { border: 1px solid #263650; border-radius: 10px; margin: 8px 0; background: #0d1626; }
+.case-head { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 10px 12px; font: inherit; color: inherit; cursor: pointer; }
+.case-detail { padding: 0 12px 12px; }
+.case-detail[hidden] { display: none; }

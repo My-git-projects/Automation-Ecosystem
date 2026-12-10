@@ -473,7 +473,9 @@
       <p id="triage-summary">No summary loaded yet.</p>
     </article>
 
-    <div class="outcomes" id="triage-cards"></div>
+    <div class="triage-layout">
+    <div class="triage-left">
+    <div class="outcomes triage-kpis" id="triage-cards"></div>
 
     <article class="panel">
       <div class="panel-head">
@@ -493,7 +495,21 @@
       <ul class="concerns" id="triage-healed"></ul>
     </article>
 
-    <div id="triage-cases"></div>
+    </div><!-- /triage-left -->
+
+    <aside class="panel triage-right">
+      <div class="panel-head">
+        <div><span class="eyebrow">Failures</span><h2>Distinct failures</h2></div>
+        <span class="count-badge zero" id="triage-case-count">0</span>
+      </div>
+      <div id="triage-cases"></div>
+      <div class="triage-pager">
+        <button type="button" class="button" id="triage-prev">← Previous</button>
+        <span class="section-meta" id="triage-page-info">Page 1 of 1</span>
+        <button type="button" class="button" id="triage-next">Next →</button>
+      </div>
+    </aside>
+    </div><!-- /triage-layout -->
   </section>
     </main>
   </div> <!-- /main-col -->

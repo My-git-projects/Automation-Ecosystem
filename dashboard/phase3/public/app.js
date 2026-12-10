@@ -242,6 +242,51 @@
   }
 
   // ---------------------------------------------------------- AI Triage (Command Center tab)
+  let triagePage = 0, triageAllCases = [];
+  function renderTriageCases() {
+    const box = $('#triage-cases');
+    if (!box) return;
+    const per = 5, pages = Math.max(1, Math.ceil(triageAllCases.length / per));
+    if (triagePage > pages - 1) triagePage = pages - 1;
+    if (triagePage < 0) triagePage = 0;
+    box.innerHTML = '';
+    const mk = (parent, label, items) => {
+      if (!items || !items.length) return;
+      const ul = document.createElement('ul');
+      items.slice(0, 3).forEach((x) => { const li = document.createElement('li'); li.textContent = `${label}: ${x}`; ul.appendChild(li); });
+      parent.appendChild(ul);
+    };
+    triageAllCases.slice(triagePage * per, triagePage * per + per).forEach((c) => {
+      const row = document.createElement('div'); row.className = 'case-row';
+      const head = document.createElement('button');
+      head.type = 'button'; head.className = 'case-head'; head.setAttribute('aria-expanded', 'false');
+      head.textContent = `${c.classification || 'unknown'} · ${c.caseId}${c.fromCache ? ' · cached' : ''} · ${c.runId || ''}`;
+      const det = document.createElement('div'); det.className = 'case-detail'; det.hidden = true;
+      if (c.summary) { const p = document.createElement('p'); p.textContent = c.summary; det.appendChild(p); }
+      mk(det, 'evidence', c.evidence);
+      mk(det, 'likely', c.likelyCauses);
+      mk(det, 'next', c.nextChecks);
+      if (c.classification === 'script') {
+        const a = document.createElement('a');
+        a.className = 'button primary';
+        a.href = 'http://127.0.0.1:8770/';
+        a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = 'Expand complete details in chatbot →';
+        a.title = 'Opens the assistant chatbot; there, ask to inspect/propose a patch for this case (confirmation-gated).';
+        det.appendChild(a);
+      }
+      head.addEventListener('click', () => { det.hidden = !det.hidden; head.setAttribute('aria-expanded', String(!det.hidden)); });
+      row.append(head, det);
+      box.appendChild(row);
+    });
+    if (!triageAllCases.length) { const p = document.createElement('p'); p.textContent = 'No failed cases in this scope. Nothing to triage.'; box.appendChild(p); }
+    const info = $('#triage-page-info'); if (info) info.textContent = `Page ${triagePage + 1} of ${pages} · ${triageAllCases.length} failure(s)`;
+    const prev = $('#triage-prev'), next = $('#triage-next');
+    if (prev) prev.disabled = triagePage <= 0;
+    if (next) next.disabled = triagePage >= pages - 1;
+    const badge = $('#triage-case-count'); if (badge) badge.textContent = triageAllCases.length;
+  }
+
   function renderTriageStats(st, t) {
     const cc = st.classificationCounts || {};
     const distinct = st.distinct != null ? st.distinct : (t.failedCases || []).length;
@@ -293,49 +338,18 @@
         ? `Latest run ${s.report_started} (report ${s.report_file_modified}) · total ${s.totals.total} · passed ${s.totals.passed} · failed ${s.totals.failed} · skipped ${s.totals.skipped} · flaky ${s.totals.flaky}`
         : 'No latest-run summary available yet.';
       renderTriageStats(data.stats || {}, t);
-      box.innerHTML = '';
-      const mkList = (card, label, items) => {
-        if (!items || !items.length) return;
-        const ul = document.createElement('ul');
-        items.slice(0, 3).forEach((x) => { const li = document.createElement('li'); li.textContent = `${label}: ${x}`; ul.appendChild(li); });
-        card.appendChild(ul);
-      };
-      (t.failedCases || []).forEach((c) => {
-        const card = document.createElement('article');
-        card.className = 'panel triage-case';
-        const h = document.createElement('h3');
-        h.textContent = `${c.classification || 'unknown'} (${c.confidence || ''}) · ${c.caseId}${c.fromCache ? ' · from cache' : ''}`;
-        card.appendChild(h);
-        const meta = document.createElement('p');
-        meta.className = 'section-meta';
-        meta.textContent = `Run ${c.runId || ''}`;
-        card.appendChild(meta);
-        const det = document.createElement('details');
-        const dsum = document.createElement('summary'); dsum.textContent = 'Details — evidence & next checks'; det.appendChild(dsum);
-        if (c.summary) { const p = document.createElement('p'); p.textContent = c.summary; det.appendChild(p); }
-        mkList(det, 'evidence', c.evidence);
-        mkList(det, 'likely', c.likelyCauses);
-        mkList(det, 'next', c.nextChecks);
-        card.appendChild(det);
-        if (c.classification === 'script') {
-          const a = document.createElement('a');
-          a.className = 'button primary';
-          a.href = 'http://127.0.0.1:8770/';
-          a.target = '_blank';
-          a.rel = 'noopener';
-          a.textContent = 'Open in chatbot to patch →';
-          a.title = 'Opens the assistant chatbot; there, ask to inspect/propose a patch for this case (confirmation-gated).';
-          card.appendChild(a);
-        }
-        box.appendChild(card);
-      });
-      if (!(t.failedCases || []).length) { const p = document.createElement('p'); p.textContent = 'No failed cases in this scope. Nothing to triage.'; box.appendChild(p); }
+      triageAllCases = t.failedCases || [];
+      triagePage = 0;
+      renderTriageCases();
     } catch (e) {
       if (status) status.textContent = 'AI triage failed: ' + e.message;
     }
     const rBtn = $('#triage-refresh');
     if (pSel && !pSel.dataset.bound) { pSel.dataset.bound = '1'; pSel.addEventListener('change', () => loadAiTriage()); }
     if (rBtn && !rBtn.dataset.bound) { rBtn.dataset.bound = '1'; rBtn.addEventListener('click', () => loadAiTriage()); }
+    const prevBtn = $('#triage-prev'), nextBtn = $('#triage-next');
+    if (prevBtn && !prevBtn.dataset.bound) { prevBtn.dataset.bound = '1'; prevBtn.addEventListener('click', () => { triagePage -= 1; renderTriageCases(); }); }
+    if (nextBtn && !nextBtn.dataset.bound) { nextBtn.dataset.bound = '1'; nextBtn.addEventListener('click', () => { triagePage += 1; renderTriageCases(); }); }
   }
 
   async function loadOverview() {
