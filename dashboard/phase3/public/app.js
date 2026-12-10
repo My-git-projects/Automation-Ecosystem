@@ -243,6 +243,31 @@
 
   // ---------------------------------------------------------- AI Triage (Command Center tab)
   let triagePage = 0, triageAllCases = [];
+  function renderTriageDetail(c) {
+    const det = $('#triage-detail');
+    if (!det) return;
+    det.innerHTML = ''; det.classList.add('filled');
+    const mk = (label, items) => { if (!items || !items.length) return; const ul = document.createElement('ul'); items.slice(0, 3).forEach((x) => { const li = document.createElement('li'); li.textContent = `${label}: ${x}`; ul.appendChild(li); }); det.appendChild(ul); };
+    const h = document.createElement('h3'); h.textContent = `${c.classification || 'unknown'} (${c.confidence || ''}) · ${c.caseId}`; det.appendChild(h);
+    const meta = document.createElement('p'); meta.className = 'section-meta'; meta.textContent = `Run ${c.runId || ''}${c.fromCache ? ' · verdict from cache' : ''}`; det.appendChild(meta);
+    if (c.summary) { const p = document.createElement('p'); p.textContent = c.summary; det.appendChild(p); }
+    mk('evidence', c.evidence); mk('likely', c.likelyCauses); mk('next', c.nextChecks);
+    if (c.classification === 'script') {
+      const a = document.createElement('a');
+      a.className = 'button primary';
+      a.href = 'http://127.0.0.1:8770/';
+      a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = 'Open chatbot to continue triage & resolve →';
+      a.title = 'Opens the assistant chatbot; there, ask to inspect/propose a patch for this case (confirmation-gated).';
+      det.appendChild(a);
+    } else {
+      const n = document.createElement('p'); n.className = 'section-meta';
+      n.textContent = c.classification === 'runtime' ? 'Runtime issue suspected; no test code will be changed.' : 'Investigation incomplete — refresh triage when Ollama responds.';
+      det.appendChild(n);
+    }
+    det.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
   function renderTriageCases() {
     const box = $('#triage-cases');
     if (!box) return;
@@ -250,6 +275,8 @@
     if (triagePage > pages - 1) triagePage = pages - 1;
     if (triagePage < 0) triagePage = 0;
     box.innerHTML = '';
+    const det0 = $('#triage-detail');
+    if (det0) { det0.innerHTML = '<p class="section-meta">Select a failure above to see its triage details here.</p>'; det0.classList.remove('filled'); }
     const mk = (parent, label, items) => {
       if (!items || !items.length) return;
       const ul = document.createElement('ul');
@@ -259,24 +286,14 @@
     triageAllCases.slice(triagePage * per, triagePage * per + per).forEach((c) => {
       const row = document.createElement('div'); row.className = 'case-row';
       const head = document.createElement('button');
-      head.type = 'button'; head.className = 'case-head'; head.setAttribute('aria-expanded', 'false');
+      head.type = 'button'; head.className = 'case-head';
       head.textContent = `${c.classification || 'unknown'} · ${c.caseId}${c.fromCache ? ' · cached' : ''} · ${c.runId || ''}`;
-      const det = document.createElement('div'); det.className = 'case-detail'; det.hidden = true;
-      if (c.summary) { const p = document.createElement('p'); p.textContent = c.summary; det.appendChild(p); }
-      mk(det, 'evidence', c.evidence);
-      mk(det, 'likely', c.likelyCauses);
-      mk(det, 'next', c.nextChecks);
-      if (c.classification === 'script') {
-        const a = document.createElement('a');
-        a.className = 'button primary';
-        a.href = 'http://127.0.0.1:8770/';
-        a.target = '_blank'; a.rel = 'noopener';
-        a.textContent = 'Expand complete details in chatbot →';
-        a.title = 'Opens the assistant chatbot; there, ask to inspect/propose a patch for this case (confirmation-gated).';
-        det.appendChild(a);
-      }
-      head.addEventListener('click', () => { det.hidden = !det.hidden; head.setAttribute('aria-expanded', String(!det.hidden)); });
-      row.append(head, det);
+      head.addEventListener('click', () => {
+        box.querySelectorAll('.case-head.selected').forEach((x) => x.classList.remove('selected'));
+        head.classList.add('selected');
+        renderTriageDetail(c);
+      });
+      row.appendChild(head);
       box.appendChild(row);
     });
     if (!triageAllCases.length) { const p = document.createElement('p'); p.textContent = 'No failed cases in this scope. Nothing to triage.'; box.appendChild(p); }
