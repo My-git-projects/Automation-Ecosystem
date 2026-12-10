@@ -242,7 +242,7 @@
   }
 
   // ---------------------------------------------------------- AI Triage (Command Center tab)
-  let triagePage = 0, triageAllCases = [];
+  let triagePage = 0, triageAllCases = [], triageCurrentProject = 'automation-ecosystem';
   function shortCaseName(caseId) {
     let s = String(caseId || 'unknown case');
     s = s.replace(/^(chromium|firefox|webkit)-/, '').replace(/-spec-ts-/, ' ').replace(/-[a-f0-9]{6}$/, '');
@@ -261,7 +261,7 @@
     if (c.classification === 'script') {
       const a = document.createElement('a');
       a.className = 'button primary';
-      a.href = 'http://127.0.0.1:8770/';
+      a.href = `http://127.0.0.1:8770/?case=${encodeURIComponent(c.caseId)}&run=${encodeURIComponent(c.runId || '')}&project=${encodeURIComponent(triageCurrentProject)}`;
       a.target = '_blank'; a.rel = 'noopener';
       a.textContent = 'Open chatbot to continue triage & resolve →';
       a.title = 'Opens the assistant chatbot; there, ask to inspect/propose a patch for this case (confirmation-gated).';
@@ -373,6 +373,7 @@
     if (!sum || !box) return;
     const pSel = $('#triage-project');
     const project = (pSel && pSel.value) || 'automation-ecosystem';
+    triageCurrentProject = project;
     if (status) status.textContent = 'Classifying failures… (first look per failure takes ~30–45s; cached verdicts are instant)';
     try {
       const data = await api(`/api/ai-triage?projectId=${encodeURIComponent(project)}`);
