@@ -541,3 +541,17 @@ label.field > span.pw-row { display: flex; }
 
 /* p5f-2b: site name visible on tablet row (681-900px) */
 @media (min-width: 681px) { .brand .brand-text { display: inline; } }
+
+/* p5f-3: mobile icon-only logout, tablet nav wraps (no chop), notes tabs scoped */
+#view-notes .notes-tab { background: rgba(255, 255, 255, 0.07); color: var(--text); }
+#view-notes .notes-tab.active { background: linear-gradient(135deg, #2563EB, #6D4BD8); color: #fff; }
+@media (max-width: 900px) {
+  .nav { flex-wrap: wrap; overflow-x: visible; }
+}
+@media (max-width: 680px) {
+  .topbar { gap: 0.4rem; padding: 0.5rem 0.55rem; }
+  .brand .mark { width: 32px; height: 32px; }
+  .user-chip { padding: 0.3rem 0.55rem; }
+  #logoutBtn { font-size: 0; gap: 0; padding: 0.4rem 0.55rem; }
+  #logoutBtn svg { width: 18px; height: 18px; }
+}

@@ -1276,12 +1276,12 @@
     ['users', 'roles', 'audit', 'notif'].forEach(function (t) {
       $('tab-' + t).hidden = t !== tab;
     });
-    document.querySelectorAll('.tab-btn').forEach(function (b) {
+    document.querySelectorAll('#view-admin .tab-btn').forEach(function (b) {
       b.classList.toggle('active', b.dataset.tab === tab);
     });
     loadAdminTab(tab);
   }
-  document.querySelectorAll('.tab-btn').forEach(function (b) {
+  document.querySelectorAll('#view-admin .tab-btn').forEach(function (b) {
     b.addEventListener('click', function () { showAdminTab(b.dataset.tab); });
   });
   function loadAdminTab(tab) {
