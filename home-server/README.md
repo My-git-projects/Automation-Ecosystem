@@ -61,6 +61,7 @@ $env:HOME_USER_PASSWORD = "Admin1!"
 | `HOME_ADDR` | `0.0.0.0:8080` | Listen address |
 | `HOME_DATA_DIR` | `data` | App state: `auth/`, links, audit log, trash, thumbs, meta |
 | `HOME_STORAGE_DIR` | `<data>/storage` | The collection: `photos/ videos/ docs/ shared/ personal/<user>/` |
+| `HOME_COLD_DIR` | — (tiering off) | Mount point of the main-PC cold share (e.g. `/mnt/cold` ← `\\MAIN-PC\Share\ColdFiles`); enables cold-hit stamps + startup seeding of cold files |
 | `HOME_ECO_URL` | `http://127.0.0.1:3000` | Main-PC Command Center base (tile seeding + status ping source; the editable UI tile wins when set) |
 | `HOME_THUMB_CACHE_MB` | `2048` | Thumbnail/preview cache cap (LRU-pruned) |
 | `HOME_USER_PASSWORD` | — | CLI password input (else stdin prompt) |
@@ -98,6 +99,7 @@ $env:HOME_USER_PASSWORD = "Admin1!"
    HOME_ADDR=0.0.0.0:8080
    HOME_DATA_DIR=/srv/home-server/data
    HOME_STORAGE_DIR=/srv/home
+   HOME_COLD_DIR=/mnt/cold
    HOME_ECO_URL=http://<MAIN-PC-LAN-IP>:3000
    ```
    (Point the main PC at a fixed IP via a router DHCP reservation; do the same
@@ -122,6 +124,50 @@ $env:HOME_USER_PASSWORD = "Admin1!"
 Adding files later: upload in the UI, or copy over SSH/SCP/rsync into
 `/srv/home/photos|videos|docs|shared` (keep ownership `home-server`).
 Rename/move/delete from the UI afterwards — the server keeps the audit log.
+
+### Cold tiering (D drive hot, main-PC share cold)
+
+Until a bigger drive is fitted, only the ~40 GB D drive is "hot": uploads land
+in `HOME_STORAGE_DIR` and stay there. Files idle for **7 days** are moved to
+the main PC's cold share; a cold file that is accessed again is moved back.
+Access = any `GET /api/files/content|thumb` request; the server records
+last-access per logical path in `<data>/file-access.json`
+(`{"files": {rel: unix}, "coldAt": {rel: unix}}`, seeded at startup with every
+file's mtime). A request for a cold-only file stamps the record and answers
+`503 FILE_IN_COLD_STORAGE` ("being brought back — try again shortly"); the
+mover restores it within one cycle (≤15 min). Moves are streamed
+copy+verify+delete with relative paths preserved (`photos/x.jpg` →
+`ColdFiles/photos/x.jpg`).
+
+1. **On the main PC:** create the share `ColdFiles` (e.g. `D:\ColdFiles`),
+   share it read/write for the laptop's account.
+2. **On the Centrino:**
+   ```bash
+   sudo apt install -y cifs-utils
+   sudo mkdir -p /mnt/cold
+   # /etc/fstab (credentials file: mode 0600, owned by root):
+   //MAIN-PC/Share/ColdFiles /mnt/cold cifs credentials=/etc/home-server-smb.cred,uid=home-server,gid=home-server,file_mode=0660,dir_mode=0770,nofail 0 0
+   sudo mount /mnt/cold && touch /mnt/cold/.probe-ok && rm /mnt/cold/.probe-ok
+   ```
+3. **Env:** add `HOME_COLD_DIR=/mnt/cold` and `HOME_COLD_IDLE_DAYS=7`
+   (optional) to `/etc/home-server.env`, restart the service. The server
+   itself never writes to the cold share — only the mover does.
+4. **Install the mover + timer:**
+   ```bash
+   sudo install -m 0755 deploy/cold-tier.py /opt/home-server/cold-tier.py
+   sudo cp deploy/home-server-cold.service deploy/home-server-cold.timer /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now home-server-cold.timer
+   systemctl list-timers | grep cold
+   ```
+   Manual one-off redirect (same mover, skips the idle rule):
+   ```bash
+   sudo -E python3 /opt/home-server/cold-tier.py --cold photos/big-video.mp4   # hot -> cold
+   sudo -E python3 /opt/home-server/cold-tier.py --hot  photos/big-video.mp4   # cold -> hot
+   ```
+   Manual redirect is bash-only (no UI button yet); the scheduled job covers
+   the automatic path. Note the mover's run is also the move-back latency:
+   a cold file requested just after a cycle waits up to ~15 minutes.
 
 ### Updating
 

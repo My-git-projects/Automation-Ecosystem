@@ -36,6 +36,7 @@ type Config struct {
 	Addr            string
 	DataDir         string
 	StorageDir      string
+	ColdDir         string // mount of the main-PC cold share ("" = tiering off)
 	EcoURL          string
 	ThumbCacheBytes int64
 }
@@ -66,6 +67,11 @@ type App struct {
 	ecoMu      sync.Mutex
 	ecoCache   *ecoStatus
 	ecoCacheAt time.Time
+
+	accessMu        sync.Mutex
+	accessFiles     map[string]int64
+	accessCold      map[string]int64
+	accessLastFlush time.Time
 }
 
 func logf(format string, args ...any) {
@@ -85,6 +91,7 @@ func configFromEnv() Config {
 		Addr:            envOr("HOME_ADDR", "0.0.0.0:8080"),
 		DataDir:         dataDir,
 		StorageDir:      storage,
+		ColdDir:         strings.TrimSpace(os.Getenv("HOME_COLD_DIR")),
 		EcoURL:          strings.TrimRight(envOr("HOME_ECO_URL", "http://127.0.0.1:3000"), "/"),
 		ThumbCacheBytes: int64(thumbMB) * 1024 * 1024,
 	}
@@ -146,6 +153,7 @@ func NewApp(cfg Config) (*App, error) {
 			_ = os.MkdirAll(filepath.Join(cfg.StorageDir, "personal", u.Username), 0o750)
 		}
 	}
+	a.initAccess()
 	return a, nil
 }
 
@@ -476,7 +484,7 @@ func usage() {
   home-server set-role <name> <role>
   home-server disable-user|enable-user <name>
   home-server list-users
-Env: HOME_DATA_DIR, HOME_STORAGE_DIR, HOME_ECO_URL, HOME_THUMB_CACHE_MB`)
+Env: HOME_DATA_DIR, HOME_STORAGE_DIR, HOME_COLD_DIR, HOME_ECO_URL, HOME_THUMB_CACHE_MB`)
 }
 
 func main() {

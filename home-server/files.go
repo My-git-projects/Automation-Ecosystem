@@ -407,6 +407,9 @@ func (a *App) handleContent(w http.ResponseWriter, r *http.Request) {
 	}
 	f, err := os.Open(abs)
 	if err != nil {
+		if a.serveColdHit(w, canon) {
+			return
+		}
 		notFound(w)
 		return
 	}
@@ -417,6 +420,7 @@ func (a *App) handleContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.recordRecent(user.Username, canon)
+	a.touchAccess(canon)
 	name := info.Name()
 	// Safe serving (exam F-05): only media/PDF/text inline types are served
 	// inline; everything else downloads as an opaque attachment, always with
@@ -473,9 +477,13 @@ func (a *App) handleThumb(w http.ResponseWriter, r *http.Request) {
 	}
 	info, err := os.Stat(abs)
 	if err != nil || info.IsDir() {
+		if a.serveColdHit(w, canon) {
+			return
+		}
 		notFound(w)
 		return
 	}
+	a.touchAccess(canon)
 	sizeClass := r.URL.Query().Get("size")
 	if sizeClass != "preview" {
 		sizeClass = "thumb"
