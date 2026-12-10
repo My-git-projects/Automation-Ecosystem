@@ -265,7 +265,7 @@
       n.textContent = c.classification === 'runtime' ? 'Runtime issue suspected; no test code will be changed.' : 'Investigation incomplete — refresh triage when Ollama responds.';
       det.appendChild(n);
     }
-    det.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    det.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
   }
 
   function renderTriageCases() {
@@ -289,7 +289,10 @@
       const group = document.createElement('div'); group.className = 'run-group';
       const head = document.createElement('button');
       head.type = 'button'; head.className = 'run-head'; head.setAttribute('aria-expanded', String(gi === 0));
-      head.textContent = `Run ${runId} \u00b7 ${issues.length} issue(s) detected`;
+      head.setAttribute('aria-label', `Run ${runId}, ${issues.length} issue(s) detected. Activate to toggle the issue list.`);
+      const runTitle = document.createElement('span'); runTitle.textContent = `Run ${runId}`;
+      const runCount = document.createElement('span'); runCount.className = 'run-count'; runCount.textContent = `${issues.length} issue(s)`;
+      head.append(runTitle, runCount);
       const body = document.createElement('ul'); body.className = 'issue-list'; body.hidden = gi !== 0;
       issues.forEach((c) => {
         const li = document.createElement('li');
@@ -333,6 +336,8 @@
     }
     if (graph) {
       graph.innerHTML = ''; graph.className = 'triage-bar';
+      graph.setAttribute('role', 'img');
+      graph.setAttribute('aria-label', `Classification mix — script ${cc.script || 0}, runtime ${cc.runtime || 0}, unknown ${cc.unknown || 0}`);
       [['script', cc.script || 0], ['runtime', cc.runtime || 0], ['unknown', cc.unknown || 0]].forEach(([k, n]) => { if (!n) return; const seg = document.createElement('div'); seg.className = 'triage-seg seg-' + k; seg.style.width = pct(n) + '%'; seg.title = `${k}: ${n}`; graph.appendChild(seg); });
       if (note) note.textContent = total ? `script ${cc.script || 0} · runtime ${cc.runtime || 0} · unknown ${cc.unknown || 0} — of ${total} distinct failure(s)` : 'No classified failures yet.';
     }
@@ -345,7 +350,7 @@
     if (healedList) {
       healedList.innerHTML = '';
       (st.healed || []).forEach((x) => { const li = document.createElement('li'); const s = document.createElement('span'); s.textContent = `${x.name} — failed in ${x.firstFailedRun}, passing since ${x.healedRun}`; li.appendChild(s); healedList.appendChild(li); });
-      if (!(st.healed || []).length) { const li = document.createElement('li'); li.textContent = 'No healed cases recorded yet for this project.'; healedList.appendChild(li); }
+      if (!(st.healed || []).length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'No healed cases recorded yet for this project — patch a script failure in the chatbot, then re-run to see it land here.'; healedList.appendChild(li); }
     }
     if (healedCount) healedCount.textContent = st.healedCount || 0;
   }

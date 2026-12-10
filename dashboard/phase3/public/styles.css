@@ -732,39 +732,38 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .screen-enter { animation: none; }
   .fill.running::after, .live-dot, .runner-dot { animation: none; }
 }
-.triage-case { margin-top: 12px; }
-.triage-case h3 { margin: 0 0 4px; }
-.triage-case ul { margin: 6px 0; padding-left: 18px; }
-.triage-bar { display: flex; height: 18px; border-radius: 9px; overflow: hidden; background: #1b2a44; }
-.triage-seg.seg-script { background: #e5534b; }
-.triage-seg.seg-runtime { background: #5ca8ff; }
-.triage-seg.seg-unknown { background: #8b949e; }
-.triage-trend { display: flex; gap: 8px; align-items: flex-end; min-height: 76px; }
-.trend-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.trend-bar { width: 18px; background: #5ca8ff; border-radius: 4px 4px 0 0; }
-.triage-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 18px; align-items: start; margin-top: 16px; }
-.triage-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.triage-left .panel { margin-top: 0; }
-.triage-right { margin-top: 0; }
-.triage-kpis { grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.triage-case h3 { margin: 0 0 0.35rem; font-size: 1rem; }
+.triage-case ul { margin: 0.5rem 0; padding-left: 1.15rem; color: var(--ink-2); font-size: 0.88rem; }
+.triage-bar { display: flex; height: 1.1rem; border-radius: 999px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); }
+.triage-seg.seg-script { background: var(--rose); }
+.triage-seg.seg-runtime { background: var(--sky, #5ca8ff); }
+.triage-seg.seg-unknown { background: var(--amber); }
+.triage-trend { display: flex; gap: 0.5rem; align-items: flex-end; min-height: 4.5rem; border-bottom: 1px solid var(--line); padding-bottom: 0.4rem; }
+.trend-col { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; }
+.trend-bar { width: 1.1rem; background: var(--rose); border-radius: 4px 4px 0 0; }
+.triage-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 1.25rem; align-items: start; margin-top: 1.25rem; }
+.triage-left { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+.triage-left .panel { margin: 0; }
+.triage-right { margin: 0; }
+.triage-kpis { grid-template-columns: repeat(3, 1fr); gap: 1rem; }
 .triage-kpis .outcome { margin: 0; }
 @media (max-width: 1100px) { .triage-layout { grid-template-columns: 1fr; } .triage-kpis { grid-template-columns: repeat(2, 1fr); } }
 #triage-healed li { display: block; width: auto; max-width: none; }
-.triage-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
-.case-row { border: 1px solid #263650; border-radius: 10px; margin: 8px 0; background: #0d1626; }
-.case-head { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 10px 12px; font: inherit; color: inherit; cursor: pointer; }
-.case-detail { padding: 0 12px 12px; }
-.case-detail[hidden] { display: none; }
-#screen-triage .panel { margin-bottom: 18px; }
-.case-head:hover { background: #16283f; }
-.case-head.selected { background: #1d3a5f; box-shadow: inset 0 0 0 1px #5ca8ff; }
-.run-group { border: 1px solid #263650; border-radius: 10px; margin: 8px 0; background: #0d1626; }
-.run-head { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 10px 12px; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
-.run-head:hover { background: #16283f; }
-.issue-list { margin: 0; padding: 0 12px 10px 30px; }
-.issue-row { background: none; border: 0; color: inherit; cursor: pointer; text-align: left; padding: 4px 6px; border-radius: 6px; font: inherit; }
-.issue-row:hover { background: #16283f; }
-.issue-row.selected { background: #1d3a5f; box-shadow: inset 0 0 0 1px #5ca8ff; }
-.triage-detail-card { margin-top: 14px; border: 1px dashed #263650; border-radius: 12px; padding: 12px; }
-.triage-detail-card.filled { border-style: solid; border-color: #5ca8ff; }
-.triage-detail-card ul { margin: 6px 0; padding-left: 18px; }
+.triage-pager { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; }
+#screen-triage .panel { margin-bottom: 1.25rem; }
+#screen-triage .triage-left .panel, #screen-triage .triage-right { margin-bottom: 0; }
+.run-group { border-top: 1px solid var(--line); padding: 0.35rem 0; }
+.run-group:first-child { border-top: 0; }
+.run-head { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; background: none; border: 0; padding: 0.6rem 0.5rem; min-height: 44px; font: inherit; font-weight: 700; font-size: 0.92rem; color: var(--ink); cursor: pointer; border-radius: var(--radius); }
+.run-head:hover { background: rgba(255, 255, 255, 0.04); }
+.run-count { margin-left: auto; color: var(--muted); font-weight: 600; font-size: 0.8rem; white-space: nowrap; }
+.issue-list { margin: 0; padding: 0 0 0.6rem 1.6rem; }
+.issue-row { display: block; width: 100%; background: none; border: 0; color: var(--ink-2); cursor: pointer; text-align: left; padding: 0.5rem 0.6rem; min-height: 44px; border-radius: var(--radius); font: 600 0.85rem var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.issue-row:hover { background: rgba(255, 255, 255, 0.04); }
+.issue-row.selected { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); }
+.run-head:focus-visible, .issue-row:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.triage-detail-card { margin-top: 1rem; border: 1px dashed var(--line-strong); border-radius: var(--radius-lg); padding: 1rem 1.1rem; min-height: 7rem; background: var(--surface); }
+.triage-detail-card.filled { border-style: solid; }
+.triage-detail-card h3 { margin: 0 0 0.3rem; font-family: var(--mono); font-size: 0.95rem; word-break: break-all; }
+.triage-detail-card ul { margin: 0.5rem 0; padding-left: 1.15rem; color: var(--ink-2); font-size: 0.88rem; }
+.triage-detail-card p { color: var(--ink-2); font-size: 0.9rem; }
