@@ -555,3 +555,24 @@ label.field > span.pw-row { display: flex; }
   #logoutBtn { font-size: 0; gap: 0; padding: 0.4rem 0.55rem; }
   #logoutBtn svg { width: 18px; height: 18px; }
 }
+
+/* p5f-4 mobile compactions: eco/browse cards icon-beside-title, compact profile */
+.eco-head { display: contents; }
+.eco-text { display: block; }
+@media (max-width: 680px) {
+  .eco-tile { flex-wrap: wrap; align-items: flex-start; padding: 0.85rem 1rem; gap: 0.55rem 0.7rem; }
+  .eco-head { display: flex; flex-basis: 100%; align-items: center; gap: 0.7rem; }
+  .eco-head .eco-icon { width: 44px; height: 44px; flex: 0 0 auto; }
+  .eco-head h3 { margin: 0; font-size: 1.02rem; }
+  .eco-text { flex-basis: 100%; min-width: 0; }
+  .area-card { flex-direction: row; flex-wrap: wrap; align-items: center; min-height: 0; padding: 0.7rem 0.8rem; gap: 0.35rem 0.6rem; }
+  .area-card .area-icon { width: 36px; height: 36px; }
+  .area-card .area-icon svg { width: 19px; height: 19px; }
+  .area-card h3 { margin: 0; }
+  .area-card p { flex-basis: 100%; }
+  #view-profile h1 { font-size: 1.3rem; margin-bottom: 0.5rem; }
+  .profile-card { padding: 0.85rem 0.9rem; }
+  .profile-card label.field { margin: 0.5rem 0; }
+  .profile-card input { min-height: 42px; }
+  #view-profile .btn.primary { width: 100%; }
+}

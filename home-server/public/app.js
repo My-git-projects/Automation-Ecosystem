@@ -340,8 +340,8 @@
     var online = eco && eco.online;
     var target = (link.url || '').replace(/\/+$/, '') + '/login.html';
     return '<a class="eco-tile" href="' + esc(target) + '" target="_blank" rel="noopener">' +
-      '<span class="eco-icon">' + svgIcon('flask') + '</span>' +
-      '<span><h3>Automation Ecosystem</h3>' +
+      '<span class="eco-head"><span class="eco-icon">' + svgIcon('flask') + '</span><h3>Automation Ecosystem</h3></span>' +
+      '<span class="eco-text">' +
       '<span class="eco-status-line"><span class="status-dot' + (online ? ' on' : '') + '"></span>' +
       (online ? 'Command Center is online' : 'Command Center is offline — start it on the main PC') + '</span>' +
       '<p>Run tests on the main PC → opens its sign-in page</p></span></a>';
