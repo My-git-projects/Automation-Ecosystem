@@ -13,6 +13,8 @@
 - Exact next step: Slice 2 — triage read-only screen in chat UI + inspect-script / permit-patch prompts, then `apply_healing_patch` tool (confirmation-gated).
 - **Slice 2 done (same day):** `triage.inspect_script` / `propose_healing_patch` (qwen-coder, read-only) / `apply_healing_patch` (requires `permitted=true`, exactly-once snippet, tests/ only) wired as tools; server `MUTATING_TOOLS` gating (voice + patch-permitted), `fmt_triage` read-only screen with "inspect the script?" / permit prompts, `ai_triage` quick action + chat UI button; triage intents added to TOOL_INTENT_RE. Verification: `python -m unittest test_triage` **10/10 PASS**; live checks: apply without permission → `confirmation_required`, inspect outside tests/ → refused. Note: text-chat permission currently passes through the model's `permitted` arg (local trusted assistant); a dedicated UI confirm button is a future hardening step.
 - Exact next step: Slice 3 — faq-lookup + home-server-guidance deterministic skills in the registry/UI.
+- **Slice 3 done (same day):** `assistant/knowledge.py` + versioned `assistant/knowledge/faqs.json` / `home-server.json`; `lookup_faq` and `home_server_guidance` tools (deterministic keyword scoring, no LLM; home-server answers sourced live from `home-server/README.md` sections so they cannot drift). Registry skills updated; how-to/faq/home-server intents trigger tools. Verification: `python -m unittest test_knowledge test_triage` **13/13 PASS**; live tool calls return FAQ match + README source.
+- Exact next step: Slice 4 — opt-in web-search-query (freellmapi) route with redacted-context preview; confirm provider details with user.
 
 ## Home Server — UAT APPROVED, Security Confirmed, Dump Data Deleted, `p5f` Promoted to `main` (2026-12-10)
 

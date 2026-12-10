@@ -52,7 +52,8 @@ TOOL_INTENT_RE = re.compile(
     r"\b(run\s+(?:the\s+)?(?:tests?|test suite|e2e|playwright)|start\s+(?:the\s+)?dashboard|"
     r"check\s+(?:the\s+)?status|current\s+status|list\s+(?:android\s+)?devices|"
     r"latest\s+report|last\s+run|append\s+(?:a\s+)?note|"
-    r"triage|failed\s+cases?|why\s+did\s+.{0,30}fail|inspect\s+(?:the\s+)?script|healing\s+patch|heal\s+(?:the\s+)?test)\b",
+    r"triage|failed\s+cases?|why\s+did\s+.{0,30}fail|inspect\s+(?:the\s+)?script|healing\s+patch|heal\s+(?:the\s+)?test|"
+    r"how\s+(?:do|can)\s+i|faq|home[-\s]?server|centrino)\b",
     re.I,
 )
 GROUNDING_RE = re.compile(

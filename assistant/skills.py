@@ -27,14 +27,14 @@ SKILLS: Dict[str, Dict[str, Any]] = {
     "faq-lookup": {
         "description": "Answer FAQs deterministically from versioned templates (no LLM call).",
         "trigger": "User asks a how-to/FAQ question about this ecosystem.",
-        "tools": [],
+        "tools": ["lookup_faq"],
         "mutating": False,
         "model": None,
     },
     "home-server-guidance": {
         "description": "Guide on home-server usage from its docs (deterministic).",
         "trigger": "User asks about home-server setup, files, users, or Wi-Fi.",
-        "tools": [],
+        "tools": ["home_server_guidance"],
         "mutating": False,
         "model": None,
     },

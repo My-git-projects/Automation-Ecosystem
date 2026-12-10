@@ -502,7 +502,7 @@ def read_handoff_and_status() -> Dict[str, Any]:
 # ----------------------------------------------------------------------------
 # registry / dispatch / Ollama tool schemas
 # ----------------------------------------------------------------------------
-TOOL_NAMES = ["run_check_status", "start_dashboard", "run_test_suite", "parse_latest_report", "append_note", "read_handoff_and_status", "triage_failures", "inspect_script", "propose_healing_patch", "apply_healing_patch"]
+TOOL_NAMES = ["run_check_status", "start_dashboard", "run_test_suite", "parse_latest_report", "append_note", "read_handoff_and_status", "triage_failures", "inspect_script", "propose_healing_patch", "apply_healing_patch", "lookup_faq", "home_server_guidance"]
 
 
 def tool_specs() -> List[Dict[str, Any]]:
@@ -544,6 +544,8 @@ def tool_specs() -> List[Dict[str, Any]]:
         fn("inspect_script", "Read a test script under tests/ (bounded excerpt) for inspection after the user asks. Read-only.", {"path": {"type": "string"}}, ["path"]),
         fn("propose_healing_patch", "Draft a minimal test-code fix (old/new snippet) with qwen-coder. Read-only; never writes.", {"path": {"type": "string"}, "issue": {"type": "string"}}, ["path", "issue"]),
         fn("apply_healing_patch", "Apply a proposed test-code patch. Refused unless permitted=true was set after explicit user confirmation.", {"path": {"type": "string"}, "old": {"type": "string"}, "new": {"type": "string"}, "permitted": {"type": "boolean"}}, ["path", "old", "new"]),
+        fn("lookup_faq", "Deterministic FAQ lookup (no LLM). Use for how-to questions about this ecosystem.", {"query": {"type": "string"}}, ["query"]),
+        fn("home_server_guidance", "Deterministic home-server guidance from home-server/README.md. Use for home-server setup/users/Wi-Fi questions.", {"query": {"type": "string"}}, ["query"]),
     ]
 
 
@@ -584,6 +586,12 @@ def call_tool(name: str, args: Optional[Dict[str, Any]] = None) -> Dict[str, Any
             import triage as _triage
             res = _triage.apply_healing_patch(str(args.get("path", "")), str(args.get("old", "")),
                                               str(args.get("new", "")), permitted=bool(args.get("permitted")))
+        elif name == "lookup_faq":
+            import knowledge as _knowledge
+            res = _knowledge.lookup_faq(str(args.get("query", "")))
+        elif name == "home_server_guidance":
+            import knowledge as _knowledge
+            res = _knowledge.home_server_guidance(str(args.get("query", "")))
         else:
             res = {"ok": False, "error": f"Unknown tool '{name}'", "allowed": TOOL_NAMES}
     except Exception as exc:
@@ -592,6 +600,6 @@ def call_tool(name: str, args: Optional[Dict[str, Any]] = None) -> Dict[str, Any
     # bounded bundle pass intact instead of truncating it at the generic 2,500-char cap.
     if name == "read_handoff_and_status" and len(json.dumps(res, ensure_ascii=False)) <= 6500:
         return res
-    if name in {"triage_failures", "inspect_script", "propose_healing_patch", "apply_healing_patch"} and len(json.dumps(res, ensure_ascii=False)) <= 6500:
+    if name in {"triage_failures", "inspect_script", "propose_healing_patch", "apply_healing_patch", "lookup_faq", "home_server_guidance"} and len(json.dumps(res, ensure_ascii=False)) <= 6500:
         return res
     return _cap(res)
