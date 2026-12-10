@@ -271,33 +271,44 @@
   function renderTriageCases() {
     const box = $('#triage-cases');
     if (!box) return;
-    const per = 5, pages = Math.max(1, Math.ceil(triageAllCases.length / per));
+    const groups = [];
+    const byRun = new Map();
+    triageAllCases.forEach((c) => {
+      const key = c.runId || 'unknown run';
+      if (!byRun.has(key)) { byRun.set(key, []); groups.push(key); }
+      byRun.get(key).push(c);
+    });
+    const per = 5, pages = Math.max(1, Math.ceil(groups.length / per));
     if (triagePage > pages - 1) triagePage = pages - 1;
     if (triagePage < 0) triagePage = 0;
     box.innerHTML = '';
     const det0 = $('#triage-detail');
-    if (det0) { det0.innerHTML = '<p class="section-meta">Select a failure above to see its triage details here.</p>'; det0.classList.remove('filled'); }
-    const mk = (parent, label, items) => {
-      if (!items || !items.length) return;
-      const ul = document.createElement('ul');
-      items.slice(0, 3).forEach((x) => { const li = document.createElement('li'); li.textContent = `${label}: ${x}`; ul.appendChild(li); });
-      parent.appendChild(ul);
-    };
-    triageAllCases.slice(triagePage * per, triagePage * per + per).forEach((c) => {
-      const row = document.createElement('div'); row.className = 'case-row';
+    if (det0) { det0.innerHTML = '<p class="section-meta">Select an issue under a run above to see its complete triage details here.</p>'; det0.classList.remove('filled'); }
+    groups.slice(triagePage * per, triagePage * per + per).forEach((runId, gi) => {
+      const issues = byRun.get(runId);
+      const group = document.createElement('div'); group.className = 'run-group';
       const head = document.createElement('button');
-      head.type = 'button'; head.className = 'case-head';
-      head.textContent = `${c.classification || 'unknown'} · ${c.caseId}${c.fromCache ? ' · cached' : ''} · ${c.runId || ''}`;
-      head.addEventListener('click', () => {
-        box.querySelectorAll('.case-head.selected').forEach((x) => x.classList.remove('selected'));
-        head.classList.add('selected');
-        renderTriageDetail(c);
+      head.type = 'button'; head.className = 'run-head'; head.setAttribute('aria-expanded', String(gi === 0));
+      head.textContent = `Run ${runId} \u00b7 ${issues.length} issue(s) detected`;
+      const body = document.createElement('ul'); body.className = 'issue-list'; body.hidden = gi !== 0;
+      issues.forEach((c) => {
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'issue-row';
+        b.textContent = `${c.classification || 'unknown'} \u00b7 ${c.caseId}${c.fromCache ? ' \u00b7 cached' : ''}`;
+        b.addEventListener('click', () => {
+          box.querySelectorAll('.issue-row.selected').forEach((x) => x.classList.remove('selected'));
+          b.classList.add('selected');
+          renderTriageDetail(c);
+        });
+        li.appendChild(b); body.appendChild(li);
       });
-      row.appendChild(head);
-      box.appendChild(row);
+      head.addEventListener('click', () => { body.hidden = !body.hidden; head.setAttribute('aria-expanded', String(!body.hidden)); });
+      group.append(head, body);
+      box.appendChild(group);
     });
-    if (!triageAllCases.length) { const p = document.createElement('p'); p.textContent = 'No failed cases in this scope. Nothing to triage.'; box.appendChild(p); }
-    const info = $('#triage-page-info'); if (info) info.textContent = `Page ${triagePage + 1} of ${pages} · ${triageAllCases.length} failure(s)`;
+    if (!groups.length) { const p = document.createElement('p'); p.textContent = 'No failed cases in this scope. Nothing to triage.'; box.appendChild(p); }
+    const info = $('#triage-page-info'); if (info) info.textContent = `Page ${triagePage + 1} of ${pages} \u00b7 ${groups.length} run(s) \u00b7 ${triageAllCases.length} failure(s)`;
     const prev = $('#triage-prev'), next = $('#triage-next');
     if (prev) prev.disabled = triagePage <= 0;
     if (next) next.disabled = triagePage >= pages - 1;

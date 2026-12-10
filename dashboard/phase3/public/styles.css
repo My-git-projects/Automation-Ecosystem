@@ -758,6 +758,13 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 #screen-triage .panel { margin-bottom: 18px; }
 .case-head:hover { background: #16283f; }
 .case-head.selected { background: #1d3a5f; box-shadow: inset 0 0 0 1px #5ca8ff; }
+.run-group { border: 1px solid #263650; border-radius: 10px; margin: 8px 0; background: #0d1626; }
+.run-head { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 10px 12px; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
+.run-head:hover { background: #16283f; }
+.issue-list { margin: 0; padding: 0 12px 10px 30px; }
+.issue-row { background: none; border: 0; color: inherit; cursor: pointer; text-align: left; padding: 4px 6px; border-radius: 6px; font: inherit; }
+.issue-row:hover { background: #16283f; }
+.issue-row.selected { background: #1d3a5f; box-shadow: inset 0 0 0 1px #5ca8ff; }
 .triage-detail-card { margin-top: 14px; border: 1px dashed #263650; border-radius: 12px; padding: 12px; }
 .triage-detail-card.filled { border-style: solid; border-color: #5ca8ff; }
 .triage-detail-card ul { margin: 6px 0; padding-left: 18px; }
