@@ -58,12 +58,140 @@
   var toastTimer = null;
   function toast(msg, isError) {
     var t = $('toast');
-    t.textContent = msg;
+    var hasMark = /^[✓⚠!]/.test(msg);
+    t.textContent = (hasMark ? '' : (isError ? '\u26A0 ' : '\u2713 ')) + msg;
+    t.setAttribute('role', isError ? 'alert' : 'status');
     t.classList.toggle('error', !!isError);
     t.classList.toggle('success', !isError);
     t.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3400);
+  }
+
+  /* -------- modal helpers: focus in, trap, Escape, restore (exam U-X3) -------- */
+  var lastModalTrigger = null;
+  function modalFocusables(container) {
+    return Array.prototype.slice.call(container.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter(function (el) { return el.offsetParent !== null; });
+  }
+  function openModal(backdrop, focusEl) {
+    lastModalTrigger = document.activeElement;
+    backdrop.classList.add('open');
+    var t = focusEl || backdrop.querySelector('input, button');
+    if (t) t.focus();
+  }
+  function closeModal(backdrop) {
+    backdrop.classList.remove('open');
+    if (lastModalTrigger && document.contains(lastModalTrigger)) lastModalTrigger.focus();
+  }
+  document.addEventListener('keydown', function (e) {
+    var order = ['actionBackdrop', 'previewBackdrop', 'permBackdrop'];
+    var open = null;
+    for (var i = 0; i < order.length; i++) {
+      var bd = document.getElementById(order[i]);
+      if (bd && bd.classList.contains('open')) { open = bd; break; }
+    }
+    if (!open) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (open.id === 'previewBackdrop') { $('previewBody').innerHTML = ''; }
+      closeModal(open);
+      return;
+    }
+    if (e.key === 'Tab') {
+      var items = modalFocusables(open);
+      if (!items.length) return;
+      var first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+
+  /* -------- generic action modal: replaces prompt()/confirm() (exam U-X1) -------- */
+  var actionOnConfirm = null;
+  function setActionError(msg) {
+    var e = $('actionError');
+    if (msg) { e.textContent = msg; e.classList.remove('hidden'); } else { e.classList.add('hidden'); }
+  }
+  function openActionModal(opts) {
+    $('actionTitle').textContent = opts.title;
+    var body = $('actionBody');
+    body.innerHTML = '';
+    if (opts.build) opts.build(body);
+    setActionError('');
+    var confirmBtn = $('actionConfirm');
+    confirmBtn.textContent = opts.confirmLabel || 'Confirm';
+    confirmBtn.className = 'btn ' + (opts.danger ? 'danger' : 'primary');
+    confirmBtn.disabled = !!opts.confirmDisabled;
+    actionOnConfirm = opts.onConfirm || null;
+    var first = body.querySelector('input') || confirmBtn;
+    openModal($('actionBackdrop'), first);
+  }
+  function closeActionModal() { closeModal($('actionBackdrop')); }
+  $('actionForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!actionOnConfirm) { closeActionModal(); return; }
+    var r = actionOnConfirm($('actionBody'));
+    if (r === false) return; // validation failed; modal stays open
+    closeActionModal();
+  });
+  $('actionCancel').addEventListener('click', closeActionModal);
+  $('actionBackdrop').addEventListener('click', function (e) { if (e.target === this) closeActionModal(); });
+  function confirmAction(title, message, confirmLabel, danger, onConfirm) {
+    openActionModal({
+      title: title, confirmLabel: confirmLabel, danger: danger,
+      build: function (body) {
+        var p = document.createElement('p');
+        p.className = 'muted';
+        p.textContent = message;
+        body.appendChild(p);
+      },
+      onConfirm: function () { onConfirm(); }
+    });
+  }
+  function logicalParentStr(p) {
+    var i = p.lastIndexOf('/');
+    return i < 0 ? '' : p.slice(0, i);
+  }
+  function openMovePicker(fromPath) {
+    var picker = { path: logicalParentStr(fromPath) };
+    openActionModal({
+      title: 'Move file',
+      confirmLabel: 'Move here',
+      build: function (body) {
+        body.innerHTML = '<p class="muted small">Destination folder: <strong id="moveCurrent"></strong></p>' +
+          '<div id="moveDirList" style="display:flex;flex-direction:column;gap:0.4rem;max-height:260px;overflow:auto"></div>';
+        renderMoveDirs();
+      },
+      onConfirm: function () {
+        if (!picker.path || picker.path === 'personal') { setActionError('Pick a folder inside an area.'); return false; }
+        apiJSON('/api/files/move', 'POST', { from: fromPath, toDir: picker.path })
+          .then(function () { toast('Moved'); loadFiles(state.path); })
+          .catch(function (e) { toast(e.message, true); });
+      }
+    });
+    function renderMoveDirs() {
+      var label = $('moveCurrent');
+      var list = $('moveDirList');
+      if (!label || !list) return;
+      label.textContent = picker.path || 'Home — choose an area';
+      $('actionConfirm').disabled = !picker.path || picker.path === 'personal';
+      api('/api/files?path=' + encodeURIComponent(picker.path)).then(function (data) {
+        var dirs = (data.entries || []).filter(function (en) { return en.type === 'dir'; });
+        var html = '';
+        if (picker.path) html += '<button type="button" class="btn small-btn" data-move-up="1" style="justify-content:flex-start">Up one level</button>';
+        html += dirs.map(function (d) {
+          return '<button type="button" class="btn small-btn" data-move-dir="' + esc(d.path) + '" style="justify-content:flex-start">' + svgIcon('folder') + esc(d.name) + '</button>';
+        }).join('');
+        if (!dirs.length) html += '<p class="muted small">No subfolders here.</p>';
+        list.innerHTML = html;
+        list.querySelectorAll('[data-move-dir]').forEach(function (b) {
+          b.addEventListener('click', function () { picker.path = b.dataset.moveDir; renderMoveDirs(); });
+        });
+        var up = list.querySelector('[data-move-up]');
+        if (up) up.addEventListener('click', function () { picker.path = logicalParentStr(picker.path); renderMoveDirs(); });
+      }).catch(function (e) { setActionError(e.message); });
+    }
   }
 
   function loginRedirect() {
@@ -131,7 +259,8 @@
     more: '<circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7.1l1.7-1.7"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
-    home2: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>'
+    home2: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
+    sparkle: '<path d="M12 2l2.1 7.9L22 12l-7.9 2.1L12 22l-2.1-7.9L2 12l7.9-2.1z" fill="currentColor" stroke="none"/>'
   };
   function svgIcon(name, cls) {
     cls = cls || '';
@@ -191,7 +320,9 @@
 
   function loadPortal() {
     api('/api/status').then(function (st) {
-      $('greeting').innerHTML = 'Good day, ' + esc(state.me.username) + '.<span class="sparkle" aria-hidden="true">✦</span>';
+      var hr = new Date().getHours();
+      var greetWord = hr < 12 ? 'Good morning' : (hr < 18 ? 'Good afternoon' : 'Good evening');
+      $('greeting').innerHTML = greetWord + ', ' + esc(state.me.username) + '.<span class="sparkle" aria-hidden="true">' + svgIcon('sparkle') + '</span>';
       if (st.disk && st.disk.known) {
         var pct = st.disk.percent;
         $('diskBar').style.width = pct + '%';
@@ -223,7 +354,7 @@
         '<span class="area-icon ' + a.cls + '">' + svgIcon(a.icon) + '</span><h3>' + esc(a.label) + '</h3><p>' + esc(a.desc) + '</p></button>';
     }).join('');
     $('areaGrid').querySelectorAll('[data-area]').forEach(function (b) {
-      b.addEventListener('click', function () { state.path = b.dataset.area; showView('files'); });
+      b.addEventListener('click', function () { state.path = b.dataset.area; var fs = $('fileSearch'); if (fs) fs.value = ''; showView('files'); });
     });
   }
 
@@ -233,8 +364,8 @@
       var media = isImage(e.name)
         ? '<img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy">'
         : '<span class="shelf-fallback">' + iconFor(e.name) + '</span>';
-      return '<div class="shelf-item" data-path="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + media +
-        '<div class="sname">' + esc(e.name) + '</div></div>';
+      return '<button type="button" class="shelf-item" data-path="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + media +
+        '<div class="sname">' + esc(e.name) + '</div></button>';
     }).join('');
     el.querySelectorAll('.shelf-item').forEach(function (item) {
       item.addEventListener('click', function () { preview(item.dataset.path, item.dataset.name); });
@@ -250,19 +381,20 @@
         '<div class="card"><p class="muted small">No Automation Ecosystem tile configured yet.</p></div>';
       $('linkGrid').innerHTML = others.map(function (l) {
         var iconHtml = l.emoji ? esc(l.emoji) : svgIcon('link', 'ic-photo');
-        return '<a class="card tile link-tile" href="' + esc(l.url) + '" target="_blank" rel="noopener">' +
+        return '<div class="card tile link-tile">' +
+          '<a class="link-main" href="' + esc(l.url) + '" target="_blank" rel="noopener">' +
           '<span class="area-icon">' + iconHtml + '</span>' +
-          '<span><h3>' + esc(l.name) + '</h3><p>' + esc(l.desc || '') + '</p></span>' +
-          (has('links.manage') ? '<span class="btn small-btn danger delete-link-chip" data-delete-link="' + esc(l.id) + '">Delete</span>' : '') +
-          '</a>';
+          '<span><h3>' + esc(l.name) + '</h3><p>' + esc(l.desc || '') + '</p></span></a>' +
+          (has('links.manage') ? '<button type="button" class="btn small-btn danger delete-link-chip" data-delete-link="' + esc(l.id) + '">Delete</button>' : '') +
+          '</div>';
       }).join('') || '<p class="muted small">No links yet.</p>';
       $('linkGrid').querySelectorAll('[data-delete-link]').forEach(function (b) {
-        b.addEventListener('click', function (ev) {
-          ev.preventDefault(); ev.stopPropagation();
-          if (!confirm('Delete this link?')) return;
-          api('/api/links/' + encodeURIComponent(b.dataset.deleteLink), { method: 'DELETE' })
-            .then(function () { toast('Link deleted'); loadPortal(); })
-            .catch(function (e) { toast(e.message, true); });
+        b.addEventListener('click', function () {
+          confirmAction('Delete link?', 'This removes the tile from the portal for everyone.', 'Delete', true, function () {
+            api('/api/links/' + encodeURIComponent(b.dataset.deleteLink), { method: 'DELETE' })
+              .then(function () { toast('Link deleted'); loadPortal(); })
+              .catch(function (e) { toast(e.message, true); });
+          });
         });
       });
       $('linkForm').classList.toggle('hidden', !has('links.manage'));
@@ -305,6 +437,8 @@
     var url = '/api/files?path=' + encodeURIComponent(state.path) + (q ? '&q=' + encodeURIComponent(q) : '');
     api(url).then(function (data) {
       state.entries = data.entries || [];
+      if (q) $('filesTitle').textContent += ' — ' + state.entries.length + ' result(s)';
+      if (data.truncated) $('filesTitle').textContent += ' (first 500 shown — use search to narrow down)';
       renderFiles();
     }).catch(function (e) { toast(e.message, true); });
   }
@@ -334,15 +468,15 @@
       var kind = kindFor(e.name);
       var thumb;
       if (e.type === 'dir') {
-        thumb = '<div class="thumb" data-open="' + esc(e.path) + '">' + svgIcon('folder', 'ic-shared') + '</div>';
+        thumb = '<button type="button" class="thumb" data-open="' + esc(e.path) + '">' + svgIcon('folder', 'ic-shared') + '</button>';
       } else if (isImage(e.name)) {
-        thumb = '<div class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy"></div>';
+        thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy"></button>';
       } else if (isVideo(e.name)) {
-        thumb = '<div class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><span class="play-badge"></span><span class="type-badge">' + svgIcon('video') + '</span></div>';
+        thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><span class="play-badge"></span><span class="type-badge">' + svgIcon('video') + '</span></button>';
       } else if (extLc === 'pdf' || ['txt', 'md', 'json', 'log', 'csv'].indexOf(extLc) >= 0) {
-        thumb = '<div class="thumb doc-thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + iconFor(e.name) + '<span class="type-badge">' + svgIcon(kind.icon) + '</span></div>';
+        thumb = '<button type="button" class="thumb doc-thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + iconFor(e.name) + '<span class="type-badge">' + svgIcon(kind.icon) + '</span></button>';
       } else {
-        thumb = '<div class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + iconFor(e.name) + '<span class="type-badge">' + svgIcon(kind.icon) + '</span></div>';
+        thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + iconFor(e.name) + '<span class="type-badge">' + svgIcon(kind.icon) + '</span></button>';
       }
       var topLevel = e.path === '' || e.path.indexOf('/') < 0 || /^personal\/[^/]+$/.test(e.path);
       var menuItems = '';
@@ -375,12 +509,32 @@
           menu.hidden = false;
           card.classList.add('menu-open');
           btn.setAttribute('aria-expanded', 'true');
+          var firstItem = menu.querySelector('button, a');
+          if (firstItem) firstItem.focus();
         }
       });
+      var menuEl = btn.closest('.file-card').querySelector('.card-menu');
+      if (menuEl) {
+        menuEl.addEventListener('keydown', function (ev) {
+          var items = Array.prototype.slice.call(menuEl.querySelectorAll('button, a'));
+          var idx = items.indexOf(document.activeElement);
+          if (ev.key === 'Escape') {
+            closeFileMenus();
+            btn.focus();
+          } else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+            ev.preventDefault();
+            var next = ev.key === 'ArrowDown' ? Math.min(items.length - 1, idx + 1) : Math.max(0, idx - 1);
+            if (items[next]) items[next].focus();
+          } else if (ev.key === 'Tab') {
+            var atEdge = ev.shiftKey ? idx <= 0 : idx >= items.length - 1;
+            if (atEdge) { closeFileMenus(); btn.focus(); ev.preventDefault(); }
+          }
+        });
+      }
     });
 
     grid.querySelectorAll('[data-open]').forEach(function (b) {
-      b.addEventListener('click', function () { loadFiles(b.dataset.open); });
+      b.addEventListener('click', function () { $('fileSearch').value = ''; loadFiles(b.dataset.open); });
     });
     grid.querySelectorAll('[data-preview]').forEach(function (b) {
       b.addEventListener('click', function () { preview(b.dataset.preview, b.dataset.name); });
@@ -397,28 +551,32 @@
     });
     if (has('files.rename')) grid.querySelectorAll('[data-rename]').forEach(function (b) {
       b.addEventListener('click', function () {
-        var nn = prompt('New name:', b.dataset.name);
-        if (!nn || nn === b.dataset.name) return;
-        apiJSON('/api/files/rename', 'POST', { path: b.dataset.rename, newName: nn })
-          .then(function () { toast('Renamed'); loadFiles(state.path); })
-          .catch(function (e) { toast(e.message, true); });
+        openActionModal({
+          title: 'Rename', confirmLabel: 'Rename',
+          build: function (body) {
+            body.innerHTML = '<label class="field"><span>New name</span><input type="text" id="actionInput" value="' + esc(b.dataset.name) + '" required></label>';
+          },
+          onConfirm: function (body) {
+            var nn = body.querySelector('#actionInput').value.trim();
+            if (!nn || nn === b.dataset.name) { setActionError('Enter a different name.'); return false; }
+            apiJSON('/api/files/rename', 'POST', { path: b.dataset.rename, newName: nn })
+              .then(function () { toast('Renamed'); loadFiles(state.path); })
+              .catch(function (e) { toast(e.message, true); });
+          }
+        });
       });
     });
     if (has('files.move')) grid.querySelectorAll('[data-move]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var dest = prompt('Move to folder (e.g. photos/2026 or shared):', state.path);
-        if (dest == null) return;
-        apiJSON('/api/files/move', 'POST', { from: b.dataset.move, toDir: dest })
-          .then(function () { toast('Moved'); loadFiles(state.path); })
-          .catch(function (e) { toast(e.message, true); });
-      });
+      b.addEventListener('click', function () { openMovePicker(b.dataset.move); });
     });
     if (has('files.delete')) grid.querySelectorAll('[data-delete]').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (!confirm('Move to trash? (You can restore it from Trash)')) return;
-        apiJSON('/api/files/trash', 'POST', { paths: [b.dataset.delete] })
-          .then(function () { toast('Moved to trash'); loadFiles(state.path); })
-          .catch(function (e) { toast(e.message, true); });
+        var target = b.dataset.delete;
+        confirmAction('Move to trash?', 'You can restore it from Trash.', 'Move to trash', false, function () {
+          apiJSON('/api/files/trash', 'POST', { paths: [target] })
+            .then(function () { toast('Moved to trash'); loadFiles(state.path); })
+            .catch(function (e) { toast(e.message, true); });
+        });
       });
     });
 
@@ -434,16 +592,25 @@
   $('refreshFilesBtn').addEventListener('click', function () { loadFiles(state.path); });
 
   $('newFolderBtn').addEventListener('click', function () {
-    var name = prompt('Folder name:');
-    if (!name) return;
-    var target = (state.path ? state.path.replace(/\/+$/, '') + '/' : '') + name.replace(/^\/+|\/+$/g, '');
-    apiJSON('/api/files/folder', 'POST', { path: target })
-      .then(function () { toast('Folder created'); loadFiles(state.path); })
-      .catch(function (e) { toast(e.message, true); });
+    openActionModal({
+      title: 'New folder', confirmLabel: 'Create folder',
+      build: function (body) {
+        body.innerHTML = '<label class="field"><span>Folder name</span><input type="text" id="actionInput" placeholder="e.g. holidays" required></label>';
+      },
+      onConfirm: function (body) {
+        var name = body.querySelector('#actionInput').value.trim().replace(/^\/+|\/+$/g, '');
+        if (!name || name.indexOf('/') >= 0) { setActionError('Enter a single folder name.'); return false; }
+        var target = (state.path ? state.path.replace(/\/+$/, '') + '/' : '') + name;
+        apiJSON('/api/files/folder', 'POST', { path: target })
+          .then(function () { toast('Folder created'); loadFiles(state.path); })
+          .catch(function (e) { toast(e.message, true); });
+      }
+    });
   });
 
-  function uploadOne(file, idx, total) {
+  function uploadOne(file, idx, total, onProgress) {
     var status = $('uploadStatus');
+    var lastBucket = -1;
     return new Promise(function (resolve, reject) {
       var fd = new FormData();
       fd.append('path', state.path);
@@ -452,10 +619,14 @@
       xhr.open('POST', '/api/files/upload');
       xhr.setRequestHeader('X-Home-App', '1');
       xhr.upload.onprogress = function (e) {
-        var pct = e.lengthComputable ? Math.round((e.loaded / Math.max(1, e.total)) * 100) : '?';
+        var pct = e.lengthComputable ? Math.round((e.loaded / Math.max(1, e.total)) * 100) : null;
+        var bucket = pct === null ? -2 : Math.floor(pct / 5); // throttle status/AT updates
+        if (bucket === lastBucket) return;
+        lastBucket = bucket;
         status.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span>';
         status.lastElementChild.textContent = 'Uploading ' + (idx + 1) + '/' + total + ': ' + file.name +
-          (e.lengthComputable ? ' (' + pct + '%)' : ' …');
+          (pct === null ? ' …' : ' (' + pct + '%)');
+        if (onProgress) onProgress(pct);
       };
       xhr.onload = function () {
         var data = {};
@@ -479,17 +650,21 @@
     this.value = '';
     if (!files.length) return;
     var status = $('uploadStatus');
+    var ok = 0, failed = 0, firstError = '';
     var chain = Promise.resolve();
     files.forEach(function (f, idx) {
-      chain = chain.then(function () { return uploadOne(f, idx, files.length); });
+      chain = chain.then(function () {
+        return uploadOne(f, idx, files.length).then(function () { ok++; }, function (e) {
+          failed++;
+          if (!firstError) firstError = e.message;
+        });
+      });
     });
     chain.then(function () {
-      status.textContent = '';
-      toast('✓ File uploaded successfully');
-      loadFiles(state.path);
-    }).catch(function (e) {
       status.innerHTML = '';
-      toast('Upload failed: ' + e.message, true);
+      if (failed && ok) toast(ok + ' uploaded, ' + failed + ' failed: ' + firstError, true);
+      else if (failed) toast('Upload failed: ' + firstError, true);
+      else toast(files.length > 1 ? ('\u2713 ' + ok + ' files uploaded successfully') : '\u2713 File uploaded successfully');
       loadFiles(state.path);
     });
   });
@@ -501,7 +676,13 @@
     var body = $('previewBody');
     var ext = (name.split('.').pop() || '').toLowerCase();
     if (isImage(name)) {
-      body.innerHTML = '<img class="preview-img" src="' + esc(thumbUrl(p, 'preview')) + '" alt="">';
+      body.innerHTML = '<p class="muted">Loading preview…</p>';
+      var img = document.createElement('img');
+      img.className = 'preview-img';
+      img.alt = name;
+      img.onload = function () { body.replaceChildren(img); };
+      img.onerror = function () { body.innerHTML = '<p class="muted">Preview unavailable for this image — use Download.</p>'; };
+      img.src = thumbUrl(p, 'preview');
     } else if (isVideo(name)) {
       body.innerHTML = '<video controls preload="metadata" src="' + esc(contentUrl(p)) + '"></video>';
     } else if (ext === 'pdf') {
@@ -509,20 +690,42 @@
     } else if (['txt', 'md', 'json', 'log', 'csv', 'js', 'css', 'xml', 'yml', 'yaml'].indexOf(ext) >= 0) {
       body.innerHTML = '<p class="muted">Loading text preview…</p>';
       fetch(contentUrl(p), { headers: { 'X-Home-App': '1' } })
-        .then(function (r) { return r.text(); })
-        .then(function (t) {
+        .then(function (r) {
+          if (!r.body || !r.body.getReader) return r.text().then(function (t) { return { text: t, truncated: false }; });
+          var reader = r.body.getReader();
+          var chunks = [], total = 0, LIMIT = 200000;
+          function pump() {
+            return reader.read().then(function (res) {
+              if (res.done) return { bytes: chunks, truncated: total > LIMIT };
+              total += res.value.length;
+              if (total <= LIMIT) { chunks.push(res.value); return pump(); }
+              var keep = res.value.slice(0, Math.max(0, LIMIT - (total - res.value.length)));
+              if (keep.length) chunks.push(keep);
+              reader.cancel();
+              return { bytes: chunks, truncated: true };
+            });
+          }
+          return pump().then(function (out) {
+            if (out.text !== undefined) return out;
+            var buf = new Uint8Array(out.bytes.reduce(function (a, c) { return a + c.length; }, 0));
+            var off = 0;
+            out.bytes.forEach(function (c) { buf.set(c, off); off += c.length; });
+            return { text: new TextDecoder().decode(buf), truncated: out.truncated };
+          });
+        })
+        .then(function (out) {
           body.innerHTML = '<pre class="text-preview"></pre>';
-          body.querySelector('pre').textContent = t.length > 200000 ? t.slice(0, 200000) + '\n… (truncated)' : t;
+          body.querySelector('pre').textContent = out.truncated ? out.text + '\n… (truncated)' : out.text;
         })
         .catch(function () { body.innerHTML = '<p class="muted">Preview failed — use Download.</p>'; });
     } else {
       body.innerHTML = '<p class="muted">No inline preview for this file type. Use Download to open it.</p>';
     }
-    $('previewBackdrop').classList.add('open');
+    openModal($('previewBackdrop'), $('previewClose'));
   }
   $('previewClose').addEventListener('click', function () {
-    $('previewBackdrop').classList.remove('open');
     $('previewBody').innerHTML = '';
+    closeModal($('previewBackdrop'));
   });
   $('previewBackdrop').addEventListener('click', function (e) {
     if (e.target === this) $('previewClose').click();
@@ -532,6 +735,8 @@
   function loadTrash() {
     api('/api/files/trash').then(function (data) {
       var items = data.items || [];
+      var trashTotal = items.reduce(function (a, it) { return a + (it.size || 0); }, 0);
+      $('trashSize').textContent = items.length ? ('Trash is using ' + fmtSize(trashTotal) + ' across ' + items.length + ' item(s) shown.') : '';
       if (!items.length) {
         $('trashList').innerHTML = '<div class="card"><p class="muted">Trash is empty.</p></div>';
         return;
@@ -554,10 +759,11 @@
       });
       $('trashList').querySelectorAll('[data-purge]').forEach(function (b) {
         b.addEventListener('click', function () {
-          if (!confirm('Permanently delete this file? This cannot be undone.')) return;
-          api('/api/files/trash/' + encodeURIComponent(b.dataset.purge), { method: 'DELETE' })
-            .then(function () { toast('Deleted forever'); loadTrash(); })
-            .catch(function (e) { toast(e.message, true); });
+          confirmAction('Delete forever?', 'This permanently deletes the file. This cannot be undone.', 'Delete forever', true, function () {
+            api('/api/files/trash/' + encodeURIComponent(b.dataset.purge), { method: 'DELETE' })
+              .then(function () { toast('Deleted forever'); loadTrash(); })
+              .catch(function (e) { toast(e.message, true); });
+          });
         });
       });
     }).catch(function (e) { toast(e.message, true); });
@@ -571,6 +777,18 @@
     if (!/[!@#$%^&*]/.test(p)) return 'Password must contain at least one special character (!@#$%^&*).';
     return '';
   }
+  document.querySelectorAll('.pw-toggle').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var input = document.getElementById(btn.dataset.pwTarget);
+      if (!input) return;
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+      btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      btn.setAttribute('aria-label', (show ? 'Hide' : 'Show') + ' password: ' + input.id);
+    });
+  });
+
   $('changePwForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var err = $('cpError');
@@ -645,7 +863,7 @@
           '<td><div class="row-actions">' +
           '<button class="btn small-btn" data-perms-for="' + esc(u.username) + '">Permissions</button>' +
           '<button class="btn small-btn" data-reset-for="' + esc(u.username) + '">Reset password</button>' +
-          '<button class="btn small-btn" data-toggle-for="' + esc(u.username) + '" data-disabled="' + (u.disabled ? '1' : '0') + '">' + (u.disabled ? 'Enable' : 'Disable') + '</button>' +
+          (u.username === state.me.username ? '' : '<button class="btn small-btn" data-toggle-for="' + esc(u.username) + '" data-disabled="' + (u.disabled ? '1' : '0') + '">' + (u.disabled ? 'Enable' : 'Disable') + '</button>') +
           '<button class="btn small-btn danger" data-delete-user="' + esc(u.username) + '">Delete</button>' +
           '</div></td></tr>';
       }).join('');
@@ -667,21 +885,41 @@
       });
       $('usersTbody').querySelectorAll('[data-reset-for]').forEach(function (b) {
         b.addEventListener('click', function () {
-          var pw = prompt('New temporary password for ' + b.dataset.resetFor + ' (they must change it at next sign-in; existing sessions are signed out):');
-          if (!pw) return;
-          var v = validPassword(pw);
-          if (v) { toast(v, true); return; }
-          apiJSON('/api/admin/users/' + encodeURIComponent(b.dataset.resetFor) + '/reset-password', 'POST', { password: pw })
-            .then(function () { toast('Password reset for ' + b.dataset.resetFor); loadUsers(); })
-            .catch(function (e) { toast(e.message, true); });
+          var target = b.dataset.resetFor;
+          openActionModal({
+            title: 'Reset password — ' + target, confirmLabel: 'Reset password',
+            build: function (body) {
+              body.innerHTML = '<p class="muted small">They must change it at next sign-in; existing sessions are signed out.</p>' +
+                '<label class="field"><span>New temporary password</span><span class="pw-row"><input type="password" id="actionPw" autocomplete="new-password" required><button type="button" class="btn small-btn" id="actionPwToggle" aria-pressed="false" aria-label="Show password">Show</button></span></label>' +
+                '<p class="muted small">At least 6 characters, with a number and one of !@#$%^&amp;*.</p>';
+              body.querySelector('#actionPwToggle').addEventListener('click', function () {
+                var input = body.querySelector('#actionPw');
+                var show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                this.textContent = show ? 'Hide' : 'Show';
+                this.setAttribute('aria-pressed', show ? 'true' : 'false');
+                this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+              });
+            },
+            onConfirm: function (body) {
+              var pw = body.querySelector('#actionPw').value;
+              var v = validPassword(pw);
+              if (v) { setActionError(v); return false; }
+              apiJSON('/api/admin/users/' + encodeURIComponent(target) + '/reset-password', 'POST', { password: pw })
+                .then(function () { toast('Password reset for ' + target); loadUsers(); })
+                .catch(function (e) { toast(e.message, true); });
+            }
+          });
         });
       });
       $('usersTbody').querySelectorAll('[data-delete-user]').forEach(function (b) {
         b.addEventListener('click', function () {
-          if (!confirm('Delete user ' + b.dataset.deleteUser + '? Their personal files are kept in an orphaned folder.')) return;
-          api('/api/admin/users/' + encodeURIComponent(b.dataset.deleteUser), { method: 'DELETE' })
-            .then(function () { toast('User deleted'); loadUsers(); })
-            .catch(function (e) { toast(e.message, true); });
+          var target = b.dataset.deleteUser;
+          confirmAction('Delete user ' + target + '?', 'Their personal files are kept in an orphaned folder for review — nothing is deleted with the account.', 'Delete user', true, function () {
+            api('/api/admin/users/' + encodeURIComponent(target), { method: 'DELETE' })
+              .then(function () { toast('User deleted'); loadUsers(); })
+              .catch(function (e) { toast(e.message, true); });
+          });
         });
       });
       $('usersTbody').querySelectorAll('[data-perms-for]').forEach(function (b) {
@@ -693,9 +931,28 @@
     }).catch(function (e) { toast(e.message, true); });
   }
 
+  var PERM_LABELS = {
+    'files.browse': 'Browse folders & file lists',
+    'files.download': 'Download files',
+    'files.upload': 'Upload files',
+    'files.create_folder': 'Create folders',
+    'files.rename': 'Rename files & folders',
+    'files.move': 'Move files & folders',
+    'files.delete': 'Move files to trash',
+    'files.restore': 'Restore from trash',
+    'files.permanent_delete': 'Permanently delete (empty trash)',
+    'files.pin': 'Pin favorites',
+    'files.view_others_personal': 'See other members\u2019 personal folders (read-only)',
+    'links.manage': 'Add/edit/delete portal links',
+    'users.manage': 'Create & manage user accounts',
+    'roles.manage': 'Edit role permissions',
+    'audit.view': 'View the audit log'
+  };
+  function permLabel(p) { return PERM_LABELS[p] || ''; }
+
   function permCheckboxes(selected) {
     return state.allPerms.map(function (p) {
-      return '<label><input type="checkbox" value="' + esc(p) + '"' + (selected.indexOf(p) >= 0 ? ' checked' : '') + '> ' + esc(p) + '</label>';
+      return '<label><input type="checkbox" value="' + esc(p) + '"' + (selected.indexOf(p) >= 0 ? ' checked' : '') + '> <span>' + esc(p) + ' <span class="muted small">— ' + esc(permLabel(p)) + '</span></span></label>';
     }).join('');
   }
   function openPermModal(u) {
@@ -703,7 +960,7 @@
     $('permUserName').textContent = u.username;
     $('extraPermsBox').innerHTML = permCheckboxes(u.extraPerms || []);
     $('denyPermsBox').innerHTML = permCheckboxes(u.denyPerms || []);
-    $('permBackdrop').classList.add('open');
+    openModal($('permBackdrop'), $('permBackdrop').querySelector('input[type="checkbox"]'));
   }
   function collectChecked(boxId) {
     return Array.prototype.slice.call(document.querySelectorAll('#' + boxId + ' input:checked')).map(function (i) { return i.value; });
@@ -712,12 +969,13 @@
     apiJSON('/api/admin/users/' + encodeURIComponent(state.permTarget), 'PUT', {
       extraPerms: collectChecked('extraPermsBox'), denyPerms: collectChecked('denyPermsBox')
     }).then(function () {
-      $('permBackdrop').classList.remove('open');
+      closeModal($('permBackdrop'));
       toast('Permissions updated for ' + state.permTarget);
       loadUsers();
     }).catch(function (e) { toast(e.message, true); });
   });
-  $('permCancelBtn').addEventListener('click', function () { $('permBackdrop').classList.remove('open'); });
+  $('permCancelBtn').addEventListener('click', function () { closeModal($('permBackdrop')); });
+  $('permBackdrop').addEventListener('click', function (e) { if (e.target === this) closeModal(this); });
 
   function loadRoles() {
     api('/api/admin/roles').then(function (data) {
@@ -729,10 +987,10 @@
         return '<th>' + esc(n) + '</th>';
       }).join('') + '</tr></thead><tbody>';
       perms.forEach(function (p) {
-        html += '<tr><td>' + esc(p) + '</td>' + names.map(function (n) {
+        html += '<tr><td>' + esc(p) + '<div class="muted small">' + esc(permLabel(p)) + '</div></td>' + names.map(function (n) {
           var def = data.roles[n] || { permissions: [] };
           var on = (def.permissions || []).indexOf(p) >= 0;
-          return '<td><input type="checkbox" data-role-perm="' + esc(n) + '" value="' + esc(p) + '"' + (on ? ' checked' : '') + ' aria-label="' + esc(p) + ' for ' + esc(n) + '"></td>';
+          return '<td><label class="matrix-check"><input type="checkbox" data-role-perm="' + esc(n) + '" value="' + esc(p) + '"' + (on ? ' checked' : '') + ' aria-label="' + esc(p) + ' for ' + esc(n) + '"></label></td>';
         }).join('') + '</tr>';
       });
       html += '</tbody></table>';
@@ -753,10 +1011,11 @@
       .catch(function (e) { toast(e.message, true); loadRoles(); });
   });
   $('resetRolesBtn').addEventListener('click', function () {
-    if (!confirm('Reset all role permissions to the defaults?')) return;
-    api('/api/admin/roles/reset', { method: 'POST' })
-      .then(function () { toast('Roles reset to defaults'); loadRoles(); })
-      .catch(function (e) { toast(e.message, true); });
+    confirmAction('Reset role permissions?', 'All role permission bundles return to the defaults (admin = everything, editor = file management without permanent delete, viewer = browse/download).', 'Reset to defaults', false, function () {
+      api('/api/admin/roles/reset', { method: 'POST' })
+        .then(function () { toast('Roles reset to defaults'); loadRoles(); })
+        .catch(function (e) { toast(e.message, true); });
+    });
   });
 
   function loadAudit() {

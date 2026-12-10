@@ -16,7 +16,7 @@
   document.write('<link id="themeStylesheet" rel="stylesheet" href="/styles-' + t + '.css">');
 })();
 </script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏠</text></svg>">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F7CFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10.5 12 3l9 7.5'/%3E%3Cpath d='M5 9.5V21h14V9.5'/%3E%3Cpath d='M9.5 21v-6h5v6'/%3E%3C/svg%3E">
 </head>
 <body>
 <header class="topbar">
@@ -28,14 +28,15 @@
     <button type="button" data-view="admin" id="navAdmin" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>Admin</button>
     <button type="button" data-view="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-3.8 3.8-5.5 7.5-5.5s6.7 1.7 7.5 5.5"/></svg>Profile</button>
   </nav>
-  <div class="spacer"></div>
-  <span class="user-chip" id="userChip" title="Signed in">
-    <span class="dot" aria-hidden="true"></span>
-    <span class="who" id="chipUser">…</span>
-    <span class="role" id="chipRole"></span>
-  </span>
-  <button type="button" class="btn small-btn theme-toggle" id="themeToggle" aria-pressed="false" aria-label="Switch to night mode" title="Switch to night mode"></button>
-  <button type="button" class="btn small-btn" id="logoutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.3 6.4a8 8 0 1 0 11.4 0"/></svg>Logout</button>
+  <div class="topbar-utils">
+    <span class="user-chip" id="userChip" title="Signed in">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="who" id="chipUser">…</span>
+      <span class="role" id="chipRole"></span>
+    </span>
+    <button type="button" class="btn small-btn theme-toggle" id="themeToggle" aria-pressed="false" aria-label="Switch to night mode" title="Switch to night mode"></button>
+    <button type="button" class="btn small-btn" id="logoutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.3 6.4a8 8 0 1 0 11.4 0"/></svg>Logout</button>
+  </div>
 </header>
 
 <main>
@@ -106,7 +107,8 @@
   <!-- ============ TRASH ============ -->
   <section id="view-trash" hidden>
     <h1>Trash</h1>
-    <p class="muted small">Deleted files wait here before permanent removal. Only admins can permanently delete.</p>
+    <p class="muted small">Deleted files wait here before permanent removal. Permanent deletion requires the permanent-delete permission.</p>
+    <p class="muted small" id="trashSize"></p>
     <div id="trashList"></div>
   </section>
 
@@ -116,11 +118,11 @@
     <div class="card" style="max-width:460px">
       <p class="muted small" id="profileInfo"></p>
       <form id="changePwForm">
-        <label class="field"><span>Current password</span><input type="password" id="cpCurrent" autocomplete="current-password" required></label>
-        <label class="field"><span>New password</span><input type="password" id="cpNew" autocomplete="new-password" required></label>
-        <label class="field"><span>Confirm new password</span><input type="password" id="cpConfirm" autocomplete="new-password" required></label>
+        <label class="field"><span>Current password</span><span class="pw-row"><input type="password" id="cpCurrent" autocomplete="current-password" required><button type="button" class="btn small-btn pw-toggle" data-pw-target="cpCurrent" aria-pressed="false" aria-label="Show current password">Show</button></span></label>
+        <label class="field"><span>New password</span><span class="pw-row"><input type="password" id="cpNew" autocomplete="new-password" required><button type="button" class="btn small-btn pw-toggle" data-pw-target="cpNew" aria-pressed="false" aria-label="Show new password">Show</button></span></label>
+        <label class="field"><span>Confirm new password</span><span class="pw-row"><input type="password" id="cpConfirm" autocomplete="new-password" required><button type="button" class="btn small-btn pw-toggle" data-pw-target="cpConfirm" aria-pressed="false" aria-label="Show confirm password">Show</button></span></label>
         <p class="muted small">At least 6 characters, with a number and one of !@#$%^&amp;* — nothing else.</p>
-        <p id="cpError" class="hidden" style="color:var(--rose)"></p>
+        <p id="cpError" class="hidden" role="alert" style="color:var(--rose)"></p>
         <button class="btn primary" type="submit">Change password</button>
       </form>
     </div>
@@ -151,7 +153,7 @@
           <p class="muted small">They will be forced to change this password at first sign-in.</p>
         </form>
       </div>
-      <div class="card" style="margin-top:0.9rem; overflow-x:auto">
+      <div class="card table-scroll" style="margin-top:0.9rem">
         <table>
           <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last login</th><th>Quota</th><th>Actions</th></tr></thead>
           <tbody id="usersTbody"></tbody>
@@ -174,9 +176,10 @@
       <div class="card">
         <div class="inline-form">
           <label class="field"><span>Filter</span><input type="search" id="auditQ" placeholder="user, action, file…"></label>
-          <button type="button" class="btn" id="auditRefreshBtn">↻ Refresh</button>
+          <button type="button" class="btn" id="auditRefreshBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Refresh</button>
         </div>
-        <div style="overflow-x:auto; margin-top:0.8rem">
+        <p class="muted small">Showing the newest 500 entries.</p>
+        <div class="table-scroll" style="margin-top:0.8rem">
           <table>
             <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
             <tbody id="auditTbody"></tbody>
@@ -187,13 +190,28 @@
   </section>
 </main>
 
+<!-- Generic action modal (rename / move / reset / confirms) -->
+<div class="modal-backdrop" id="actionBackdrop" role="dialog" aria-modal="true" aria-labelledby="actionTitle">
+  <div class="modal">
+    <h2 style="margin-top:0" id="actionTitle"></h2>
+    <form id="actionForm">
+      <div id="actionBody"></div>
+      <p id="actionError" class="hidden" role="alert" style="color:var(--rose)"></p>
+      <div style="display:flex; gap:0.6rem; margin-top:1rem; flex-wrap:wrap">
+        <button type="submit" class="btn primary" id="actionConfirm">Confirm</button>
+        <button type="button" class="btn" id="actionCancel">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- Preview modal -->
 <div class="modal-backdrop" id="previewBackdrop" role="dialog" aria-modal="true">
   <div class="modal">
-    <div style="display:flex; gap:0.6rem; align-items:center; margin-bottom:0.8rem">
-      <strong id="previewTitle" style="flex:1; word-break:break-all"></strong>
-      <a class="btn small-btn" id="previewDownload" href="#" download>⬇ Download</a>
-      <button type="button" class="btn small-btn" id="previewClose">✕ Close</button>
+    <div class="modal-head">
+      <strong id="previewTitle"></strong>
+      <a class="btn small-btn" id="previewDownload" href="#" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg>Download</a>
+      <button type="button" class="btn small-btn" id="previewClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Close</button>
     </div>
     <div id="previewBody"></div>
   </div>

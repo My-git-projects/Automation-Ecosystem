@@ -2,7 +2,10 @@
 
 package main
 
-import "syscall"
+import (
+	"os"
+	"syscall"
+)
 
 func diskFreeBytes(dir string) (total, free int64, err error) {
 	var st syscall.Statfs_t
@@ -15,12 +18,20 @@ func diskFreeBytes(dir string) (total, free int64, err error) {
 }
 
 func sameDevice(a, b string) bool {
-	var sa, sb syscall.Statfs_t
-	if err := syscall.Statfs(a, &sa); err != nil {
+	devOf := func(p string) (any, bool) {
+		info, err := os.Stat(p)
+		if err != nil {
+			return nil, false
+		}
+		if st, ok := info.Sys().(*syscall.Stat_t); ok {
+			return st.Dev, true
+		}
+		return nil, false
+	}
+	da, oka := devOf(a)
+	db, okb := devOf(b)
+	if !oka || !okb {
 		return true
 	}
-	if err := syscall.Statfs(b, &sb); err != nil {
-		return true
-	}
-	return sa.Dev == sb.Dev
+	return da == db
 }

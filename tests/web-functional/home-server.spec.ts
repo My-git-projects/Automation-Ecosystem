@@ -21,7 +21,7 @@ test.describe('Home Server portal', () => {
     await page.locator('#password').fill(adminPassword);
     await page.getByRole('button', { name: 'Sign in' }).click();
 
-    await expect(page.getByText(new RegExp(`Good day, ${adminUser}`, 'i'))).toBeVisible();
+    await expect(page.getByText(new RegExp(`Good (morning|afternoon|evening), ${adminUser}`, 'i'))).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Automation Ecosystem' })).toBeVisible();
     await expect(page.getByText(/used of/)).toBeVisible();
     await expect(page.locator('#userChip')).toContainText(adminUser);
@@ -32,16 +32,14 @@ test.describe('Home Server portal', () => {
     await page.getByLabel('Username', { exact: true }).fill(adminUser);
     await page.locator('#password').fill(adminPassword);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByText(new RegExp(`Good day, ${adminUser}`, 'i'))).toBeVisible();
+    await expect(page.getByText(new RegExp(`Good (morning|afternoon|evening), ${adminUser}`, 'i'))).toBeVisible();
 
     await page.getByRole('button', { name: 'Files', exact: true }).click();
     await page.locator('[data-open="shared"]').first().click();
     const folder = `pwfolder${Date.now()}`;
-    page.once('dialog', async (dialog) => {
-      expect(dialog.type()).toBe('prompt');
-      await dialog.accept(folder);
-    });
     await page.getByRole('button', { name: /New folder/ }).click();
+    await page.locator('#actionInput').fill(folder);
+    await page.locator('#actionConfirm').click();
     await expect(page.getByText(folder)).toBeVisible();
 
     const fileName = `pw-upload-${Date.now()}.txt`;
@@ -58,7 +56,7 @@ test.describe('Home Server portal', () => {
     await page.getByLabel('Username', { exact: true }).fill(adminUser);
     await page.locator('#password').fill(adminPassword);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByText(new RegExp(`Good day, ${adminUser}`, 'i'))).toBeVisible();
+    await expect(page.getByText(new RegExp(`Good (morning|afternoon|evening), ${adminUser}`, 'i'))).toBeVisible();
 
     await page.getByRole('button', { name: 'Admin', exact: true }).click();
     const username = `pwviewer${Date.now()}`;
@@ -68,6 +66,35 @@ test.describe('Home Server portal', () => {
     await page.getByRole('button', { name: 'Create user' }).click();
 
     await expect(page.locator('#usersTbody').getByText(username)).toBeVisible();
-    await expect(page.locator('#usersTbody').getByText('must change password')).toBeVisible();
+    await expect(page.locator('#usersTbody tr', { hasText: username }).getByText('must change password')).toBeVisible();
+  });
+
+  test('must-change user can sign in and change password in the browser (exam F-01)', async ({ page }) => {
+    await page.goto(`${base}/login.html`);
+    await page.getByLabel('Username', { exact: true }).fill(adminUser);
+    await page.locator('#password').fill(adminPassword);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText(new RegExp(`Good (morning|afternoon|evening), ${adminUser}`, 'i'))).toBeVisible();
+
+    await page.getByRole('button', { name: 'Admin', exact: true }).click();
+    const username = `pwtemp${Date.now()}`;
+    await page.getByLabel(/Username \(min 5\)/).fill(username);
+    await page.getByLabel('Temporary password').fill('Temp123!');
+    await page.locator('#newRole').selectOption('viewer');
+    await page.getByRole('button', { name: 'Create user' }).click();
+    await expect(page.locator('#usersTbody').getByText(username)).toBeVisible();
+
+    await page.getByRole('button', { name: /Logout/ }).click();
+    await page.getByLabel('Username', { exact: true }).fill(username);
+    await page.locator('#password').fill('Temp123!');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    // Forced-change screen must be usable (regression: /app.js was gated out)
+    await expect(page.locator('#cpNew')).toBeVisible();
+    await page.locator('#cpCurrent').fill('Temp123!');
+    await page.locator('#cpNew').fill('Mine2@x');
+    await page.locator('#cpConfirm').fill('Mine2@x');
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.getByText(new RegExp(`Good (morning|afternoon|evening), ${username}`, 'i'))).toBeVisible();
   });
 });

@@ -112,6 +112,8 @@
     var show = password.type === 'password';
     password.type = show ? 'text' : 'password';
     this.textContent = show ? 'Hide' : 'Show';
+    this.setAttribute('aria-pressed', show ? 'true' : 'false');
+    this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
     password.focus();
   });
 

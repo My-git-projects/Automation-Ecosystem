@@ -39,7 +39,7 @@ body {
 .brand-row p { margin: 0.15rem 0 0; }
 .mark {
   width: 48px; height: 48px; border-radius: 14px; flex: 0 0 auto; color: #fff;
-  background: linear-gradient(135deg, var(--indigo), var(--violet));
+  background: linear-gradient(135deg, #2563EB, #6D4BD8);
   box-shadow: 0 8px 22px rgba(89, 108, 255, 0.45);
   display: inline-flex; align-items: center; justify-content: center;
 }
@@ -61,7 +61,7 @@ input:focus { outline: 2px solid var(--indigo); outline-offset: 1px; }
   border-radius: 12px; padding: 0.5rem 0.9rem; cursor: pointer; min-height: 44px; font: inherit;
 }
 .btn.primary {
-  background: linear-gradient(135deg, var(--indigo), var(--violet)); color: #fff;
+  background: linear-gradient(135deg, #2563EB, #6D4BD8); color: #fff;
   border-color: rgba(255, 255, 255, 0.28); width: 100%; margin-top: 0.7rem; font-weight: 600;
   box-shadow: 0 8px 22px rgba(89, 108, 255, 0.38);
 }
@@ -81,3 +81,11 @@ input:focus { outline: 2px solid var(--indigo); outline-offset: 1px; }
 .shake { animation: shake 0.4s ease; }
 
 @media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
+
+/* p5d: compact landscape + button focus (exam U-08) */
+.btn:focus-visible { outline: 3px solid var(--indigo); outline-offset: 2px; }
+@media (max-height: 520px) {
+  .login-wrap { align-items: flex-start; padding-top: 10px; }
+  .login-card { padding: 1rem 1.1rem; }
+  .rules { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1rem; }
+}

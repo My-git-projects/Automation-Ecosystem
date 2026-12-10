@@ -143,7 +143,7 @@ h2 { font-size: 0.95rem; margin: 1.5rem 0 0.7rem; font-weight: 800; text-transfo
 .btn.primary:hover { background: #262A31; }
 .btn.danger { color: var(--rose); }
 .btn.danger:hover { background: #FFE9EF; }
-.btn.small-btn { min-height: 38px; padding: 0.28rem 0.65rem; font-size: 0.86rem; border-radius: 9px; box-shadow: 2px 2px 0 var(--ink); }
+.btn.small-btn { min-height: 44px; padding: 0.28rem 0.65rem; font-size: 0.86rem; border-radius: 9px; box-shadow: 2px 2px 0 var(--ink); }
 .btn.small-btn svg { width: 15px; height: 15px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
@@ -155,7 +155,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="se
 }
 input::placeholder { color: #8A919C; }
 input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible {
-  outline: 3px solid var(--acid); outline-offset: 2px;
+  outline: 3px solid var(--acid-dark); outline-offset: 2px;
 }
 
 label.field { display: block; margin: 0.7rem 0; }
@@ -207,7 +207,7 @@ label.field > span { display: block; margin-bottom: 0.3rem; color: var(--ink); f
 .storage-card .disk-text { margin: 0.55rem 0 0; color: var(--muted); font-size: 0.87rem; font-family: var(--mono); }
 
 .grid { display: grid; gap: 0.95rem; }
-.areas { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
+.areas { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
 
 .tile { text-align: left; cursor: pointer; width: 100%; color: var(--ink); font: inherit; }
 a.tile { text-decoration: none; color: var(--ink); display: block; }
@@ -328,7 +328,7 @@ a.tile { text-decoration: none; color: var(--ink); display: block; }
 .card-menu button, .card-menu a {
   display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left;
   background: transparent; border: none; color: var(--ink); text-decoration: none;
-  padding: 0.55rem 0.7rem; border-radius: 8px; cursor: pointer; min-height: 42px;
+  padding: 0.55rem 0.7rem; border-radius: 8px; cursor: pointer; min-height: 44px;
   font-size: 0.85rem; font-weight: 750; text-transform: uppercase; letter-spacing: 0.04em;
 }
 .card-menu button svg, .card-menu a svg { width: 16px; height: 16px; color: var(--ink); flex: 0 0 auto; }
@@ -398,7 +398,7 @@ td select { width: auto; min-height: 38px; padding: 0.3rem 0.5rem; }
 
 @media (max-width: 900px) {
   .brand .brand-text { display: none; }
-  .portal-top { grid-template-columns: 1fr 1fr; }
+  .portal-top { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 680px) {
@@ -422,7 +422,32 @@ td select { width: auto; min-height: 38px; padding: 0.3rem 0.5rem; }
   .nav button { padding: 0.45rem 0.65rem; font-size: 0.88rem; }
 }
 
+/* p5d layout/a11y fixes (exam U-03..U-07) */
+h1 .sparkle { display: inline-flex; margin-left: 0.35rem; }
+h1 .sparkle svg { width: 0.55em; height: 0.55em; }
+.topbar-utils { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; flex-wrap: nowrap; }
+.pw-row { display: flex; gap: 0.5rem; }
+.pw-row input { flex: 1; min-width: 0; }
+button.shelf-item { background: none; border: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.file-card button.thumb { font: inherit; color: inherit; }
+.file-grid > * { min-width: 0; }
+.file-card .fname, .file-card .fmeta { min-width: 0; overflow-wrap: anywhere; }
+.modal-head { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.8rem; }
+.modal-head strong { flex: 1 1 auto; word-break: break-all; }
+label.matrix-check { display: flex; min-height: 44px; align-items: center; justify-content: center; cursor: pointer; }
+.table-scroll { overflow-x: auto; box-shadow: inset -14px 0 14px -14px rgba(20, 22, 26, 0.35); }
+.link-main { display: flex; gap: 0.9rem; align-items: center; text-decoration: none; color: inherit; flex: 1; min-width: 0; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .tile:hover, .btn:hover, .eco-tile:hover { transform: none !important; }
+}
+
+/* p5d mobile compaction (exam U-04/U-05) */
+@media (max-width: 680px) {
+  .topbar { gap: 0.4rem; }
+  .nav { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  .nav button { flex: 0 0 auto; }
+  .modal-head strong { flex: 1 1 100%; }
+  th:first-child, td:first-child { position: sticky; left: 0; background: #fff; z-index: 1; }
 }
