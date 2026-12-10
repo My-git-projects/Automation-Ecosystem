@@ -240,5 +240,55 @@ class ScopeWideningTest(unittest.TestCase):
         self.assertEqual(bundle["inputs"]["email"], "[REDACTED]")
 
 
+class LatestRunTest(unittest.TestCase):
+    """Phase 6.7: ad-hoc failures from reports/latest-run.json reach triage."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        root = Path(self._tmp.name)
+        self._orig_latest = triage.LATEST_RUN_PATH
+        self._orig_runs, self._orig_cache = triage.RUNS_DIR, triage.CACHE_PATH
+        triage.LATEST_RUN_PATH = root / "latest-run.json"
+        triage.RUNS_DIR = root / "runs"
+        triage.RUNS_DIR.mkdir()
+        triage.CACHE_PATH = root / "cache.json"
+        report = {"stats": {"startTime": "2026-12-11T00:00:00.000Z"}, "suites": [
+            {"file": "tests/web-functional/tmp-fail.spec.ts", "specs": [
+                {"title": "broken heading check", "tests": [
+                    {"status": "unexpected", "results": [
+                        {"status": "failed",
+                         "error": {"message": "Locator not found for bob@example.com"}}]},
+                    {"status": "expected", "results": [{"status": "passed"}]},
+                ]},
+            ]},
+        ]}
+        triage.LATEST_RUN_PATH.write_text(__import__("json").dumps(report), encoding="utf-8")
+
+    def tearDown(self):
+        triage.LATEST_RUN_PATH = self._orig_latest
+        triage.RUNS_DIR, triage.CACHE_PATH = self._orig_runs, self._orig_cache
+        self._tmp.cleanup()
+
+    def test_loads_failed_from_latest(self):
+        cases = triage.load_latest_failed_cases()
+        self.assertEqual(len(cases), 1)
+        self.assertEqual(cases[0]["case"]["status"], "failed")
+        self.assertIn("not found", cases[0]["case"]["error"]["message"])
+        self.assertTrue(cases[0]["runId"].startswith("latest:"))
+
+    def test_latest_only_for_generic_project(self):
+        self.assertEqual(triage.load_latest_failed_cases("pulse-admin-press2india"), [])
+
+    def test_triage_includes_latest_with_redaction(self):
+        verdict = {"classification": "script", "confidence": "high", "summary": "bad locator",
+                   "evidence": [], "likelyCauses": [], "nextChecks": []}
+        with mock.patch.object(triage, "classify", return_value=verdict) as cls:
+            res = triage.triage_failures("automation-ecosystem")
+        self.assertTrue(res["ok"])
+        self.assertEqual(len(res["failedCases"]), 1)
+        bundle = cls.call_args.args[0]
+        self.assertNotIn("bob@example.com", bundle["error"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -19,6 +19,11 @@ import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNS_DIR = ROOT / "dashboard" / "phase3" / "data" / "runs"
+# Playwright JSON report of the most recent run (written by the json reporter).
+# Phase 6.7: ad-hoc failures land here first; phase3 dashboard runs are only
+# written when the phase3 runner drives the suite. Triage reads both.
+LATEST_RUN_PATH = ROOT / "reports" / "latest-run.json"
+LATEST_RUN_PROJECT = "automation-ecosystem"
 CACHE_PATH = ROOT / "shared-state" / "triage-cache.json"
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 MODEL = os.environ.get("TRIAGE_MODEL", "qwen-debug:latest")
@@ -85,6 +90,52 @@ def load_failed_cases(project_id: str) -> List[Dict[str, Any]]:
         for case in run.get("cases") or []:
             if case.get("status") == "failed":
                 out.append({"runId": run.get("runId"), "case": case})
+    return out
+
+
+def _latest_specs(suite: Dict[str, Any]):
+    for spec in suite.get("specs", []) or []:
+        yield spec
+    for child in suite.get("suites", []) or []:
+        yield from _latest_specs(child)
+
+
+def _slug(*parts: str) -> str:
+    raw = "-".join(parts)
+    return re.sub(r"[^a-z0-9]+", "-", raw.lower()).strip("-")[:120]
+
+
+def load_latest_failed_cases(project_id: str = LATEST_RUN_PROJECT) -> List[Dict[str, Any]]:
+    """Failed cases from reports/latest-run.json (generic/ad-hoc runs only)."""
+    if project_id != LATEST_RUN_PROJECT or not LATEST_RUN_PATH.exists():
+        return []
+    try:
+        report = json.loads(LATEST_RUN_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    stats = report.get("stats") or {}
+    run_id = f"latest:{stats.get('startTime', 'unknown')}"
+    out: List[Dict[str, Any]] = []
+    for file_suite in report.get("suites", []) or []:
+        file_name = Path(file_suite.get("file") or "").name
+        for spec in _latest_specs(file_suite):
+            for test in spec.get("tests", []) or []:
+                if test.get("status") != "unexpected":
+                    continue
+                results = test.get("results") or [{}]
+                last = results[-1] or {}
+                err = last.get("error") or (last.get("errors") or [{}])[0] or {}
+                case = {
+                    "caseId": _slug(file_name, spec.get("title", "")),
+                    "name": spec.get("title", ""),
+                    "status": "failed",
+                    "error": {"message": err.get("message", "")},
+                    "inputs": {},
+                    "errorHandling": [],
+                    "negative": False,
+                    "attachments": [],
+                }
+                out.append({"runId": run_id, "case": case})
     return out
 
 
@@ -200,7 +251,17 @@ def triage_failures(project_id: str = "local-sandbox") -> Dict[str, Any]:
                 "allowed": sorted(ALLOWED_PROJECTS)}
     cache = _cache()
     results, dirty = [], False
-    for entry in load_failed_cases(project_id):
+    entries = load_failed_cases(project_id) + load_latest_failed_cases(project_id)
+    seen = set()
+    unique_entries = []
+    for entry in entries:
+        case = entry["case"]
+        key = (case.get("caseId"), (case.get("error") or {}).get("message", "")[:200])
+        if key in seen:
+            continue
+        seen.add(key)
+        unique_entries.append(entry)
+    for entry in unique_entries:
         case = entry["case"]
         fp = fingerprint(case)
         if fp in cache and not _is_transient(cache[fp]):
