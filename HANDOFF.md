@@ -2,7 +2,14 @@
 
 ## Last Updated
 - **Date:** December 9, 2026
-- **Last Active Agent:** OpenCode (home-server p5f visibility/broadcast/FAB + UAT)
+- **Last Active Agent:** OpenCode (home-server UAT approved, security confirmed, promoted to main)
+
+## Home Server — UAT APPROVED, Security Confirmed, Dump Data Deleted, `p5f` Promoted to `main` (2026-12-10)
+
+- User approved UAT. **Security confirmation re-run on current `p5f` HEAD:** `go vet` clean; targeted security regression suite **26/26 PASS** (scrypt RFC/Node vectors, validation rules, gate/login, last-admin safeguard incl. override paths, disable/reset revocation, personal ACLs, thumbnail+Range, lockout, theme sheets, must-change app.js, move guards, fresh-connection lockout, XSS content headers, stream quota, view-others read-only, trash-on-storage + no storedPath leak, symlink escape, webp download gate, logout revocation + change-password throttle, Wi-Fi payload escaping + QR permissions, notes ACLs, link edit/visibility, roles migrations v2/v3); full `go test ./...` PASS (16.2s); linux/386 build verified (`GOARCH=386 GOOS=linux` via `go version -m`). Tracked-file sweep: 27 tracked `home-server` files, **no data/dist/secret files tracked, no private-key material** in the repo. Residual accepted risks unchanged: `-race` still unrun (no gcc on dev box), no on-Centrino runtime measurement yet, plain-HTTP LAN by design.
+- **Dump data deleted:** UAT server stopped (port 18080 verified down) and the entire UAT dump at `%TEMP%\home-uat` (7.5 MB: demo users/files/links/notes/broadcasts/logs/screenshots) removed; repo `test-results` debris removed; `reports/latest-run.json` untouched. Exam report PDF (`home-server/exam-report-2026-12-10.pdf`) and source screenshots outside the repo temp dirs are retained as records — delete `home-server/dist` binaries locally any time (gitignored).
+- **Branch promotion:** `p5f` force-pushed to `main` **replacing** origin/main's unrelated 3-commit history (user-confirmed choice). Previous main head for recovery: `c4c47a82b898c787bf16bb0b3ac5114875610c55` ("Improve test analytics dashboard"; ancestors `fba13aa`, `98a8759`) — those commits remain in the GitHub object store but are no longer on any branch tip. `p5f` branch is retained pointing at the same history.
+- Exact next step: **Centrino deployment** per `home-server/README.md` — Debian 12 i386 headless install (never upgrade past 12), `/srv/home` data partition, copy `dist/home-server-linux-386`, systemd unit, first admin via CLI, create family accounts in UI, verify cold-boot + phone/tablet access + `-race`/runtime sanity on target. Work from `main` (or `p5f`, same tip) going forward.
 
 ## Home Server p5f — Role Visibility, Broadcasts, Logo/Overview, Upload FAB (2026-12-10)
 
