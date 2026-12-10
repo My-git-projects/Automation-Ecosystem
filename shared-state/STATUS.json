@@ -205,95 +205,23 @@
     "next": "Sign in as admin in the browser opened by the launcher (gate live on port 3000), verify the phone LAN flow (device key then login); commit and push p4 when ready"
   },
   "lastRun": {
-    "updatedAt": "2026-11-29T13:57:30.368Z",
+    "updatedAt": "2026-12-10T19:12:55.118Z",
     "runs": [
       {
-        "runId": "run-20261129121552-bdl-fleet-management-chromium",
-        "projectId": "bdl-fleet-management",
-        "projectName": "BDL Fleet Management",
+        "runId": "run-20261210191246-unmapped-tests-chromium",
+        "projectId": "unmapped-tests",
+        "projectName": "Unmapped tests",
         "runner": "chromium",
         "platform": "Web",
-        "total": 8,
-        "passed": 5,
-        "failed": 0,
-        "skipped": 3,
-        "failures": []
-      },
-      {
-        "runId": "run-20261129121552-bdl-fleet-management-firefox",
-        "projectId": "bdl-fleet-management",
-        "projectName": "BDL Fleet Management",
-        "runner": "firefox",
-        "platform": "Web",
-        "total": 8,
-        "passed": 5,
-        "failed": 0,
-        "skipped": 3,
-        "failures": []
-      },
-      {
-        "runId": "run-20261129121552-bdl-fleet-management-webkit",
-        "projectId": "bdl-fleet-management",
-        "projectName": "BDL Fleet Management",
-        "runner": "webkit",
-        "platform": "Web",
-        "total": 8,
-        "passed": 5,
-        "failed": 0,
-        "skipped": 3,
-        "failures": []
-      },
-      {
-        "runId": "run-20261129121552-automation-ecosystem-chromium",
-        "projectId": "automation-ecosystem",
-        "projectName": "Automation Ecosystem",
-        "runner": "chromium",
-        "platform": "Web",
-        "total": 3,
-        "passed": 2,
+        "total": 1,
+        "passed": 0,
         "failed": 1,
         "skipped": 0,
         "failures": [
           {
-            "title": "web-functional\\smoke-check.spec.ts > example.com displays the Example Domain heading",
+            "title": "web-functional\\tmp-triage-uat.spec.ts > triaging: example.com heading (uat fixture)",
             "category": "Assertion Failure",
-            "message": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\n  - waiting for getByRole('hea"
-          }
-        ]
-      },
-      {
-        "runId": "run-20261129121552-automation-ecosystem-firefox",
-        "projectId": "automation-ecosystem",
-        "projectName": "Automation Ecosystem",
-        "runner": "firefox",
-        "platform": "Web",
-        "total": 3,
-        "passed": 2,
-        "failed": 1,
-        "skipped": 0,
-        "failures": [
-          {
-            "title": "web-functional\\smoke-check.spec.ts > example.com displays the Example Domain heading",
-            "category": "Assertion Failure",
-            "message": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Example Domain' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Example Domain' }) with timeout 5000ms\n  - waiting for getByRole('hea"
-          }
-        ]
-      },
-      {
-        "runId": "run-20261129121552-automation-ecosystem-webkit",
-        "projectId": "automation-ecosystem",
-        "projectName": "Automation Ecosystem",
-        "runner": "webkit",
-        "platform": "Web",
-        "total": 3,
-        "passed": 2,
-        "failed": 1,
-        "skipped": 0,
-        "failures": [
-          {
-            "title": "web-functional\\smoke-check.spec.ts > example.com displays the Example Domain heading",
-            "category": "Other Runtime Error",
-            "message": "Error: page.goto: SSL peer certificate or SSH remote key was not OK\nCall log:\n  - navigating to \"https://example.com/\", waiting until \"load\"\n"
+            "message": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Welcome to Example' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Welcome to Example' }) with timeout 5000ms\n  - waiting for getByR"
           }
         ]
       }

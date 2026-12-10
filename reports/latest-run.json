@@ -4,8 +4,8 @@
       "C:\\Program Files\\nodejs\\node.exe",
       "D:\\Automation-Ecosystem-clean\\node_modules\\@playwright\\test\\cli.js",
       "test",
-      "--list",
-      "--project=pulse-admin"
+      "tests/web-functional/tmp-triage-uat.spec.ts",
+      "--project=chromium"
     ],
     "configFile": "D:\\Automation-Ecosystem-clean\\playwright.config.ts",
     "rootDir": "D:/Automation-Ecosystem-clean/tests",
@@ -18,14 +18,18 @@
     "grep": {},
     "grepInvert": null,
     "maxFailures": 0,
-    "metadata": {},
+    "metadata": {
+      "actualWorkers": 1
+    },
     "preserveOutput": "always",
     "projects": [
       {
         "outputDir": "D:/Automation-Ecosystem-clean/test-results",
         "repeatEach": 1,
         "retries": 0,
-        "metadata": {},
+        "metadata": {
+          "actualWorkers": 1
+        },
         "id": "chromium",
         "name": "chromium",
         "testDir": "D:/Automation-Ecosystem-clean/tests",
@@ -43,7 +47,9 @@
         "outputDir": "D:/Automation-Ecosystem-clean/test-results",
         "repeatEach": 1,
         "retries": 0,
-        "metadata": {},
+        "metadata": {
+          "actualWorkers": 1
+        },
         "id": "firefox",
         "name": "firefox",
         "testDir": "D:/Automation-Ecosystem-clean/tests",
@@ -61,7 +67,9 @@
         "outputDir": "D:/Automation-Ecosystem-clean/test-results",
         "repeatEach": 1,
         "retries": 0,
-        "metadata": {},
+        "metadata": {
+          "actualWorkers": 1
+        },
         "id": "webkit",
         "name": "webkit",
         "testDir": "D:/Automation-Ecosystem-clean/tests",
@@ -79,7 +87,9 @@
         "outputDir": "D:/Automation-Ecosystem-clean/test-results",
         "repeatEach": 1,
         "retries": 0,
-        "metadata": {},
+        "metadata": {
+          "actualWorkers": 1
+        },
         "id": "pulse-admin",
         "name": "pulse-admin",
         "testDir": "D:/Automation-Ecosystem-clean/tests",
@@ -93,7 +103,9 @@
         "outputDir": "D:/Automation-Ecosystem-clean/test-results",
         "repeatEach": 1,
         "retries": 0,
-        "metadata": {},
+        "metadata": {
+          "actualWorkers": 1
+        },
         "id": "bdl-fleet-management",
         "name": "bdl-fleet-management",
         "testDir": "D:/Automation-Ecosystem-clean/tests",
@@ -107,7 +119,9 @@
         "outputDir": "D:/Automation-Ecosystem-clean/test-results",
         "repeatEach": 1,
         "retries": 0,
-        "metadata": {},
+        "metadata": {
+          "actualWorkers": 1
+        },
         "id": "android-usb",
         "name": "android-usb",
         "testDir": "D:/Automation-Ecosystem-clean/tests",
@@ -121,7 +135,9 @@
         "outputDir": "D:/Automation-Ecosystem-clean/test-results",
         "repeatEach": 1,
         "retries": 0,
-        "metadata": {},
+        "metadata": {
+          "actualWorkers": 1
+        },
         "id": "e2e-sync",
         "name": "e2e-sync",
         "testDir": "D:/Automation-Ecosystem-clean/tests",
@@ -139,12 +155,18 @@
         "outputDir": "D:\\Automation-Ecosystem-clean\\test-results",
         "repeatEach": 1,
         "retries": 0,
-        "metadata": {},
-        "name": "pulse-admin",
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "chromium",
         "testDir": "D:\\Automation-Ecosystem-clean\\tests",
         "snapshotDir": "D:\\Automation-Ecosystem-clean\\tests",
-        "testIgnore": [],
-        "testMatch": "**/projects/pulse-admin-press2india/**/*.spec.ts",
+        "testIgnore": [
+          "**/android-functional/**",
+          "**/e2e-cross-platform/**",
+          "**/projects/**"
+        ],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
         "timeout": 30000,
         "use": {
           "trace": "on-first-retry",
@@ -165,7 +187,7 @@
         },
         "dependencies": [],
         "ignoreSnapshots": false,
-        "__projectId": "pulse-admin"
+        "__projectId": "chromium"
       }
     ],
     "quiet": false,
@@ -199,1397 +221,90 @@
   },
   "suites": [
     {
-      "title": "projects\\pulse-admin-press2india\\modules\\orders\\order-create.spec.ts",
-      "file": "projects/pulse-admin-press2india/modules/orders/order-create.spec.ts",
+      "title": "web-functional\\tmp-triage-uat.spec.ts",
+      "file": "web-functional/tmp-triage-uat.spec.ts",
       "column": 0,
       "line": 0,
       "specs": [
         {
-          "title": "ORD-001 create a walk-in order",
-          "ok": true,
+          "title": "triaging: example.com heading (uat fixture)",
+          "ok": false,
           "tags": [],
           "tests": [
             {
               "timeout": 30000,
               "annotations": [],
               "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 5285,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'Welcome to Example' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'Welcome to Example' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'Welcome to Example' })\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'Welcome to Example' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'Welcome to Example' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'Welcome to Example' })\u001b[22m\n\n    at D:\\Automation-Ecosystem-clean\\tests\\web-functional\\tmp-triage-uat.spec.ts:8:75",
+                    "location": {
+                      "file": "D:\\Automation-Ecosystem-clean\\tests\\web-functional\\tmp-triage-uat.spec.ts",
+                      "column": 75,
+                      "line": 8
+                    },
+                    "snippet": " \u001b[90m  6 |\u001b[39m test(\u001b[32m'triaging: example.com heading (uat fixture)'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({ page }) \u001b[33m=>\u001b[39m {\n \u001b[90m  7 |\u001b[39m   \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgoto(\u001b[32m'https://example.com'\u001b[39m)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  8 |\u001b[39m   \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'heading'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Welcome to Example'\u001b[39m }))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                           \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m  9 |\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 10 |\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "D:\\Automation-Ecosystem-clean\\tests\\web-functional\\tmp-triage-uat.spec.ts",
+                        "column": 75,
+                        "line": 8
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'Welcome to Example' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'Welcome to Example' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'Welcome to Example' })\u001b[22m\n\n\n   6 | test('triaging: example.com heading (uat fixture)', async ({ page }) => {\n   7 |   await page.goto('https://example.com');\n>  8 |   await expect(page.getByRole('heading', { name: 'Welcome to Example' })).toBeVisible();\n     |                                                                           ^\n   9 | });\n  10 |\n    at D:\\Automation-Ecosystem-clean\\tests\\web-functional\\tmp-triage-uat.spec.ts:8:75"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-10T19:12:46.760Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "D:\\Automation-Ecosystem-clean\\test-results\\web-functional-tmp-triage--9e026-le-com-heading-uat-fixture--chromium\\test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "D:\\Automation-Ecosystem-clean\\test-results\\web-functional-tmp-triage--9e026-le-com-heading-uat-fixture--chromium\\error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "D:\\Automation-Ecosystem-clean\\tests\\web-functional\\tmp-triage-uat.spec.ts",
+                    "column": 75,
+                    "line": 8
+                  }
+                }
+              ],
+              "status": "unexpected"
             }
           ],
-          "id": "ad4b9c76083b9402377d-e276f6c5526ba209969d",
-          "file": "projects/pulse-admin-press2india/modules/orders/order-create.spec.ts",
-          "line": 5,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\modules\\orders\\order-handover.spec.ts",
-      "file": "projects/pulse-admin-press2india/modules/orders/order-handover.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "ORD-HANDOVER hand a paid, ready order to the customer",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "53f6878c06d9584df31b-7bd23fe19bfdb80d2812",
-          "file": "projects/pulse-admin-press2india/modules/orders/order-handover.spec.ts",
-          "line": 5,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\modules\\orders\\order-inspection.spec.ts",
-      "file": "projects/pulse-admin-press2india/modules/orders/order-inspection.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "ORD-003 inspect every garment of a new order",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "3d69fd4d2879bf90fd25-46743d43abd983375d8e",
-          "file": "projects/pulse-admin-press2india/modules/orders/order-inspection.spec.ts",
-          "line": 5,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\modules\\orders\\order-processing.spec.ts",
-      "file": "projects/pulse-admin-press2india/modules/orders/order-processing.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "ORD-005 process every garment to ready (scan each tag)",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "2dfd25859c235deb1053-0ffa447fa76320d9c4f6",
-          "file": "projects/pulse-admin-press2india/modules/orders/order-processing.spec.ts",
-          "line": 5,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\modules\\orders\\order-split.spec.ts",
-      "file": "projects/pulse-admin-press2india/modules/orders/order-split.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "ORD-006 split one garment into a sub-order",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "f9141587f0af66da32b0-1ab5bb77aea85516f223",
-          "file": "projects/pulse-admin-press2india/modules/orders/order-split.spec.ts",
-          "line": 5,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\modules\\payments\\payment-modes.spec.ts",
-      "file": "projects/pulse-admin-press2india/modules/payments/payment-modes.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "INV-001-CASH pay the full invoice by cash",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "6c1ed797643edb3ffb06-b09929f3fe9c85e10391",
-          "file": "projects/pulse-admin-press2india/modules/payments/payment-modes.spec.ts",
+          "id": "a981a199e9d50f492ff0-4014080d05ab76192cb8",
+          "file": "web-functional/tmp-triage-uat.spec.ts",
           "line": 6,
-          "column": 3
-        },
-        {
-          "title": "INV-001-UPI pay the full invoice by upi",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "6c1ed797643edb3ffb06-30f68d878ad3d4092701",
-          "file": "projects/pulse-admin-press2india/modules/payments/payment-modes.spec.ts",
-          "line": 6,
-          "column": 3
-        },
-        {
-          "title": "INV-001-CARD pay the full invoice by card",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "6c1ed797643edb3ffb06-2f0c7b510f2c059876dd",
-          "file": "projects/pulse-admin-press2india/modules/payments/payment-modes.spec.ts",
-          "line": 6,
-          "column": 3
-        },
-        {
-          "title": "INV-001-WALLET pay the full invoice from the wallet (top-up first if needed)",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "6c1ed797643edb3ffb06-c68ee69293f99f3eca2e",
-          "file": "projects/pulse-admin-press2india/modules/payments/payment-modes.spec.ts",
-          "line": 14,
           "column": 1
-        },
-        {
-          "title": "INV-002-PARTIAL pay half by UPI, the rest in cash",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "6c1ed797643edb3ffb06-521752660061ce5d08d8",
-          "file": "projects/pulse-admin-press2india/modules/payments/payment-modes.spec.ts",
-          "line": 24,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\modules\\petty-cash\\petty-cash-register.spec.ts",
-      "file": "projects/pulse-admin-press2india/modules/petty-cash/petty-cash-register.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "FIN-001-PETTY-ENTRY add a petty cash register entry",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "4332e32a6030324bf007-2ef5c79b065fdae8be2d",
-          "file": "projects/pulse-admin-press2india/modules/petty-cash/petty-cash-register.spec.ts",
-          "line": 5,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\modules\\returns\\return-item.spec.ts",
-      "file": "projects/pulse-admin-press2india/modules/returns/return-item.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "ORD-RETURN-REQUEST raise a return request for one garment",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "c890c160beb0507ac926-caf0ff5dae9b84c881d1",
-          "file": "projects/pulse-admin-press2india/modules/returns/return-item.spec.ts",
-          "line": 5,
-          "column": 1
-        },
-        {
-          "title": "ORD-RETURN-APPROVED raise and approve a return request",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "c890c160beb0507ac926-c124a0587e10b2c32bfc",
-          "file": "projects/pulse-admin-press2india/modules/returns/return-item.spec.ts",
-          "line": 12,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\modules\\returns\\sales-return.spec.ts",
-      "file": "projects/pulse-admin-press2india/modules/returns/sales-return.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "ORD-SALES-RETURN return one item of a delivered order, refund to wallet",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "4198d158445f96ef9624-15ec44f8724e36343340",
-          "file": "projects/pulse-admin-press2india/modules/returns/sales-return.spec.ts",
-          "line": 5,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\modules\\shift\\shift-open.spec.ts",
-      "file": "projects/pulse-admin-press2india/modules/shift/shift-open.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "SHIFT-OPEN store has an open shift (opens one if needed)",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "4b5f2f2565f210ca92c6-29083711a80090618061",
-          "file": "projects/pulse-admin-press2india/modules/shift/shift-open.spec.ts",
-          "line": 5,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\modules\\wallet\\wallet-topup.spec.ts",
-      "file": "projects/pulse-admin-press2india/modules/wallet/wallet-topup.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "CUS-002-TOPUP-CASH top up the customer wallet by cash",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "9bdccb8641b5650b69be-7192743125f318d53556",
-          "file": "projects/pulse-admin-press2india/modules/wallet/wallet-topup.spec.ts",
-          "line": 6,
-          "column": 3
-        },
-        {
-          "title": "CUS-002-TOPUP-UPI top up the customer wallet by upi",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "9bdccb8641b5650b69be-ba02de16cb87fa386c2e",
-          "file": "projects/pulse-admin-press2india/modules/wallet/wallet-topup.spec.ts",
-          "line": 6,
-          "column": 3
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\scenarios\\S01-walkin-cash.spec.ts",
-      "file": "projects/pulse-admin-press2india/scenarios/S01-walkin-cash.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "S01 Walk-in order, full cash payment, handover",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [
-                {
-                  "type": "serial",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\scenarios\\S01-walkin-cash.spec.ts",
-                    "line": 0,
-                    "column": 0
-                  }
-                }
-              ],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "3e2c568f700eeb15dd5e-246ec601c5bdd3175bb6",
-          "file": "projects/pulse-admin-press2india/scenarios/S01-walkin-cash.spec.ts",
-          "line": 10,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\scenarios\\S02-wallet-topup-pay.spec.ts",
-      "file": "projects/pulse-admin-press2india/scenarios/S02-wallet-topup-pay.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "S02 Wallet top-up, then pay the order from the wallet",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [
-                {
-                  "type": "serial",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\scenarios\\S02-wallet-topup-pay.spec.ts",
-                    "line": 0,
-                    "column": 0
-                  }
-                }
-              ],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "347e04f7a261f0c3739f-850a26f90fbc49f57a9a",
-          "file": "projects/pulse-admin-press2india/scenarios/S02-wallet-topup-pay.spec.ts",
-          "line": 10,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\scenarios\\S03-split-two-payments.spec.ts",
-      "file": "projects/pulse-admin-press2india/scenarios/S03-split-two-payments.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "S03 Split order: parent paid by UPI, sub-order by card, both handed over",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [
-                {
-                  "type": "serial",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\scenarios\\S03-split-two-payments.spec.ts",
-                    "line": 0,
-                    "column": 0
-                  }
-                }
-              ],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "23baf2adc3ac17a28b00-99bdf7c8d08703f7d6a5",
-          "file": "projects/pulse-admin-press2india/scenarios/S03-split-two-payments.spec.ts",
-          "line": 10,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\scenarios\\S04-partial-upi-cash.spec.ts",
-      "file": "projects/pulse-admin-press2india/scenarios/S04-partial-upi-cash.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "S04 Partial payment by UPI, balance in cash, handover",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [
-                {
-                  "type": "serial",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\scenarios\\S04-partial-upi-cash.spec.ts",
-                    "line": 0,
-                    "column": 0
-                  }
-                }
-              ],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "aac2874d7e2a2bec7cb9-2ff9edc9ea478cce5bc9",
-          "file": "projects/pulse-admin-press2india/scenarios/S04-partial-upi-cash.spec.ts",
-          "line": 10,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\scenarios\\S05-delivered-sales-return.spec.ts",
-      "file": "projects/pulse-admin-press2india/scenarios/S05-delivered-sales-return.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "S05 Delivered order, then sales return refunded to the wallet",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [
-                {
-                  "type": "serial",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\scenarios\\S05-delivered-sales-return.spec.ts",
-                    "line": 0,
-                    "column": 0
-                  }
-                }
-              ],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "9091390360850173489d-ecf7063906d39759890d",
-          "file": "projects/pulse-admin-press2india/scenarios/S05-delivered-sales-return.spec.ts",
-          "line": 10,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\scenarios\\S06-return-item-approved.spec.ts",
-      "file": "projects/pulse-admin-press2india/scenarios/S06-return-item-approved.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "S06 Return one item during inspection (approved); the rest is processed, paid and handed over",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [
-                {
-                  "type": "serial",
-                  "location": {
-                    "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\scenarios\\S06-return-item-approved.spec.ts",
-                    "line": 0,
-                    "column": 0
-                  }
-                }
-              ],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "3947afb6ea96f18751d5-b6139aa3c58efa4a1f84",
-          "file": "projects/pulse-admin-press2india/scenarios/S06-return-item-approved.spec.ts",
-          "line": 10,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\scenarios\\S07-ui-10-items-upi.spec.ts",
-      "file": "projects/pulse-admin-press2india/scenarios/S07-ui-10-items-upi.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "S07 One customer, 10 items: inspect, process, pay by UPI, hand over, log out",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 30000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "pulse-admin",
-              "projectName": "pulse-admin",
-              "results": [],
-              "status": "skipped"
-            }
-          ],
-          "id": "6f2fd20cf51021c10b53-833aa0d8b46d9ebc0b5b",
-          "file": "projects/pulse-admin-press2india/scenarios/S07-ui-10-items-upi.spec.ts",
-          "line": 23,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\web-functional\\pulse-auth.spec.ts",
-      "file": "projects/pulse-admin-press2india/web-functional/pulse-auth.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [],
-      "suites": [
-        {
-          "title": "Pulse Admin - authentication",
-          "file": "projects/pulse-admin-press2india/web-functional/pulse-auth.spec.ts",
-          "line": 11,
-          "column": 6,
-          "specs": [
-            {
-              "title": "AUTH-01 UI login with valid staging account lands outside /auth",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "863a8a456f788583bd35-14337447867426be524c",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-auth.spec.ts",
-              "line": 12,
-              "column": 3
-            },
-            {
-              "title": "AUTH-02 UI login with wrong password shows the server error and stays on login",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "863a8a456f788583bd35-d80996c37945c20d3630",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-auth.spec.ts",
-              "line": 32,
-              "column": 3
-            },
-            {
-              "title": "AUTH-03 UI login with empty email and password shows validation and sends no login request",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "863a8a456f788583bd35-caf78f3b27c23583944f",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-auth.spec.ts",
-              "line": 62,
-              "column": 5
-            },
-            {
-              "title": "AUTH-04 UI login with malformed email shows validation and sends no login request",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "863a8a456f788583bd35-ff5154b300a3e9031b06",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-auth.spec.ts",
-              "line": 62,
-              "column": 5
-            },
-            {
-              "title": "AUTH-07 UI login with password shorter than 6 characters shows validation and sends no login request",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "863a8a456f788583bd35-af15dc26caf93dc5b38a",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-auth.spec.ts",
-              "line": 62,
-              "column": 5
-            },
-            {
-              "title": "AUTH-05 API rejects protected calls without a token",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "863a8a456f788583bd35-7551c72cbc02df1e038a",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-auth.spec.ts",
-              "line": 87,
-              "column": 3
-            },
-            {
-              "title": "AUTH-06 API rejects a tampered token",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "863a8a456f788583bd35-e76786e539263a359ca3",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-auth.spec.ts",
-              "line": 98,
-              "column": 3
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\web-functional\\pulse-order-lifecycle.spec.ts",
-      "file": "projects/pulse-admin-press2india/web-functional/pulse-order-lifecycle.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [],
-      "suites": [
-        {
-          "title": "Pulse Admin - ticket lifecycle (create, inspect, process, scan, invoice + cash, handover)",
-          "file": "projects/pulse-admin-press2india/web-functional/pulse-order-lifecycle.spec.ts",
-          "line": 35,
-          "column": 6,
-          "specs": [
-            {
-              "title": "ORD-E2E ticket goes from creation to handover",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-order-lifecycle.spec.ts",
-                        "line": 35,
-                        "column": 6
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "bc2c9bdecf904ea0c20e-9513f9c671fb53d10808",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-order-lifecycle.spec.ts",
-              "line": 38,
-              "column": 3
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\web-functional\\pulse-order-negative.spec.ts",
-      "file": "projects/pulse-admin-press2india/web-functional/pulse-order-negative.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [],
-      "suites": [
-        {
-          "title": "Pulse Admin - negative and error handling",
-          "file": "projects/pulse-admin-press2india/web-functional/pulse-order-negative.spec.ts",
-          "line": 22,
-          "column": 6,
-          "specs": [
-            {
-              "title": "NEG-01 Scanning an unknown GT id is rejected",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "1e96522916397a61b356-c448af9eeb7cd2ce38f0",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-order-negative.spec.ts",
-              "line": 23,
-              "column": 3
-            },
-            {
-              "title": "NEG-02 Fast-track ready is refused for a garment that skipped inspection/processing",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "1e96522916397a61b356-08f67077921f0569124a",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-order-negative.spec.ts",
-              "line": 38,
-              "column": 3
-            },
-            {
-              "title": "NEG-03 Invoice and credit note are not available on a fresh ticket",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "1e96522916397a61b356-3ec31c8a4d59279eaedc",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-order-negative.spec.ts",
-              "line": 52,
-              "column": 3
-            },
-            {
-              "title": "NEG-04 Handing over the same ticket twice is rejected",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "1e96522916397a61b356-4305b54f7020b4ceab0b",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-order-negative.spec.ts",
-              "line": 66,
-              "column": 3
-            },
-            {
-              "title": "NEG-07 Handover is refused while the ticket is unpaid",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "1e96522916397a61b356-860c53713a3bcc76744a",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-order-negative.spec.ts",
-              "line": 88,
-              "column": 3
-            },
-            {
-              "title": "NEG-05 Ticket creation with a non-existent customer is rejected",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "1e96522916397a61b356-7d9850243612983d97da",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-order-negative.spec.ts",
-              "line": 110,
-              "column": 3
-            },
-            {
-              "title": "NEG-06 Ticket creation with zero quantity is rejected",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "1e96522916397a61b356-75b21f8a1f3462ae3d9c",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-order-negative.spec.ts",
-              "line": 125,
-              "column": 3
-            },
-            {
-              "title": "DEF-01 Tickets created at the same moment all succeed (challan number regression)",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "1e96522916397a61b356-23c85286205ffc517fa9",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-order-negative.spec.ts",
-              "line": 142,
-              "column": 3
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\web-functional\\pulse-shift-close-open.spec.ts",
-      "file": "projects/pulse-admin-press2india/web-functional/pulse-shift-close-open.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [],
-      "suites": [
-        {
-          "title": "Pulse Admin - shift close and open (opt-in)",
-          "file": "projects/pulse-admin-press2india/web-functional/pulse-shift-close-open.spec.ts",
-          "line": 88,
-          "column": 6,
-          "specs": [
-            {
-              "title": "SHIFT-01 Close the open shift (if prompted) and open the next one",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-shift-close-open.spec.ts",
-                        "line": 88,
-                        "column": 6
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Set PULSE_ENABLE_SHIFT_TESTS=true to close/open a real staging shift.",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-shift-close-open.spec.ts",
-                        "line": 89,
-                        "column": 8
-                      }
-                    },
-                    {
-                      "type": "case-id",
-                      "description": "SHIFT-01",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-shift-close-open.spec.ts",
-                        "line": 92,
-                        "column": 3
-                      }
-                    }
-                  ],
-                  "expectedStatus": "skipped",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "b09b20ec6080285f8588-8b8eede26c083e4b610d",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-shift-close-open.spec.ts",
-              "line": 92,
-              "column": 3
-            },
-            {
-              "title": "SHIFT-NEG-01 Opening a second shift while one is open is rejected",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-shift-close-open.spec.ts",
-                        "line": 88,
-                        "column": 6
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Set PULSE_ENABLE_SHIFT_TESTS=true to close/open a real staging shift.",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-shift-close-open.spec.ts",
-                        "line": 89,
-                        "column": 8
-                      }
-                    },
-                    {
-                      "type": "case-id",
-                      "description": "SHIFT-NEG-01",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-shift-close-open.spec.ts",
-                        "line": 147,
-                        "column": 3
-                      }
-                    }
-                  ],
-                  "expectedStatus": "skipped",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "b09b20ec6080285f8588-57b16a7780f55a0854d7",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-shift-close-open.spec.ts",
-              "line": 147,
-              "column": 3
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\web-functional\\pulse-ui-order-flow.spec.ts",
-      "file": "projects/pulse-admin-press2india/web-functional/pulse-ui-order-flow.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [],
-      "suites": [
-        {
-          "title": "Pulse Admin UI - paid order, create to handover (unattended)",
-          "file": "projects/pulse-admin-press2india/web-functional/pulse-ui-order-flow.spec.ts",
-          "line": 42,
-          "column": 6,
-          "specs": [
-            {
-              "title": "UI-ORD-A paid order through the UI",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-ui-order-flow.spec.ts",
-                        "line": 42,
-                        "column": 6
-                      }
-                    }
-                  ],
-                  "expectedStatus": "passed",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "a5f9480b9144774bf1b4-4c647db1f6af9c6567a2",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-ui-order-flow.spec.ts",
-              "line": 45,
-              "column": 3
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "title": "projects\\pulse-admin-press2india\\web-functional\\pulse-wallet-topup.spec.ts",
-      "file": "projects/pulse-admin-press2india/web-functional/pulse-wallet-topup.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [],
-      "suites": [
-        {
-          "title": "Pressto wallet top-up (WALL-TOP-01)",
-          "file": "projects/pulse-admin-press2india/web-functional/pulse-wallet-topup.spec.ts",
-          "line": 91,
-          "column": 6,
-          "specs": [
-            {
-              "title": "WALL-TOP-01 top up the baseline customer by cash",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-wallet-topup.spec.ts",
-                        "line": 91,
-                        "column": 6
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Wallet top-ups create financial ledger entries. Set PULSE_ENABLE_WALLET_TOPUP_TESTS=true to run against approved test data.",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-wallet-topup.spec.ts",
-                        "line": 92,
-                        "column": 8
-                      }
-                    }
-                  ],
-                  "expectedStatus": "skipped",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "d60a8eecc1be10293409-ef0a8f9ff3cff47fdb58",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-wallet-topup.spec.ts",
-              "line": 96,
-              "column": 5
-            },
-            {
-              "title": "WALL-TOP-01 top up the baseline customer by upi",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-wallet-topup.spec.ts",
-                        "line": 91,
-                        "column": 6
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Wallet top-ups create financial ledger entries. Set PULSE_ENABLE_WALLET_TOPUP_TESTS=true to run against approved test data.",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-wallet-topup.spec.ts",
-                        "line": 92,
-                        "column": 8
-                      }
-                    }
-                  ],
-                  "expectedStatus": "skipped",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "d60a8eecc1be10293409-f14d2412ce17bfeb0e71",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-wallet-topup.spec.ts",
-              "line": 96,
-              "column": 5
-            },
-            {
-              "title": "WALL-TOP-01 top up the baseline customer by card",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-wallet-topup.spec.ts",
-                        "line": 91,
-                        "column": 6
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Wallet top-ups create financial ledger entries. Set PULSE_ENABLE_WALLET_TOPUP_TESTS=true to run against approved test data.",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-wallet-topup.spec.ts",
-                        "line": 92,
-                        "column": 8
-                      }
-                    }
-                  ],
-                  "expectedStatus": "skipped",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "d60a8eecc1be10293409-a77b6fe1e02972f89e19",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-wallet-topup.spec.ts",
-              "line": 96,
-              "column": 5
-            },
-            {
-              "title": "WALL-TOP-01 top up the baseline customer by net_banking",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 30000,
-                  "annotations": [
-                    {
-                      "type": "serial",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-wallet-topup.spec.ts",
-                        "line": 91,
-                        "column": 6
-                      }
-                    },
-                    {
-                      "type": "skip",
-                      "description": "Wallet top-ups create financial ledger entries. Set PULSE_ENABLE_WALLET_TOPUP_TESTS=true to run against approved test data.",
-                      "location": {
-                        "file": "D:\\Automation-Ecosystem-clean\\tests\\projects\\pulse-admin-press2india\\web-functional\\pulse-wallet-topup.spec.ts",
-                        "line": 92,
-                        "column": 8
-                      }
-                    }
-                  ],
-                  "expectedStatus": "skipped",
-                  "projectId": "pulse-admin",
-                  "projectName": "pulse-admin",
-                  "results": [],
-                  "status": "skipped"
-                }
-              ],
-              "id": "d60a8eecc1be10293409-9f172a4a63ca44af589d",
-              "file": "projects/pulse-admin-press2india/web-functional/pulse-wallet-topup.spec.ts",
-              "line": 96,
-              "column": 5
-            }
-          ]
         }
       ]
     }
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-09T07:26:40.790Z",
-    "duration": 2038.3640000000005,
+    "startTime": "2026-12-10T19:12:46.099Z",
+    "duration": 6224.907,
     "expected": 0,
-    "skipped": 47,
-    "unexpected": 0,
+    "skipped": 0,
+    "unexpected": 1,
     "flaky": 0
   }
 }

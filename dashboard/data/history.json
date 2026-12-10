@@ -1117,5 +1117,395 @@
         "stack": "Error: page.goto: SSL peer certificate or SSH remote key was not OK\nCall log:\n  - navigating to \"https://example.com/\", waiting until \"load\"\n\n    at D:\\Automation-Ecosystem\\tests\\web-functional\\smoke-check.spec.ts:4:14"
       }
     ]
+  },
+  {
+    "runId": "run-20261210191225-unmapped-tests-chromium",
+    "timestamp": "2026-12-10T19:12:25.097Z",
+    "projectId": "unmapped-tests",
+    "projectName": "Unmapped tests",
+    "runner": "chromium",
+    "platform": "Web",
+    "iteration": 1,
+    "iterationLabel": "Run 1",
+    "sample": false,
+    "total": 10,
+    "passed": 1,
+    "failed": 0,
+    "skipped": 9,
+    "durationMs": 4536,
+    "tests": [
+      {
+        "suite": "web-functional/home-server.spec.ts",
+        "title": "web-functional\\home-server.spec.ts > Home Server portal > sign-in reaches the portal with the Ecosystem tile",
+        "runner": "chromium",
+        "status": "review",
+        "durationMs": 0,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 0,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "home server",
+        "testType": "functional",
+        "method": "Playwright UI / API assertions",
+        "dataUsed": "Not recorded in the test report",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "web-functional/home-server.spec.ts",
+        "title": "web-functional\\home-server.spec.ts > Home Server portal > files: create folder and upload a small file",
+        "runner": "chromium",
+        "status": "review",
+        "durationMs": 0,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 0,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "home server",
+        "testType": "functional",
+        "method": "Playwright UI / API assertions",
+        "dataUsed": "Not recorded in the test report",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "web-functional/home-server.spec.ts",
+        "title": "web-functional\\home-server.spec.ts > Home Server portal > admin: create a viewer user from the UI",
+        "runner": "chromium",
+        "status": "review",
+        "durationMs": 0,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 0,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "home server",
+        "testType": "functional",
+        "method": "Playwright UI / API assertions",
+        "dataUsed": "Not recorded in the test report",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "web-functional/home-server.spec.ts",
+        "title": "web-functional\\home-server.spec.ts > Home Server portal > must-change user can sign in and change password in the browser (exam F-01)",
+        "runner": "chromium",
+        "status": "review",
+        "durationMs": 0,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 0,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "home server",
+        "testType": "functional",
+        "method": "Playwright UI / API assertions",
+        "dataUsed": "Not recorded in the test report",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "web-functional/home-server.spec.ts",
+        "title": "web-functional\\home-server.spec.ts > Home Server portal > portal quick-upload drops a file straight into Photos",
+        "runner": "chromium",
+        "status": "review",
+        "durationMs": 0,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 0,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "home server",
+        "testType": "functional",
+        "method": "Playwright UI / API assertions",
+        "dataUsed": "Not recorded in the test report",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "web-functional/home-server.spec.ts",
+        "title": "web-functional\\home-server.spec.ts > Home Server portal > admin can add and then edit a portal link",
+        "runner": "chromium",
+        "status": "review",
+        "durationMs": 0,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 0,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "home server",
+        "testType": "functional",
+        "method": "Playwright UI / API assertions",
+        "dataUsed": "Not recorded in the test report",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "web-functional/home-server.spec.ts",
+        "title": "web-functional\\home-server.spec.ts > Home Server portal > admin Wi-Fi QR card renders after saving settings; notepad note flows",
+        "runner": "chromium",
+        "status": "review",
+        "durationMs": 0,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 0,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "home server",
+        "testType": "functional",
+        "method": "Playwright UI / API assertions",
+        "dataUsed": "Not recorded in the test report",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "web-functional/home-server.spec.ts",
+        "title": "web-functional\\home-server.spec.ts > Home Server portal > viewer chrome is restricted and broadcast reaches the bell",
+        "runner": "chromium",
+        "status": "review",
+        "durationMs": 0,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 0,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "home server",
+        "testType": "functional",
+        "method": "Playwright UI / API assertions",
+        "dataUsed": "Not recorded in the test report",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "web-functional/home-server.spec.ts",
+        "title": "web-functional\\home-server.spec.ts > Home Server portal > mobile bottom nav replaces the top tabs",
+        "runner": "chromium",
+        "status": "review",
+        "durationMs": 0,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "review",
+            "durationMs": 0,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "home server",
+        "testType": "functional",
+        "method": "Playwright UI / API assertions",
+        "dataUsed": "Not recorded in the test report",
+        "raisedConcerns": [
+          {
+            "title": "Outcome needs review",
+            "detail": "Skipped or inconclusive; this case was not verified.",
+            "kind": "review"
+          }
+        ],
+        "reviewReason": "Skipped or inconclusive; outcome needs review."
+      },
+      {
+        "suite": "web-functional/sample-heal-target.spec.ts",
+        "title": "web-functional\\sample-heal-target.spec.ts > sample heal target: example.com heading",
+        "runner": "chromium",
+        "status": "passed",
+        "durationMs": 4536,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 4536,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "sample heal target",
+        "testType": "functional",
+        "method": "Playwright UI / API assertions",
+        "dataUsed": "Not recorded in the test report",
+        "raisedConcerns": []
+      }
+    ]
+  },
+  {
+    "runId": "run-20261210191225-automation-ecosystem-chromium",
+    "timestamp": "2026-12-10T19:12:25.097Z",
+    "projectId": "automation-ecosystem",
+    "projectName": "Automation Ecosystem",
+    "runner": "chromium",
+    "platform": "Web",
+    "iteration": 2,
+    "iterationLabel": "Run 2",
+    "sample": false,
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 4539,
+    "tests": [
+      {
+        "suite": "web-functional/smoke-check.spec.ts",
+        "title": "web-functional\\smoke-check.spec.ts > example.com uses the Example Domain title",
+        "runner": "chromium",
+        "status": "passed",
+        "durationMs": 4539,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "passed",
+            "durationMs": 4539,
+            "errorCategory": "",
+            "errorMessage": ""
+          }
+        ],
+        "module": "Web availability",
+        "testType": "functional",
+        "method": "Navigate to the public page and assert its primary heading",
+        "dataUsed": "Public URL: https://example.com. No customer data.",
+        "raisedConcerns": []
+      }
+    ]
+  },
+  {
+    "runId": "run-20261210191246-unmapped-tests-chromium",
+    "timestamp": "2026-12-10T19:12:46.099Z",
+    "projectId": "unmapped-tests",
+    "projectName": "Unmapped tests",
+    "runner": "chromium",
+    "platform": "Web",
+    "iteration": 2,
+    "iterationLabel": "Run 2",
+    "sample": false,
+    "total": 1,
+    "passed": 0,
+    "failed": 1,
+    "skipped": 0,
+    "durationMs": 5285,
+    "tests": [
+      {
+        "suite": "web-functional/tmp-triage-uat.spec.ts",
+        "title": "web-functional\\tmp-triage-uat.spec.ts > triaging: example.com heading (uat fixture)",
+        "runner": "chromium",
+        "status": "failed",
+        "durationMs": 5285,
+        "attempts": [
+          {
+            "number": 1,
+            "label": "Initial",
+            "status": "failed",
+            "durationMs": 5285,
+            "errorCategory": "Assertion Failure",
+            "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Welcome to Example' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Welcome to Example' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Welcome to Example' })\n"
+          }
+        ],
+        "module": "tmp triage uat",
+        "testType": "functional",
+        "method": "Playwright UI / API assertions",
+        "dataUsed": "Not recorded in the test report",
+        "raisedConcerns": [
+          {
+            "title": "Assertion Failure",
+            "detail": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Welcome to Example' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Welcome to Example' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Welcome to Example' })\n",
+            "kind": "failed"
+          }
+        ],
+        "errorCategory": "Assertion Failure",
+        "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Welcome to Example' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Welcome to Example' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Welcome to Example' })\n",
+        "stack": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Welcome to Example' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('heading', { name: 'Welcome to Example' }) with timeout 5000ms\n  - waiting for getByRole('heading', { name: 'Welcome to Example' })\n\n    at D:\\Automation-Ecosystem-clean\\tests\\web-functional\\tmp-triage-uat.spec.ts:8:75"
+      }
+    ]
   }
 ]
