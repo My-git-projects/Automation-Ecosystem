@@ -24,6 +24,8 @@ OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 MODEL = os.environ.get("TRIAGE_MODEL", "qwen-debug:latest")
 TEMPLATE_VERSION = "triage-v1"
 ALLOWED_PROJECTS = {"local-sandbox"}  # slice 1 scope; widen later with sanitized runs
+HEAL_MODEL = os.environ.get("HEAL_MODEL", "qwen-coder:latest")
+TESTS_DIR = ROOT / "tests"
 
 _SECRET_RE = re.compile(r"(?i)(bearer\s+\S+|(password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+)")
 _PHONE_RE = re.compile(r"\+?\d[\d\s-]{7,}\d")
@@ -146,3 +148,70 @@ def triage_failures(project_id: str = "local-sandbox") -> Dict[str, Any]:
         _save_cache(cache)
     return {"ok": True, "project": project_id, "model": MODEL,
             "templateVersion": TEMPLATE_VERSION, "failedCases": results}
+
+
+def _test_file(relpath: str) -> Optional[Path]:
+    """Resolve a path strictly inside tests/, or None."""
+    p = (TESTS_DIR / relpath).resolve()
+    try:
+        p.relative_to(TESTS_DIR.resolve())
+    except ValueError:
+        return None
+    return p
+
+
+def inspect_script(relpath: str) -> Dict[str, Any]:
+    """Read-only script inspection (asked for explicitly in the triage flow)."""
+    p = _test_file(relpath)
+    if p is None:
+        return {"ok": False, "error": "Path must be inside tests/."}
+    if not p.exists():
+        return {"ok": False, "error": f"Not found: {relpath}"}
+    text = p.read_text(encoding="utf-8", errors="replace")
+    return {"ok": True, "path": relpath, "lines": text.count("\n") + 1,
+            "excerpt": redact(text)[:4000]}
+
+
+def propose_healing_patch(relpath: str, issue: str) -> Dict[str, Any]:
+    """Read-only: qwen-coder drafts an old/new replacement. Never writes."""
+    inspected = inspect_script(relpath)
+    if not inspected.get("ok"):
+        return inspected
+    try:
+        resp = httpx.post(
+            f"{OLLAMA_URL}/api/chat",
+            json={"model": HEAL_MODEL, "stream": False,
+                  "messages": [{"role": "user", "content":
+                                "Propose a minimal test-code fix. Reply ONLY with JSON "
+                                "{\"old\":\"<exact existing snippet>\",\"new\":\"<replacement>\","
+                                "\"explanation\":\"...\"}.\nIssue: " + redact(issue)[:500] +
+                                "\nFile:\n" + inspected["excerpt"]}]},
+            timeout=180,
+        )
+        resp.raise_for_status()
+        content = resp.json()["message"]["content"]
+        m = re.search(r"\{.*\}", content, re.S)
+        parsed = json.loads(m.group(0)) if m else {}
+        if parsed.get("old") and "new" in parsed:
+            return {"ok": True, "path": relpath, "model": HEAL_MODEL,
+                    "old": parsed["old"], "new": parsed["new"],
+                    "explanation": parsed.get("explanation", "")}
+    except Exception as exc:
+        return {"ok": False, "error": f"Proposal unavailable ({type(exc).__name__})."}
+    return {"ok": False, "error": "Unparseable proposal from model."}
+
+
+def apply_healing_patch(relpath: str, old: str, new: str, permitted: bool = False) -> Dict[str, Any]:
+    """Mutating: applies ONLY with permitted=True (set after the user prompt)."""
+    if not permitted:
+        return {"ok": False, "confirmation_required": True,
+                "error": "Healing patch requires explicit user permission first."}
+    p = _test_file(relpath)
+    if p is None or not p.exists():
+        return {"ok": False, "error": "Path must be an existing file inside tests/."}
+    text = p.read_text(encoding="utf-8", errors="replace")
+    if text.count(old) != 1:
+        return {"ok": False, "error": f"Snippet must occur exactly once in {relpath} (found {text.count(old)})."}
+    p.write_text(text.replace(old, new, 1), encoding="utf-8")
+    return {"ok": True, "applied": True, "path": relpath,
+            "next": "Run verification-before-completion on the affected spec."}

@@ -51,7 +51,8 @@ MAX_FILES = 8
 TOOL_INTENT_RE = re.compile(
     r"\b(run\s+(?:the\s+)?(?:tests?|test suite|e2e|playwright)|start\s+(?:the\s+)?dashboard|"
     r"check\s+(?:the\s+)?status|current\s+status|list\s+(?:android\s+)?devices|"
-    r"latest\s+report|last\s+run|append\s+(?:a\s+)?note)\b",
+    r"latest\s+report|last\s+run|append\s+(?:a\s+)?note|"
+    r"triage|failed\s+cases?|why\s+did\s+.{0,30}fail|inspect\s+(?:the\s+)?script|healing\s+patch|heal\s+(?:the\s+)?test)\b",
     re.I,
 )
 GROUNDING_RE = re.compile(
@@ -87,6 +88,7 @@ QUICK_ACTIONS: Dict[str, Dict[str, Any]] = {
     "start_dashboard": {"tool": "start_dashboard", "args": {}},
     "run_e2e": {"tool": "run_test_suite", "args": {"suite": "test:e2e"}},
     "summarize_last_run": {"tool": "parse_latest_report", "args": {"project": "all"}},
+    "ai_triage": {"tool": "triage_failures", "args": {"project": "local-sandbox"}},
 }
 
 app = FastAPI(title="Automation-Ecosystem Assistant", docs_url=None, redoc_url=None)
@@ -212,12 +214,43 @@ def fmt_report(res: Dict[str, Any]) -> str:
     return "\n".join(out)
 
 
+def fmt_triage(res: Dict[str, Any]) -> str:
+    """Read-only AI triage screen (rendered as Markdown in the chat UI)."""
+    if not res.get("ok"):
+        return f"**AI Triage unavailable.** {res.get('error', '')}"
+    cases = res.get("failedCases") or []
+    lines = [f"**AI Triage** — project `{res.get('project')}`, model `{res.get('model')}` "
+             f"(read-only, template {res.get('templateVersion')})", ""]
+    if not cases:
+        lines.append("No failed cases in this scope. Nothing to triage.")
+        return "\n".join(lines)
+    for c in cases:
+        lines.append(f"- **{c.get('classification')}** ({c.get('confidence')}) · `{c.get('caseId')}` "
+                     f"in run `{c.get('runId')}`" + (" · from cache" if c.get("fromCache") else ""))
+        if c.get("summary"):
+            lines.append(f"  {c['summary']}")
+        for cause in (c.get("likelyCauses") or [])[:3]:
+            lines.append(f"  - likely: {cause}")
+        if c.get("classification") == "script":
+            lines.append("  Script issue suspected. Shall I **inspect the script** for issues?")
+            lines.append("  If issues are confirmed, I will ask again before applying any healing patch.")
+        elif c.get("classification") == "runtime":
+            lines.append("  Runtime issue suspected. Next checks are listed in the triage detail; "
+                         "no test code will be changed.")
+    return "\n".join(lines)
+
+
 FORMATTERS = {
     "run_check_status": fmt_status,
     "start_dashboard": fmt_dashboard,
     "run_test_suite": fmt_run,
     "parse_latest_report": fmt_report,
+    "triage_failures": fmt_triage,
 }
+
+# Mutating tools: voice requests need confirmation; apply_healing_patch additionally
+# requires permitted=true (enforced in triage.apply_healing_patch).
+MUTATING_TOOLS = {"run_test_suite", "append_note", "apply_healing_patch"}
 
 
 # ----------------------------------------------------------------------------
@@ -321,7 +354,7 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
             yield {"type": "error", "message": f"Unknown quick action '{req.quick_action}'"}
             return
         args = dict(qa["args"])
-        if req.voice_input and qa["tool"] in {"run_test_suite", "append_note"} and qa["tool"] not in req.confirmed_voice_tools:
+        if req.voice_input and qa["tool"] in MUTATING_TOOLS and qa["tool"] not in req.confirmed_voice_tools:
             yield {"type": "confirmation_required", "name": qa["tool"], "args": args}
             yield {"type": "done"}
             return
@@ -447,7 +480,9 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                     fn = call.get("function") or {}
                     name = str(fn.get("name", ""))
                     args = _parse_args(fn.get("arguments"))
-                    if req.voice_input and name in {"run_test_suite", "append_note"} and name not in req.confirmed_voice_tools:
+                    if ((req.voice_input and name in MUTATING_TOOLS)
+                            or (name == "apply_healing_patch" and args.get("permitted") is not True)) \
+                            and name not in req.confirmed_voice_tools:
                         yield {"type": "confirmation_required", "name": name, "args": args}
                         confirmation_pending = True
                         confirmation_waiting = True

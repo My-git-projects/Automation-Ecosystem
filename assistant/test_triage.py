@@ -41,5 +41,46 @@ class TriageTest(unittest.TestCase):
                 self.assertEqual(triage._cache()["k"]["classification"], "script")
 
 
+class HealFlowTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        (self.root / "tests").mkdir()
+        (self.root / "tests" / "a.spec.ts").write_text("const x = 1;\n", encoding="utf-8")
+        self._orig = triage.TESTS_DIR
+        triage.TESTS_DIR = self.root / "tests"
+
+    def tearDown(self):
+        triage.TESTS_DIR = self._orig
+        self._tmp.cleanup()
+
+    def test_inspect_bounds(self):
+        self.assertTrue(triage.inspect_script("a.spec.ts")["ok"])
+        self.assertFalse(triage.inspect_script("../evil.txt")["ok"])
+
+    def test_apply_requires_permission(self):
+        r = triage.apply_healing_patch("a.spec.ts", "const x = 1;", "const x = 2;")
+        self.assertTrue(r.get("confirmation_required"))
+        self.assertIn("const x = 1;", (self.root / "tests" / "a.spec.ts").read_text())
+
+    def test_apply_exactly_once(self):
+        r = triage.apply_healing_patch("a.spec.ts", "const x = 1;", "const x = 2;", permitted=True)
+        self.assertTrue(r["applied"])
+        self.assertIn("const x = 2;", (self.root / "tests" / "a.spec.ts").read_text())
+        r2 = triage.apply_healing_patch("a.spec.ts", "missing", "y", permitted=True)
+        self.assertFalse(r2["ok"])
+
+
+class FormatterTest(unittest.TestCase):
+    def test_triage_screen_prompts(self):
+        import server
+        out = server.fmt_triage({"ok": True, "project": "local-sandbox", "model": "qwen-debug:latest",
+                                 "templateVersion": "triage-v1", "failedCases": [
+                                     {"classification": "script", "confidence": "high", "caseId": "C1",
+                                      "runId": "r1", "summary": "bad locator", "likelyCauses": ["selector"]}]})
+        self.assertIn("inspect the script", out)
+        self.assertIn("healing patch", out)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -11,6 +11,8 @@
 - Slice 1 shipped: `.claude/skills/healer.md` (wraps qa-self-heal-patcher), `assistant/skills.py` (skill registry), `assistant/triage.py` (read-only triage: redacted evidence bundle, qwen-debug classification script/runtime, fingerprint cache under `shared-state/triage-cache.json`, Local Sandbox scope), `triage_failures` tool wired in `assistant/tools.py`, `assistant/test_triage.py`.
 - Verification: `python -m unittest test_triage` **6/6 PASS**; py_compile clean; live `call_tool('triage_failures', local-sandbox)` → ok, 0 failed cases (Local Sandbox slice currently has no failures).
 - Exact next step: Slice 2 — triage read-only screen in chat UI + inspect-script / permit-patch prompts, then `apply_healing_patch` tool (confirmation-gated).
+- **Slice 2 done (same day):** `triage.inspect_script` / `propose_healing_patch` (qwen-coder, read-only) / `apply_healing_patch` (requires `permitted=true`, exactly-once snippet, tests/ only) wired as tools; server `MUTATING_TOOLS` gating (voice + patch-permitted), `fmt_triage` read-only screen with "inspect the script?" / permit prompts, `ai_triage` quick action + chat UI button; triage intents added to TOOL_INTENT_RE. Verification: `python -m unittest test_triage` **10/10 PASS**; live checks: apply without permission → `confirmation_required`, inspect outside tests/ → refused. Note: text-chat permission currently passes through the model's `permitted` arg (local trusted assistant); a dedicated UI confirm button is a future hardening step.
+- Exact next step: Slice 3 — faq-lookup + home-server-guidance deterministic skills in the registry/UI.
 
 ## Home Server — UAT APPROVED, Security Confirmed, Dump Data Deleted, `p5f` Promoted to `main` (2026-12-10)
 
