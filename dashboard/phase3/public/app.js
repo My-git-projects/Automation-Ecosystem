@@ -243,6 +243,12 @@
 
   // ---------------------------------------------------------- AI Triage (Command Center tab)
   let triagePage = 0, triageAllCases = [];
+  function shortCaseName(caseId) {
+    let s = String(caseId || 'unknown case');
+    s = s.replace(/^(chromium|firefox|webkit)-/, '').replace(/-spec-ts-/, ' ').replace(/-[a-f0-9]{6}$/, '');
+    s = s.replace(/-spec-ts$/, '').replace(/^web-functional-/, '');
+    return s.replace(/-/g, ' ').trim() || 'unknown case';
+  }
   function renderTriageDetail(c) {
     const det = $('#triage-detail');
     if (!det) return;
@@ -298,7 +304,14 @@
         const li = document.createElement('li');
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'issue-row';
-        b.textContent = `${c.classification || 'unknown'} \u00b7 ${c.caseId}${c.fromCache ? ' \u00b7 cached' : ''}`;
+        b.title = c.caseId || '';
+        const cls = document.createElement('span');
+        cls.className = 'issue-cls cls-' + (c.classification || 'unknown');
+        cls.textContent = c.classification || 'unknown';
+        const nm = document.createElement('span');
+        nm.className = 'issue-name';
+        nm.textContent = shortCaseName(c.caseId) + (c.fromCache ? ' · cached' : '');
+        b.append(cls, nm);
         b.addEventListener('click', () => {
           box.querySelectorAll('.issue-row.selected').forEach((x) => x.classList.remove('selected'));
           b.classList.add('selected');
@@ -338,7 +351,7 @@
       graph.innerHTML = ''; graph.className = 'triage-bar';
       graph.setAttribute('role', 'img');
       graph.setAttribute('aria-label', `Classification mix — script ${cc.script || 0}, runtime ${cc.runtime || 0}, unknown ${cc.unknown || 0}`);
-      [['script', cc.script || 0], ['runtime', cc.runtime || 0], ['unknown', cc.unknown || 0]].forEach(([k, n]) => { if (!n) return; const seg = document.createElement('div'); seg.className = 'triage-seg seg-' + k; seg.style.width = pct(n) + '%'; seg.title = `${k}: ${n}`; graph.appendChild(seg); });
+      [['script', cc.script || 0], ['runtime', cc.runtime || 0], ['unknown', cc.unknown || 0]].forEach(([k, n]) => { if (!n) return; const seg = document.createElement('div'); seg.className = 'triage-seg seg-' + k; seg.style.width = pct(n) + '%'; seg.title = `${k}: ${n}`; if (pct(n) >= 12) seg.textContent = `${k} ${pct(n)}%`; graph.appendChild(seg); });
       if (note) note.textContent = total ? `script ${cc.script || 0} · runtime ${cc.runtime || 0} · unknown ${cc.unknown || 0} — of ${total} distinct failure(s)` : 'No classified failures yet.';
     }
     if (trend) {
