@@ -54,7 +54,7 @@
 - Branch `p6.5`. **Full heal chain rehearsed live** on a throwaway sandbox spec (`tests/web-functional/heal-rehearsal.spec.ts`, created for the rehearsal and deleted after — not committed): pre-patch `npx playwright test … --project=chromium` → **1 failed** as designed; `inspect_script` → ok (8 lines); `propose_healing_patch` → exact fix in 27.9s (`"broken-value"` → `"healed-value"`, correct explanation); apply **without** permission → refused (`confirmation_required`); apply **with** permission (simulating the UI-confirmed server injection from 6.1) → applied exactly-once; post-patch Playwright → **1 passed (1.2s)** (verification-before-completion satisfied).
 - Note: mid-rehearsal the working tree was switched to `p5f` by a concurrent home-server session (also explaining the rehearsal spec vanishing once); work paused with nothing committed cross-branch, resumed after that session finished (`p5f` @ `80bdbea`, clean tree). No code changes in this phase — rehearsal + this HANDOFF entry only.
 - Verification: `python -m unittest test_triage test_knowledge test_websearch test_gating` **45/45 PASS** on `p6.5` (one transient error run during the concurrent switch; clean re-run OK).
-- Exact next step: replicate successful `p6.5` → `p6.6` per convention; backlog: BDL triage once runs exist.
+- Replicated: branch `p6.6` created at the `p6.5` tip (`24e4f4c`) per convention. Exact next step: Phase 6.6 work on `p6.6` (backlog: BDL triage once runs exist).
 
 ## Home Server — UAT APPROVED, Security Confirmed, Dump Data Deleted, `p5f` Promoted to `main` (2026-12-10)
 
