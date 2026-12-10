@@ -38,6 +38,24 @@ class TriageTest(unittest.TestCase):
         self.assertEqual(b["inputs"]["qty"], 2)
         self.assertNotIn("password=x", b["error"])
 
+    def test_fingerprint_matches_across_sources(self):
+        # Phase 6.8: same failure from phase3 runs and latest-run must collide
+        # into one fingerprint despite different caseId shapes.
+        msg = "Error: expect(locator).toBeVisible() failed Locator: getByRole('heading') Timeout: 5000ms"
+        phase3 = {"caseId": "chromium-web-functional-evidence-check-spec-ts-evidence-check-deliberate-failure-b0019f",
+                  "name": "evidence check: deliberate failure captures a screenshot",
+                  "error": {"message": msg}}
+        latest = {"caseId": "evidence-check-spec-ts-evidence-check-deliberate-failure",
+                  "name": "evidence check: deliberate failure captures a screenshot",
+                  "error": {"message": msg}}
+        self.assertEqual(triage.fingerprint(phase3), triage.fingerprint(latest))
+
+    def test_fingerprint_differs_for_different_titles(self):
+        msg = "element(s) not found"
+        a = {"caseId": "x1", "name": "first check", "error": {"message": msg}}
+        b = {"caseId": "x2", "name": "second check", "error": {"message": msg}}
+        self.assertNotEqual(triage.fingerprint(a), triage.fingerprint(b))
+
     def test_fingerprint_stable(self):
         c = {"caseId": "C1", "error": {"message": "timeout 3000ms"}}
         self.assertEqual(triage.fingerprint(c), triage.fingerprint(dict(c)))

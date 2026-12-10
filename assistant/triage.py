@@ -55,10 +55,22 @@ def _is_sensitive_value(value: Any) -> bool:
     return bool(_EMAIL_RE.search(value) or _SECRET_RE.search(value) or _PHONE_RE.search(value))
 
 
+def _title_core(case: Dict[str, Any]) -> str:
+    """Source-independent identity for a failure: normalized spec title.
+
+    Phase3 caseIds embed project/path/hash (e.g.
+    ``chromium-web-functional-...-b0019f``) while latest-run slugs do not;
+    the spec title (`name`) is identical in both sources.
+    """
+    title = case.get("name") or case.get("caseId") or ""
+    return re.sub(r"[^a-z0-9]+", "-", str(title).lower()).strip("-")[:80]
+
+
 def fingerprint(case: Dict[str, Any], category_hint: str = "") -> str:
     msg = ((case.get("error") or {}).get("message") or "")[:300]
     msg = re.sub(r"\d+", "#", redact(msg)).strip().lower()
-    raw = f"{case.get('caseId','')}|{category_hint}|{TEMPLATE_VERSION}|{MODEL}|{msg}"
+    msg = re.sub(r"\s+", " ", msg).strip()
+    raw = f"{_title_core(case)}|{category_hint}|{TEMPLATE_VERSION}|{MODEL}|{msg}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
 
@@ -255,9 +267,8 @@ def triage_failures(project_id: str = "local-sandbox") -> Dict[str, Any]:
     seen = set()
     unique_entries = []
     for entry in entries:
-        case = entry["case"]
-        key = (case.get("caseId"), (case.get("error") or {}).get("message", "")[:200])
-        if key in seen:
+        key = fingerprint(entry["case"])
+        if key in seen:  # same failure seen via both phase3 runs and latest-run
             continue
         seen.add(key)
         unique_entries.append(entry)
