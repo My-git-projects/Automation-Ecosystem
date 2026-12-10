@@ -61,6 +61,16 @@ function get(project, key) {
   return row ? row[2] : undefined;
 }
 
+// Non-throwing variants for test collection: credentials files are gitignored
+// and absent in CI, where specs must SKIP (not crash at import time).
+function exists(project) {
+  return fs.existsSync(infoFile(project));
+}
+
+function getSafe(project, key) {
+  return exists(project) ? get(project, key) : undefined;
+}
+
 function set(project, key, value, notes, category) {
   const { file, rows } = load(project);
   const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
@@ -98,7 +108,7 @@ function moveHar(project, src) {
   return dest;
 }
 
-module.exports = { get, set, newProject, moveHar };
+module.exports = { get, getSafe, exists, set, newProject, moveHar };
 
 if (require.main === module) {
   const [cmd, a, b, c, d] = process.argv.slice(2);

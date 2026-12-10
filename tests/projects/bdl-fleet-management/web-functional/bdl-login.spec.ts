@@ -23,7 +23,7 @@ const LOGIN_API = `${API_URL}/api/auth/login`;
 const USER_API = new RegExp(`^${API_URL.replace(/[.]/g, '\\.')}/api/admin/users/[0-9a-f-]{36}$`);
 
 // Credentials come from projects/bdl-fleet-management/project-info.csv; env vars override when set.
-const { get: projectInfo } = require('../../../../scripts/project-info');
+const { getSafe: projectInfo } = require('../../../../scripts/project-info');
 const EMAIL = process.env.BDL_EMAIL || projectInfo('bdl-fleet-management', 'bdl_email') || '';
 const PASSWORD = process.env.BDL_PASSWORD || projectInfo('bdl-fleet-management', 'bdl_password') || '';
 

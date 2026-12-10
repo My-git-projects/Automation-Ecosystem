@@ -15,7 +15,7 @@ import { test, expect, Page } from '@playwright/test';
 const APP_URL = 'https://bdl-frontend-omega.vercel.app';
 const API_URL = 'https://bdl.technorthstar.com';
 // Credentials come from projects/bdl-fleet-management/project-info.csv; env vars override when set.
-const { get: projectInfo } = require('../../../../scripts/project-info');
+const { getSafe: projectInfo } = require('../../../../scripts/project-info');
 const EMAIL = process.env.BDL_EMAIL || projectInfo('bdl-fleet-management', 'bdl_email') || '';
 const PASSWORD = process.env.BDL_PASSWORD || projectInfo('bdl-fleet-management', 'bdl_password') || '';
 
