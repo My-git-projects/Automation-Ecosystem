@@ -392,6 +392,9 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
         if req.quick_action == "summarize_last_run":
             ids = {p["id"] for p in _catalog_projects()}
             args["project"] = req.project if req.project in ids else "all"
+        if req.quick_action == "ai_triage":
+            import triage as _triage
+            args["project"] = req.project if req.project in _triage.ALLOWED_PROJECTS else "local-sandbox"
         result: Dict[str, Any] = {}
         try:
             async for ev in _exec_tool("qa-" + req.quick_action, qa["tool"], args):

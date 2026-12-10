@@ -23,19 +23,31 @@ CACHE_PATH = ROOT / "shared-state" / "triage-cache.json"
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 MODEL = os.environ.get("TRIAGE_MODEL", "qwen-debug:latest")
 TEMPLATE_VERSION = "triage-v1"
-ALLOWED_PROJECTS = {"local-sandbox"}  # slice 1 scope; widen later with sanitized runs
+# Phase 6.2 widened scope: projects with sanitized (redacted) run evidence.
+# Evidence is redacted in evidence_bundle()/redact() before any model call.
+ALLOWED_PROJECTS = {"local-sandbox", "pulse-admin-press2india", "automation-ecosystem"}
 HEAL_MODEL = os.environ.get("HEAL_MODEL", "qwen-coder:latest")
 TESTS_DIR = ROOT / "tests"
 
 _SECRET_RE = re.compile(r"(?i)(bearer\s+\S+|(password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+)")
 _PHONE_RE = re.compile(r"\+?\d[\d\s-]{7,}\d")
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_SENSITIVE_KEYS = {"phone", "password", "passwd", "token", "secret", "api_key", "apikey", "email"}
 
 
 def redact(text: str) -> str:
     text = (text or "")
     text = re.sub(r"(?i)bearer\s+\S+", "Bearer [REDACTED]", text)
     text = _SECRET_RE.sub(r"\2=[REDACTED]", text)
+    text = _EMAIL_RE.sub("[REDACTED]", text)
     return _PHONE_RE.sub("[REDACTED]", text)
+
+
+def _is_sensitive_value(value: Any) -> bool:
+    """True when a free-form input value looks like a secret/contact detail."""
+    if not isinstance(value, str):
+        return False
+    return bool(_EMAIL_RE.search(value) or _SECRET_RE.search(value) or _PHONE_RE.search(value))
 
 
 def fingerprint(case: Dict[str, Any], category_hint: str = "") -> str:
@@ -84,11 +96,12 @@ def evidence_bundle(entry: Dict[str, Any]) -> Dict[str, Any]:
         "caseId": case.get("caseId"),
         "name": case.get("name"),
         "error": redact(str(err.get("message") or ""))[:1200],
-        "inputs": {k: "[REDACTED]" if k in {"phone", "password", "token"} else v
+        "inputs": {k: "[REDACTED]" if (k.lower() in _SENSITIVE_KEYS or _is_sensitive_value(v)) else v
                    for k, v in (case.get("inputs") or {}).items()},
         "errorHandling": case.get("errorHandling") or [],
         "negative": case.get("negative"),
-        "attachments": [a.get("name") for a in (case.get("attachments") or [])],
+        "attachments": [(a if isinstance(a, str) else (a or {}).get("name"))
+                        for a in (case.get("attachments") or [])],
     }
 
 
@@ -109,7 +122,7 @@ def classify(bundle: Dict[str, Any]) -> Dict[str, Any]:
             f"{OLLAMA_URL}/api/chat",
             json={"model": MODEL, "stream": False,
                   "messages": [{"role": "user", "content": _PROMPT + json.dumps(bundle)}]},
-            timeout=120,
+            timeout=180,
         )
         resp.raise_for_status()
         content = resp.json()["message"]["content"]
@@ -119,29 +132,42 @@ def classify(bundle: Dict[str, Any]) -> Dict[str, Any]:
             parsed.setdefault("evidence", [])
             return parsed
     except Exception as exc:
-        return {"classification": "unknown", "confidence": "low",
+        return {"classification": "unknown", "confidence": "low", "_transient": True,
                 "summary": f"Investigation unavailable ({type(exc).__name__}).",
                 "evidence": [], "likelyCauses": [], "nextChecks": ["Retry triage when Ollama is reachable."]}
-    return {"classification": "unknown", "confidence": "low", "summary": "Unparseable model reply.",
+    return {"classification": "unknown", "confidence": "low", "_transient": True,
+            "summary": "Unparseable model reply.",
             "evidence": [], "likelyCauses": [], "nextChecks": []}
+
+
+def _is_transient(verdict: Dict[str, Any]) -> bool:
+    """Transient fallbacks (timeout/unavailable/unparseable) must never be cached."""
+    if verdict.get("_transient"):
+        return True
+    summary = str(verdict.get("summary") or "")
+    return summary.startswith("Investigation unavailable") or summary.startswith("Unparseable model reply.")
 
 
 def triage_failures(project_id: str = "local-sandbox") -> Dict[str, Any]:
     """Read-only triage. Never applies patches or reruns anything."""
     if project_id not in ALLOWED_PROJECTS:
-        return {"ok": False, "error": f"Project '{project_id}' is outside the slice-1 triage scope.",
+        return {"ok": False, "error": f"Project '{project_id}' is outside the triage scope.",
                 "allowed": sorted(ALLOWED_PROJECTS)}
     cache = _cache()
     results, dirty = [], False
     for entry in load_failed_cases(project_id):
         case = entry["case"]
         fp = fingerprint(case)
-        if fp in cache:
+        if fp in cache and not _is_transient(cache[fp]):
             verdict, cached = cache[fp], True
         else:
             verdict, cached = classify(evidence_bundle(entry)), False
-            cache[fp] = verdict
+            if _is_transient(verdict):
+                cache.pop(fp, None)  # evict any stale transient entry; never cache fallbacks
+            else:
+                cache[fp] = verdict
             dirty = True
+        verdict = {k: v for k, v in verdict.items() if not k.startswith("_")}
         results.append({"runId": entry.get("runId"), "caseId": case.get("caseId"),
                         "fingerprint": fp, "fromCache": cached, **verdict})
     if dirty:

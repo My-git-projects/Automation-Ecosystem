@@ -540,7 +540,7 @@ def tool_specs() -> List[Dict[str, Any]]:
         ),
         fn("append_note", "Append one short note to assistant/notes.md.", {"text": {"type": "string"}}, ["text"]),
         fn("read_handoff_and_status", "Read recent HANDOFF.md sections, current shared-state/STATUS.json summary, and the latest five git commits. Use for recent development, project status, or architecture questions.", {}, []),
-        fn("triage_failures", "Read-only AI triage: classify failed cases in saved runs as script or runtime issues with evidence. Never edits or reruns anything.", {"project": {"type": "string", "enum": ["local-sandbox"]}}, []),
+        fn("triage_failures", "Read-only AI triage: classify failed cases in saved runs as script or runtime issues with evidence. Never edits or reruns anything.", {"project": {"type": "string", "enum": ["local-sandbox", "pulse-admin-press2india", "automation-ecosystem"]}}, []),
         fn("inspect_script", "Read a test script under tests/ (bounded excerpt) for inspection after the user asks. Read-only.", {"path": {"type": "string"}}, ["path"]),
         fn("propose_healing_patch", "Draft a minimal test-code fix (old/new snippet) with qwen-coder. Read-only; never writes.", {"path": {"type": "string"}, "issue": {"type": "string"}}, ["path", "issue"]),
         fn("apply_healing_patch", "Apply a proposed test-code patch. Refused unless permitted=true was set after explicit user confirmation.", {"path": {"type": "string"}, "old": {"type": "string"}, "new": {"type": "string"}, "permitted": {"type": "boolean"}}, ["path", "old", "new"]),

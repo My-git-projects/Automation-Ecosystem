@@ -13,8 +13,22 @@ class TriageTest(unittest.TestCase):
         self.assertNotIn("abc123", triage.redact("Authorization: Bearer abc123"))
 
     def test_scope_guard(self):
-        res = triage.triage_failures("pulse-admin-press2india")
+        res = triage.triage_failures("not-a-real-project")
         self.assertFalse(res["ok"])
+        self.assertIn("local-sandbox", res["allowed"])
+
+    def test_redact_email(self):
+        self.assertNotIn("user@example.com", triage.redact("mail user@example.com now"))
+
+    def test_bundle_redacts_sensitive_values(self):
+        b = triage.evidence_bundle({"runId": "r1", "case": {
+            "caseId": "C1", "name": "n", "status": "failed",
+            "error": {"message": "user bob@example.com failed"},
+            "inputs": {"contact": "bob@example.com", "note": "password=hunter2", "qty": 3}}})
+        self.assertEqual(b["inputs"]["contact"], "[REDACTED]")
+        self.assertEqual(b["inputs"]["note"], "[REDACTED]")
+        self.assertEqual(b["inputs"]["qty"], 3)
+        self.assertNotIn("bob@example.com", b["error"])
 
     def test_bundle_redacts_inputs(self):
         b = triage.evidence_bundle({"runId": "r1", "case": {
@@ -80,6 +94,80 @@ class FormatterTest(unittest.TestCase):
                                       "runId": "r1", "summary": "bad locator", "likelyCauses": ["selector"]}]})
         self.assertIn("inspect the script", out)
         self.assertIn("healing patch", out)
+
+
+class ScopeWideningTest(unittest.TestCase):
+    """Phase 6.2: triage scope widened beyond local-sandbox."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        root = Path(self._tmp.name)
+        self._orig_runs, self._orig_cache = triage.RUNS_DIR, triage.CACHE_PATH
+        triage.RUNS_DIR = root / "runs"
+        triage.RUNS_DIR.mkdir()
+        triage.CACHE_PATH = root / "cache.json"
+        run = {"runId": "run-1", "projectId": "pulse-admin-press2india", "cases": [
+            {"caseId": "ORD-09", "name": "order flow", "status": "failed",
+             "error": {"message": "shift still open for bob@example.com"},
+             "inputs": {"email": "bob@example.com", "qty": 1}},
+            {"caseId": "ORD-10", "name": "ok case", "status": "passed",
+             "error": {"message": ""}, "inputs": {}},
+        ]}
+        (triage.RUNS_DIR / "run-1.json").write_text(__import__("json").dumps(run), encoding="utf-8")
+
+    def tearDown(self):
+        triage.RUNS_DIR, triage.CACHE_PATH = self._orig_runs, self._orig_cache
+        self._tmp.cleanup()
+
+    def test_allowed_projects_include_pulse(self):
+        self.assertIn("pulse-admin-press2india", triage.ALLOWED_PROJECTS)
+        self.assertIn("automation-ecosystem", triage.ALLOWED_PROJECTS)
+        self.assertIn("local-sandbox", triage.ALLOWED_PROJECTS)
+
+    def test_load_failed_cases_pulse(self):
+        cases = triage.load_failed_cases("pulse-admin-press2india")
+        self.assertEqual(len(cases), 1)
+        self.assertEqual(cases[0]["case"]["caseId"], "ORD-09")
+
+    def test_bundle_string_attachments(self):
+        b = triage.evidence_bundle({"runId": "r1", "case": {
+            "caseId": "C9", "name": "n", "status": "failed",
+            "error": {"message": "boom"}, "inputs": {},
+            "attachments": ["shot.png", {"name": "log.txt"}]}})
+        self.assertEqual(b["attachments"], ["shot.png", "log.txt"])
+
+    def test_transient_verdict_not_cached_and_stale_evicted(self):
+        transient = {"classification": "unknown", "confidence": "low", "_transient": True,
+                     "summary": "Investigation unavailable (ReadTimeout).",
+                     "evidence": [], "likelyCauses": [], "nextChecks": []}
+        with mock.patch.object(triage, "classify", return_value=dict(transient)):
+            res = triage.triage_failures("pulse-admin-press2india")
+        self.assertTrue(res["ok"])
+        fp = res["failedCases"][0]["fingerprint"]
+        self.assertNotIn("_transient", res["failedCases"][0])
+        self.assertNotIn(fp, triage._cache())
+        # Pre-seeded stale transient entry must be evicted and reclassified.
+        triage._save_cache({fp: {"classification": "unknown", "confidence": "low",
+                                 "summary": "Investigation unavailable (ReadTimeout).",
+                                 "evidence": [], "likelyCauses": [], "nextChecks": []}})
+        good = {"classification": "runtime", "confidence": "high", "summary": "env",
+                "evidence": [], "likelyCauses": [], "nextChecks": []}
+        with mock.patch.object(triage, "classify", return_value=good):
+            res2 = triage.triage_failures("pulse-admin-press2india")
+        self.assertEqual(res2["failedCases"][0]["classification"], "runtime")
+        self.assertFalse(res2["failedCases"][0]["fromCache"])
+
+    def test_triage_pulse_with_mocked_classify(self):
+        verdict = {"classification": "runtime", "confidence": "medium",
+                   "summary": "shift open", "evidence": [], "likelyCauses": [], "nextChecks": []}
+        with mock.patch.object(triage, "classify", return_value=verdict) as cls:
+            res = triage.triage_failures("pulse-admin-press2india")
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["failedCases"][0]["classification"], "runtime")
+        # The bundle handed to the model must be redacted.
+        bundle = cls.call_args.args[0]
+        self.assertNotIn("bob@example.com", str(bundle))
+        self.assertEqual(bundle["inputs"]["email"], "[REDACTED]")
 
 
 if __name__ == "__main__":
