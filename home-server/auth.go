@@ -64,6 +64,8 @@ var allPermissions = []string{
 	"settings.manage",
 	"notes.read",
 	"notes.write",
+	"notifications.read",
+	"notifications.manage",
 }
 
 func knownPermission(p string) bool {
@@ -111,11 +113,11 @@ func knownRole(r string) bool {
 }
 
 func defaultRoles() RolesStore {
-	editor := []string{"files.browse", "files.download", "files.upload", "files.create_folder", "files.rename", "files.move", "files.delete", "files.restore", "files.pin", "notes.read", "notes.write"}
-	return RolesStore{Version: 2, Roles: map[string]RoleDef{
+	editor := []string{"files.browse", "files.download", "files.upload", "files.create_folder", "files.rename", "files.move", "files.delete", "files.restore", "files.pin", "notes.read", "notes.write", "notifications.read"}
+	return RolesStore{Version: 3, Roles: map[string]RoleDef{
 		"admin":  {Label: "Admin", Permissions: append([]string{}, allPermissions...)},
 		"editor": {Label: "Editor", Permissions: editor},
-		"viewer": {Label: "Viewer", Permissions: []string{"files.browse", "files.download", "files.pin", "notes.read"}},
+		"viewer": {Label: "Viewer", Permissions: []string{"files.browse", "files.download", "files.pin", "notes.read", "notifications.read"}},
 	}}
 }
 
@@ -416,6 +418,30 @@ func (a *App) loadRoles() (RolesStore, error) {
 		}
 		r.Version = 2
 	}
+	// v2→v3 migration (p5f broadcasts): notifications.read → all roles,
+	// notifications.manage → admin only.
+	if r.Version < 3 {
+		addPerm := func(role, perm string) {
+			def, ok := r.Roles[role]
+			if !ok {
+				return
+			}
+			for _, p := range def.Permissions {
+				if p == perm {
+					return
+				}
+			}
+			def.Permissions = append(def.Permissions, perm)
+			r.Roles[role] = def
+		}
+		if r.Roles != nil {
+			addPerm("admin", "notifications.read")
+			addPerm("admin", "notifications.manage")
+			addPerm("editor", "notifications.read")
+			addPerm("viewer", "notifications.read")
+		}
+		r.Version = 3
+	}
 	def := defaultRoles()
 	if r.Roles == nil {
 		r.Roles = def.Roles
@@ -483,11 +509,12 @@ type tokenPayload struct {
 	Iat int64  `json:"iat"`
 	Exp int64  `json:"exp"`
 	Sv  int    `json:"sv"`
+	J   string `json:"j,omitempty"` // random per-issuance id: makes every login token unique (denylist-safe)
 }
 
 func (a *App) signToken(username string, sv int) string {
 	now := time.Now()
-	p := tokenPayload{U: username, Iat: now.Unix(), Exp: now.Add(sessionTTL).Unix(), Sv: sv}
+	p := tokenPayload{U: username, Iat: now.Unix(), Exp: now.Add(sessionTTL).Unix(), Sv: sv, J: newID()}
 	raw, _ := json.Marshal(p)
 	payload := base64.RawURLEncoding.EncodeToString(raw)
 	mac := hmac.New(sha256.New, []byte(a.secret))

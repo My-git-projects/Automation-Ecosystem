@@ -120,6 +120,7 @@ h2 { font-size: 1.02rem; margin: 1.5rem 0 0.7rem; font-weight: 650; }
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }
 .hidden { display: none !important; }
+[hidden] { display: none !important; }
 
 /* Day/night toggle (p5c) */
 .theme-toggle svg { width: 16px; height: 16px; }
@@ -453,6 +454,8 @@ button.shelf-item { background: none; border: none; padding: 0; font: inherit; c
 label.matrix-check { display: flex; min-height: 44px; align-items: center; justify-content: center; cursor: pointer; }
 .table-scroll { overflow-x: auto; box-shadow: inset -14px 0 14px -14px rgba(0, 0, 0, 0.5); }
 .link-main { display: flex; gap: 0.9rem; align-items: center; text-decoration: none; color: inherit; flex: 1; min-width: 0; }
+.link-tiles > * { min-width: 0; }
+.link-tile h3, .link-tile p { overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -466,3 +469,34 @@ label.matrix-check { display: flex; min-height: 44px; align-items: center; justi
   .modal-head strong { flex: 1 1 100%; }
   th:first-child, td:first-child { position: sticky; left: 0; background: var(--panel); z-index: 1; }
 }
+
+/* p5f: logo de-highlighted, FAB, bell, banner, notifications */
+.brand .mark { background: transparent; border: none; box-shadow: none; color: var(--text); width: 38px; height: 38px; }
+.brand .mark svg { width: 34px; height: 34px; }
+.bell-wrap { position: relative; display: inline-flex; }
+.bell-badge {
+  position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; border-radius: 999px;
+  background: var(--rose); color: #fff; font-size: 11px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; padding: 0 4px; border: 2px solid var(--panel);
+}
+.fab-wrap { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 70; display: flex; flex-direction: column; align-items: flex-end; gap: 0.6rem; }
+.fab-menu { display: flex; flex-direction: column; gap: 0.45rem; align-items: flex-end; }
+.fab-menu.hidden { display: none; }
+.fab-opt { justify-content: flex-start; }
+.fab-btn {
+  width: 60px; height: 60px; border-radius: 50%; cursor: pointer;
+  background: linear-gradient(135deg, #2563EB, #6D4BD8); color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 12px 30px rgba(89, 108, 255, 0.45);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.fab-btn svg { width: 26px; height: 26px; transition: transform 0.2s ease; }
+.fab-wrap.open .fab-btn svg { transform: rotate(45deg); }
+.notif-item { border: 1px solid var(--line); border-radius: 14px; padding: 0.7rem 0.9rem; margin-bottom: 0.6rem; background: var(--glass); cursor: pointer; }
+.notif-item.unread { border-left: 4px solid var(--cyan); }
+.notif-item.level-warn.unread { border-left-color: var(--amber); }
+.notif-item.level-alert.unread { border-left-color: var(--rose); }
+.notif-title { font-weight: 700; }
+.notif-meta { color: var(--muted); font-size: 0.78rem; }
+.portal-banner-warn { border-left: 4px solid var(--amber); }
+.portal-banner-alert { border-left: 4px solid var(--rose); }

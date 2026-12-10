@@ -873,6 +873,109 @@ func TestLinkEdit(t *testing.T) {
 	}
 }
 
+/* ---- p5f feature tests ---- */
+
+func TestRolesMigrationV3(t *testing.T) {
+	e := newTestEnv(t)
+	old := RolesStore{Version: 1, Roles: map[string]RoleDef{
+		"admin":  {Label: "Admin", Permissions: []string{"users.manage", "roles.manage"}},
+		"editor": {Label: "Editor", Permissions: []string{"files.browse"}},
+		"viewer": {Label: "Viewer", Permissions: []string{"files.browse"}},
+	}}
+	if err := writeJSONAtomic(filepath.Join(e.app.authDir(), "roles.json"), old); err != nil {
+		t.Fatal(err)
+	}
+	// Invalidate the in-memory snapshot so the loader re-reads the file.
+	e.app.cacheMu.Lock()
+	e.app.rolesSnap = nil
+	e.app.rolesSnapStamp = fileStamp{}
+	e.app.cacheMu.Unlock()
+	roles, err := e.app.loadRoles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if roles.Version != 3 {
+		t.Fatalf("version must migrate to 3, got %d", roles.Version)
+	}
+	admin := &User{Username: "xadmin", Role: "admin"}
+	for _, p := range []string{"settings.manage", "notifications.read", "notifications.manage", "notes.read", "notes.write"} {
+		if !admin.hasPerm(roles, p) {
+			t.Errorf("migrated admin must gain %s", p)
+		}
+	}
+	editor := &User{Username: "xeditor", Role: "editor"}
+	if !editor.hasPerm(roles, "notes.write") || !editor.hasPerm(roles, "notifications.read") || editor.hasPerm(roles, "settings.manage") {
+		t.Fatal("migrated editor perms wrong")
+	}
+	viewer := &User{Username: "xviewer", Role: "viewer"}
+	if !viewer.hasPerm(roles, "notes.read") || !viewer.hasPerm(roles, "notifications.read") || viewer.hasPerm(roles, "notes.write") || viewer.hasPerm(roles, "notifications.manage") {
+		t.Fatal("migrated viewer perms wrong")
+	}
+}
+
+func TestNotificationsBroadcast(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "alice1", "editor", "Alice1!", false)
+	e.seed(t, "bob22", "viewer", "Bob123!", false)
+	e.seed(t, "carol1", "viewer", "Carol1!", false)
+	admin := e.mustLogin(t, "admin1", "Admin1!")
+	alice := e.mustLogin(t, "alice1", "Alice1!")
+	bob := e.mustLogin(t, "bob22", "Bob123!")
+	carol := e.mustLogin(t, "carol1", "Carol1!")
+
+	if r := e.req(t, "POST", "/api/admin/notifications", map[string]any{"title": "Nope", "body": "x", "audience": "all"}, bob); r.status != 403 {
+		t.Fatalf("viewer broadcast create must be 403, got %d", r.status)
+	}
+	cr := e.req(t, "POST", "/api/admin/notifications", map[string]any{"title": "Hello viewers", "body": "read me", "level": "warn", "audience": "viewer"}, admin)
+	if cr.status != 201 {
+		t.Fatalf("admin broadcast: %d %s", cr.status, cr.raw)
+	}
+	notif, _ := cr.body["notification"].(map[string]any)
+	id, _ := notif["id"].(string)
+	if notif["recipients"].(float64) != 2 {
+		t.Fatalf("recipients must be 2 viewers, got %v", notif["recipients"])
+	}
+	if r := e.req(t, "GET", "/api/notifications", nil, alice); strings.Contains(string(r.raw), "Hello viewers") {
+		t.Fatalf("editor must not see viewer-audience broadcast: %s", r.raw)
+	}
+	list := e.req(t, "GET", "/api/notifications", nil, bob)
+	if list.status != 200 || list.body["unread"].(float64) != 1 {
+		t.Fatalf("bob unread must be 1: %d %s", list.status, list.raw)
+	}
+	if r := e.req(t, "POST", "/api/notifications/"+id+"/read", map[string]any{}, bob); r.status != 200 {
+		t.Fatalf("bob mark read: %d %s", r.status, r.raw)
+	}
+	if r := e.req(t, "GET", "/api/notifications", nil, bob); r.body["unread"].(float64) != 0 {
+		t.Fatalf("bob unread must clear: %s", r.raw)
+	}
+	if r := e.req(t, "GET", "/api/notifications", nil, carol); r.body["unread"].(float64) != 1 {
+		t.Fatalf("carol unread must be unaffected by bob's read: %s", r.raw)
+	}
+	adminList := e.req(t, "GET", "/api/admin/notifications", nil, admin)
+	if !strings.Contains(string(adminList.raw), `"readCount":1`) {
+		t.Fatalf("admin list must show readCount 1: %s", adminList.raw)
+	}
+	if r := e.req(t, "DELETE", "/api/admin/notifications/"+id, nil, bob); r.status != 403 {
+		t.Fatalf("viewer delete broadcast must be 403, got %d", r.status)
+	}
+	// Expired notifications are filtered from the user list.
+	e.app.mu.Lock()
+	store, _ := e.app.loadNotifications()
+	store.Notifications = append(store.Notifications, &Notification{
+		ID: "expired1", Title: "Old news", Body: "gone", Level: "info", Audience: "all",
+		CreatedBy: "admin1", CreatedAt: "2020-01-01T00:00:00Z", ExpiresAt: "2020-01-02T00:00:00Z",
+	})
+	_ = e.app.saveNotifications(store)
+	e.app.mu.Unlock()
+	if r := e.req(t, "GET", "/api/notifications", nil, carol); strings.Contains(string(r.raw), "Old news") {
+		t.Fatalf("expired broadcast must be filtered: %s", r.raw)
+	}
+	if r := e.req(t, "DELETE", "/api/admin/notifications/"+id, nil, admin); r.status != 200 {
+		t.Fatalf("admin delete broadcast: %d %s", r.status, r.raw)
+	}
+}
+
 func TestDeleteUserArchivesPersonalFolder(t *testing.T) {
 	e := newTestEnv(t)
 	e.seed(t, "admin1", "admin", "Admin1!", false)

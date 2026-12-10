@@ -108,9 +108,10 @@ test.describe('Home Server portal', () => {
     await expect(page.getByText(new RegExp(`Good (morning|afternoon|evening), ${adminUser}`, 'i'))).toBeVisible();
 
     const fileName = `pw-quick-${Date.now()}.txt`;
+    await page.locator('#uploadFab').click();
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      page.locator('[data-area-upload="photos"]').click(),
+      page.locator('[data-fab-dest="photos"]').click(),
     ]);
     await chooser.setFiles({ name: fileName, mimeType: 'text/plain', buffer: Buffer.from('quick upload') });
     await expect(page.getByText(/File uploaded successfully/)).toBeVisible();
@@ -174,5 +175,53 @@ test.describe('Home Server portal', () => {
     await page.locator('#noteScope').selectOption('shared');
     await page.locator('#actionConfirm').click();
     await expect(page.getByText(`pw shared ${stamp}`)).toBeVisible();
+  });
+
+  test('viewer chrome is restricted and broadcast reaches the bell', async ({ page }) => {
+    await page.goto(`${base}/login.html`);
+    await page.getByLabel('Username', { exact: true }).fill(adminUser);
+    await page.locator('#password').fill(adminPassword);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText(new RegExp(`Good (morning|afternoon|evening), ${adminUser}`, 'i'))).toBeVisible();
+
+    const stamp = Date.now();
+    const username = `pwchrome${stamp}`;
+    await page.getByRole('button', { name: 'Admin', exact: true }).click();
+    await page.getByLabel(/Username \(min 5\)/).fill(username);
+    await page.getByLabel('Temporary password').fill('Temp123!');
+    await page.locator('#newRole').selectOption('viewer');
+    await page.getByRole('button', { name: 'Create user' }).click();
+    await expect(page.locator('#usersTbody').getByText(username)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Broadcasts' }).click();
+    await page.locator('#ntTitle').fill(`pw broadcast ${stamp}`);
+    await page.locator('#ntBody').fill('please read this');
+    await page.locator('#ntLevel').selectOption('warn');
+    await page.locator('#ntAudience').selectOption('viewer');
+    await page.getByRole('button', { name: 'Broadcast', exact: true }).click();
+    await expect(page.locator('#notifAdminList').getByText(`pw broadcast ${stamp}`)).toBeVisible();
+
+    await page.getByRole('button', { name: /Logout/ }).click();
+    await page.getByLabel('Username', { exact: true }).fill(username);
+    await page.locator('#password').fill('Temp123!');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.locator('#cpCurrent').fill('Temp123!');
+    await page.locator('#cpNew').fill('Mine2@x');
+    await page.locator('#cpConfirm').fill('Mine2@x');
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.getByText(new RegExp(`Good (morning|afternoon|evening), ${username}`, 'i'))).toBeVisible();
+
+    // Role-based chrome: no Trash/Admin nav, no Wi-Fi card, no upload FAB.
+    await expect(page.locator('#navTrash')).toBeHidden();
+    await expect(page.locator('#navAdmin')).toBeHidden();
+    await expect(page.locator('#wifiCard')).toBeHidden();
+    await expect(page.locator('#uploadFabWrap')).toBeHidden();
+
+    // Bell badge shows the broadcast; opening + marking read clears it.
+    await expect(page.locator('#bellBadge')).toBeVisible();
+    await page.locator('#bellBtn').click();
+    await expect(page.locator('#notifList').getByText(`pw broadcast ${stamp}`)).toBeVisible();
+    await page.locator('#notifMarkAll').click();
+    await expect(page.locator('#bellBadge')).toBeHidden();
   });
 });

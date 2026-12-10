@@ -16,15 +16,15 @@
   document.write('<link id="themeStylesheet" rel="stylesheet" href="/styles-' + t + '.css">');
 })();
 </script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F7CFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10.5 12 3l9 7.5'/%3E%3Cpath d='M5 9.5V21h14V9.5'/%3E%3Cpath d='M9.5 21v-6h5v6'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F7CFF' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10.5 12 3l9 7.5'/%3E%3Cpath d='M5.5 9v11h13V9'/%3E%3Crect x='8.6' y='12.2' width='6.8' height='2.1' rx='1'/%3E%3Crect x='8.6' y='15.7' width='6.8' height='2.1' rx='1'/%3E%3C/svg%3E">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></span><span class="brand-text">Home Server</span></div>
+  <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11h13V9"/><rect x="8.6" y="12.2" width="6.8" height="2.1" rx="1"/><rect x="8.6" y="15.7" width="6.8" height="2.1" rx="1"/><circle cx="10.2" cy="13.25" r="0.7" fill="currentColor" stroke="none"/><circle cx="10.2" cy="16.75" r="0.7" fill="currentColor" stroke="none"/></svg></span><span class="brand-text">Home Server</span></div>
   <nav class="nav" id="mainNav" aria-label="Main">
-    <button type="button" data-view="portal" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>Home</button>
-    <button type="button" data-view="files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Files</button>
-    <button type="button" data-view="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/><path d="M9 12h6M9 16h6"/></svg>Notepad</button>
+    <button type="button" data-view="portal" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg>Overview</button>
+    <button type="button" data-view="files" id="navFiles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Files</button>
+    <button type="button" data-view="notes" id="navNotes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/><path d="M9 12h6M9 16h6"/></svg>Notepad</button>
     <button type="button" data-view="trash" id="navTrash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>Trash</button>
     <button type="button" data-view="admin" id="navAdmin" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>Admin</button>
     <button type="button" data-view="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-3.8 3.8-5.5 7.5-5.5s6.7 1.7 7.5 5.5"/></svg>Profile</button>
@@ -35,6 +35,7 @@
       <span class="who" id="chipUser">…</span>
       <span class="role" id="chipRole"></span>
     </span>
+    <span class="bell-wrap hidden" id="bellWrap"><button type="button" class="btn small-btn bell-btn" id="bellBtn" aria-label="Notifications" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="bell-badge hidden" id="bellBadge">0</span></button></span>
     <button type="button" class="btn small-btn theme-toggle" id="themeToggle" aria-pressed="false" aria-label="Switch to night mode" title="Switch to night mode"></button>
     <button type="button" class="btn small-btn" id="logoutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.3 6.4a8 8 0 1 0 11.4 0"/></svg>Logout</button>
   </div>
@@ -45,22 +46,26 @@
   <section id="view-portal">
     <h1 id="greeting">Welcome home</h1>
 
+    <div id="portalBanner" class="card hidden" style="margin-bottom:1rem"></div>
+
     <div class="portal-top">
       <div id="ecoArea"></div>
-      <div class="card storage-card">
+      <div class="card storage-card" id="storageCard">
         <h3>Storage</h3>
         <div class="progress" id="diskBarWrap"><div id="diskBar"></div></div>
         <p class="disk-text" id="diskText">Checking disk…</p>
       </div>
     </div>
 
-    <h2>Browse Cards</h2>
-    <div class="grid areas" id="areaGrid"></div>
+    <div id="browseWrap">
+      <h2>Browse Cards</h2>
+      <div class="grid areas" id="areaGrid"></div>
+    </div>
 
     <div id="wifiCard" class="card hidden" style="margin-top:1rem"></div>
 
     <div class="portal-cols">
-      <div>
+      <div id="shelvesCol">
         <h2>Favorites</h2>
         <div class="shelf" id="favShelf"><p class="muted small">Nothing pinned yet — pin photos from Files.</p></div>
 
@@ -93,11 +98,7 @@
 
     <div class="toolbar">
       <span class="grow"><input type="search" id="fileSearch" placeholder="Search in this folder…" aria-label="Search in this folder"></span>
-      <label class="btn primary" id="uploadLabel" style="margin:0">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m6.5 9.5 5.5-5.5 5.5 5.5"/><path d="M4 20h16"/></svg>
-        Upload
-        <input type="file" id="uploadInput" multiple hidden>
-      </label>
+      <input type="file" id="uploadInput" multiple hidden>
       <button type="button" class="btn" id="newFolderBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>New folder</button>
       <button type="button" class="btn" id="refreshFilesBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Refresh</button>
     </div>
@@ -153,6 +154,7 @@
       <button type="button" class="btn tab-btn active" data-tab="users" id="tabUsersBtn">Users</button>
       <button type="button" class="btn tab-btn" data-tab="roles" id="tabRolesBtn">Roles &amp; permissions</button>
       <button type="button" class="btn tab-btn" data-tab="audit" id="tabAuditBtn">Audit log</button>
+      <button type="button" class="btn tab-btn" data-tab="notif" id="tabNotifBtn">Broadcasts</button>
     </div>
 
     <div id="tab-users">
@@ -205,8 +207,45 @@
         </div>
       </div>
     </div>
+    <div id="tab-notif" hidden>
+      <div class="card">
+        <h2 style="margin-top:0">Send a broadcast</h2>
+        <form id="broadcastForm">
+          <label class="field"><span>Title</span><input type="text" id="ntTitle" maxlength="160" required></label>
+          <label class="field"><span>Message</span><textarea id="ntBody" rows="4" style="width:100%" maxlength="20000" required></textarea></label>
+          <div class="inline-form">
+            <label class="field"><span>Level</span><select id="ntLevel"><option value="info">Info</option><option value="warn">Warning</option><option value="alert">Alert</option></select></label>
+            <label class="field"><span>Audience</span><select id="ntAudience"><option value="all">Everyone</option><option value="admin">Admins</option><option value="editor">Editors</option><option value="viewer">Viewers</option></select></label>
+            <label class="field"><span>Expires after</span><select id="ntExpiry"><option value="0">Never</option><option value="24">24 hours</option><option value="168">7 days</option></select></label>
+            <button class="btn primary" type="submit">Broadcast</button>
+          </div>
+        </form>
+      </div>
+      <div class="card" style="margin-top:0.9rem">
+        <h2 style="margin-top:0">Sent broadcasts</h2>
+        <div id="notifAdminList"><p class="muted small">No broadcasts yet.</p></div>
+      </div>
+    </div>
   </section>
 </main>
+
+<!-- Notifications panel -->
+<div class="modal-backdrop" id="notifBackdrop" role="dialog" aria-modal="true" aria-labelledby="notifTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <strong id="notifTitle">Notifications</strong>
+      <button type="button" class="btn small-btn" id="notifMarkAll">Mark all read</button>
+      <button type="button" class="btn small-btn" id="notifClose">Close</button>
+    </div>
+    <div id="notifList"><p class="muted small">No notifications.</p></div>
+  </div>
+</div>
+
+<!-- Upload FAB -->
+<div class="fab-wrap hidden" id="uploadFabWrap">
+  <div class="fab-menu hidden" id="fabMenu" role="menu"></div>
+  <button type="button" class="fab-btn" id="uploadFab" aria-haspopup="menu" aria-expanded="false" aria-label="Upload files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+</div>
 
 <!-- Generic action modal (rename / move / reset / confirms) -->
 <div class="modal-backdrop" id="actionBackdrop" role="dialog" aria-modal="true" aria-labelledby="actionTitle">

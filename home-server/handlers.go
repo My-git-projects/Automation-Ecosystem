@@ -582,7 +582,7 @@ func (a *App) handleGetRoles(w http.ResponseWriter, r *http.Request) {
 }
 
 func validateRoleDefs(in map[string]RoleDef) (RolesStore, error) {
-	out := RolesStore{Version: 2, Roles: map[string]RoleDef{}}
+	out := RolesStore{Version: 3, Roles: map[string]RoleDef{}}
 	if len(in) != len(roleNames) {
 		return out, badRequest("Exactly the admin, editor and viewer roles are required.")
 	}

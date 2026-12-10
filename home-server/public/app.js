@@ -285,8 +285,21 @@
   function isVideo(name) { return ['mp4', 'webm', 'mov', 'm4v'].indexOf((name.split('.').pop() || '').toLowerCase()) >= 0; }
 
   /* ---------------- navigation ---------------- */
+  function canAccessView(name) {
+    if (name === 'files') return has('files.browse');
+    if (name === 'notes') return has('notes.read');
+    if (name === 'trash') return has('files.delete') || has('files.restore') || has('files.permanent_delete');
+    if (name === 'admin') return has('users.manage') || has('roles.manage') || has('audit.view') || has('notifications.manage');
+    return true; // portal, profile
+  }
+
   function showView(name) {
+    if (!canAccessView(name)) {
+      toast('You do not have access to that section.', true);
+      name = 'portal';
+    }
     state.view = name;
+    updateFabVisibility();
     ['portal', 'files', 'notes', 'trash', 'admin', 'profile'].forEach(function (v) {
       $('view-' + v).hidden = v !== name;
     });
@@ -297,7 +310,12 @@
     if (name === 'notes') loadNotesList();
     if (name === 'files') loadFiles(state.path);
     if (name === 'trash') loadTrash();
-    if (name === 'admin') loadAdminTab(state.adminTab);
+    if (name === 'admin') {
+      if (state.adminTab === 'users' && !has('users.manage')) {
+        state.adminTab = has('roles.manage') ? 'roles' : 'notif';
+      }
+      loadAdminTab(state.adminTab);
+    }
   }
   document.querySelectorAll('#mainNav button').forEach(function (b) {
     b.addEventListener('click', function () { showView(b.dataset.view); });
@@ -438,7 +456,180 @@
     }).catch(function () { card.classList.add('hidden'); });
   }
 
+  /* -------- upload FAB (p5f): replaces per-card + toolbar upload buttons -------- */
+  var fabOpen = false;
+  function updateFabVisibility() {
+    var wrap = $('uploadFabWrap');
+    if (!wrap) return;
+    var show = has('files.upload') && (state.view === 'portal' || state.view === 'files');
+    wrap.classList.toggle('hidden', !show);
+    if (!show) closeFab();
+  }
+  function closeFab() {
+    fabOpen = false;
+    var menu = $('fabMenu'), wrap = $('uploadFabWrap'), btn = $('uploadFab');
+    if (menu) menu.classList.add('hidden');
+    if (wrap) wrap.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+  function pickFiles(dest, accept) {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    if (accept) input.accept = accept;
+    input.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      if (!files.length) return;
+      uploadFilesTo(dest, files, function () {
+        if (state.view === 'files') loadFiles(state.path); else loadPortal();
+      });
+    });
+    input.click();
+  }
+  function renderFabMenu() {
+    var opts = [];
+    if (state.view === 'files') opts.push({ label: 'Upload here', icon: 'upload', dest: state.path, accept: '' });
+    opts.push({ label: 'Photo', icon: 'image', dest: 'photos', accept: 'image/*' });
+    opts.push({ label: 'Video', icon: 'video', dest: 'videos', accept: 'video/*' });
+    opts.push({ label: 'Document', icon: 'doc', dest: 'docs', accept: '.pdf,.txt,.md,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip' });
+    opts.push({ label: 'Shared file', icon: 'users', dest: 'shared', accept: '' });
+    opts.push({ label: 'Personal file', icon: 'lock', dest: 'personal/' + state.me.username, accept: '' });
+    $('fabMenu').innerHTML = opts.map(function (o) {
+      return '<button type="button" class="btn fab-opt" role="menuitem" data-fab-dest="' + esc(o.dest) + '" data-fab-accept="' + esc(o.accept) + '">' + svgIcon(o.icon) + esc(o.label) + '</button>';
+    }).join('');
+    $('fabMenu').querySelectorAll('[data-fab-dest]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var dest = b.dataset.fabDest, accept = b.dataset.fabAccept;
+        closeFab();
+        pickFiles(dest, accept);
+      });
+    });
+  }
+  $('uploadFab').addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    if (fabOpen) { closeFab(); return; }
+    renderFabMenu();
+    fabOpen = true;
+    $('fabMenu').classList.remove('hidden');
+    $('uploadFabWrap').classList.add('open');
+    $('uploadFab').setAttribute('aria-expanded', 'true');
+    var first = $('fabMenu').querySelector('button');
+    if (first) first.focus();
+  });
+  document.addEventListener('click', function (e) {
+    if (fabOpen && !e.target.closest('#uploadFabWrap')) closeFab();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && fabOpen) { closeFab(); $('uploadFab').focus(); }
+  });
+
+  /* -------- broadcast notifications (p5f) -------- */
+  function refreshBellAndBanner() {
+    var wrap = $('bellWrap'), badge = $('bellBadge');
+    if (!has('notifications.read')) {
+      if (wrap) wrap.classList.add('hidden');
+      var b0 = $('portalBanner'); if (b0) b0.classList.add('hidden');
+      return;
+    }
+    if (wrap) wrap.classList.remove('hidden');
+    api('/api/notifications').then(function (data) {
+      var unread = data.unread || 0;
+      if (badge) {
+        badge.textContent = unread > 99 ? '99+' : String(unread);
+        badge.classList.toggle('hidden', unread === 0);
+      }
+      var banner = $('portalBanner');
+      var top = (data.notifications || []).filter(function (n) { return !n.read && (n.level === 'warn' || n.level === 'alert'); })[0];
+      if (banner && top) {
+        banner.className = 'card portal-banner-' + top.level;
+        banner.innerHTML = '<strong>' + esc(top.title) + '</strong> <span class="muted small">— ' + esc(top.body) + '</span> ' +
+          '<button type="button" class="btn small-btn" data-banner-dismiss="' + esc(top.id) + '" style="margin-left:0.5rem">Dismiss</button>';
+        banner.querySelector('[data-banner-dismiss]').addEventListener('click', function () {
+          api('/api/notifications/' + encodeURIComponent(top.id) + '/read', { method: 'POST' })
+            .then(function () { refreshBellAndBanner(); })
+            .catch(function (e) { toast(e.message, true); });
+        });
+      } else if (banner) {
+        banner.classList.add('hidden');
+      }
+    }).catch(function () { /* bell stays as-is on transient errors */ });
+  }
+
+  function renderNotifList(notifs) {
+    var list = $('notifList');
+    if (!notifs.length) { list.innerHTML = '<p class="muted small">No notifications.</p>'; return; }
+    list.innerHTML = notifs.map(function (n) {
+      return '<div class="notif-item level-' + esc(n.level) + (n.read ? '' : ' unread') + '" data-notif-id="' + esc(n.id) + '" tabindex="0" role="button" aria-label="' + esc(n.title) + '">' +
+        '<div class="notif-title">' + esc(n.title) + (n.read ? '' : ' <span class="muted small">(new)</span>') + '</div>' +
+        '<div>' + esc(n.body || '') + '</div>' +
+        '<div class="notif-meta">' + esc(n.level) + ' · from ' + esc(n.createdBy) + ' · ' + esc(fmtDate(n.createdAt)) + '</div></div>';
+    }).join('');
+    list.querySelectorAll('[data-notif-id]').forEach(function (el) {
+      function act() {
+        api('/api/notifications/' + encodeURIComponent(el.dataset.notifId) + '/read', { method: 'POST' })
+          .then(function () { openNotifPanel(); refreshBellAndBanner(); })
+          .catch(function (e) { toast(e.message, true); });
+      }
+      el.addEventListener('click', act);
+      el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); act(); } });
+    });
+  }
+  function openNotifPanel() {
+    api('/api/notifications').then(function (data) {
+      renderNotifList(data.notifications || []);
+      openModal($('notifBackdrop'), $('notifMarkAll'));
+      refreshBellAndBanner();
+    }).catch(function (e) { toast(e.message, true); });
+  }
+  $('bellBtn').addEventListener('click', openNotifPanel);
+  $('notifClose').addEventListener('click', function () { closeModal($('notifBackdrop')); });
+  $('notifBackdrop').addEventListener('click', function (e) { if (e.target === this) closeModal(this); });
+  $('notifMarkAll').addEventListener('click', function () {
+    api('/api/notifications/read-all', { method: 'POST' })
+      .then(function () { renderNotifList([]); openNotifPanel(); refreshBellAndBanner(); })
+      .catch(function (e) { toast(e.message, true); });
+  });
+
+  function loadAdminNotifs() {
+    api('/api/admin/notifications').then(function (data) {
+      var list = data.notifications || [];
+      $('notifAdminList').innerHTML = list.length ? list.map(function (n) {
+        return '<div class="notif-item"><div class="notif-title">' + esc(n.title) + '</div>' +
+          '<div>' + esc(n.body || '') + '</div>' +
+          '<div class="notif-meta">' + esc(n.level) + ' · to ' + esc(n.audience) + ' (' + (n.recipients || 0) + ' users, ' + (n.readCount || 0) + ' read) · by ' + esc(n.createdBy) + ' · ' + esc(fmtDate(n.createdAt)) + (n.expiresAt ? ' · expires ' + esc(fmtDate(n.expiresAt)) : '') + '</div>' +
+          '<div class="row-actions" style="margin-top:0.4rem"><button type="button" class="btn small-btn danger" data-notif-delete="' + esc(n.id) + '">Delete</button></div></div>';
+      }).join('') : '<p class="muted small">No broadcasts yet.</p>';
+      $('notifAdminList').querySelectorAll('[data-notif-delete]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          confirmAction('Delete broadcast?', 'It disappears from everyone\u2019s notification panel immediately.', 'Delete', true, function () {
+            api('/api/admin/notifications/' + encodeURIComponent(b.dataset.notifDelete), { method: 'DELETE' })
+              .then(function () { toast('Broadcast deleted'); loadAdminNotifs(); refreshBellAndBanner(); })
+              .catch(function (e) { toast(e.message, true); });
+          });
+        });
+      });
+    }).catch(function (e) { toast(e.message, true); });
+  }
+  $('broadcastForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    apiJSON('/api/admin/notifications', 'POST', {
+      title: $('ntTitle').value, body: $('ntBody').value,
+      level: $('ntLevel').value, audience: $('ntAudience').value,
+      expiresInHours: parseInt($('ntExpiry').value || '0', 10) || 0
+    }).then(function (r) {
+      toast('Broadcast sent to ' + (r.notification ? r.notification.recipients : 'users') + ' user(s)');
+      e.target.reset();
+      loadAdminNotifs();
+      refreshBellAndBanner();
+    }).catch(function (err) { toast(err.message, true); });
+  });
+
   function loadPortal() {
+    var canBrowse = has('files.browse');
+    ['storageCard', 'browseWrap', 'shelvesCol'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.classList.toggle('hidden', !canBrowse);
+    });
     api('/api/status').then(function (st) {
       var hr = new Date().getHours();
       var greetWord = hr < 12 ? 'Good morning' : (hr < 18 ? 'Good afternoon' : 'Good evening');
@@ -454,6 +645,7 @@
       }
       renderLinks(st.ecosystem);
       loadWifiCard();
+      refreshBellAndBanner();
     }).catch(function () {});
 
     api('/api/files/pinned').then(function (data) {
@@ -472,9 +664,7 @@
     $('areaGrid').innerHTML = areas.map(function (a) {
       return '<div class="card tile area-card" tabindex="0" role="button" aria-label="Open ' + esc(a.label) + '" data-area="' + esc(a.name) + '">' +
         (a.lock ? '<span class="corner-lock">' + svgIcon('lock') + '</span>' : '') +
-        '<span class="area-icon ' + a.cls + '">' + svgIcon(a.icon) + '</span><h3>' + esc(a.label) + '</h3><p>' + esc(a.desc) + '</p>' +
-        (has('files.upload') ? '<button type="button" class="btn small-btn area-upload-btn" data-area-upload="' + esc(a.name) + '" aria-label="Upload to ' + esc(a.label) + '">' + svgIcon('upload') + 'Upload</button>' : '') +
-        '</div>';
+        '<span class="area-icon ' + a.cls + '">' + svgIcon(a.icon) + '</span><h3>' + esc(a.label) + '</h3><p>' + esc(a.desc) + '</p></div>';
     }).join('');
     $('areaGrid').querySelectorAll('[data-area]').forEach(function (b) {
       b.addEventListener('click', function () { state.path = b.dataset.area; var fs = $('fileSearch'); if (fs) fs.value = ''; showView('files'); });
@@ -482,20 +672,7 @@
         if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); b.click(); }
       });
     });
-    $('areaGrid').querySelectorAll('[data-area-upload]').forEach(function (b) {
-      b.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        var dest = b.dataset.areaUpload;
-        var input = document.createElement('input');
-        input.type = 'file';
-        input.multiple = true;
-        input.addEventListener('change', function () {
-          var files = Array.prototype.slice.call(input.files || []);
-          if (files.length) uploadFilesTo(dest, files, loadPortal);
-        });
-        input.click();
-      });
-    });
+    // (Quick upload now lives on the floating + button — see FAB below.)
   }
 
   function renderShelf(el, entries, emptyMsg) {
@@ -633,7 +810,7 @@
       if (e.type === 'dir') {
         menuItems += '<button type="button" data-open="' + esc(e.path) + '">' + svgIcon('folder') + 'Open</button>';
       } else {
-        menuItems += '<button type="button" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + svgIcon('eye') + 'Preview</button>';
+        if (has('files.download')) menuItems += '<button type="button" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + svgIcon('eye') + 'Preview</button>';
         if (has('files.download')) menuItems += '<a href="' + esc(contentUrl(e.path)) + '" download>' + svgIcon('download') + 'Download</a>';
         if (has('files.pin')) menuItems += '<button type="button" data-pin="' + esc(e.path) + '">' + svgIcon('pin') + (state.favSet.has(e.path) ? 'Unpin' : 'Pin') + '</button>';
       }
@@ -1057,7 +1234,7 @@
   /* ---------------- admin ---------------- */
   function showAdminTab(tab) {
     state.adminTab = tab;
-    ['users', 'roles', 'audit'].forEach(function (t) {
+    ['users', 'roles', 'audit', 'notif'].forEach(function (t) {
       $('tab-' + t).hidden = t !== tab;
     });
     document.querySelectorAll('.tab-btn').forEach(function (b) {
@@ -1072,6 +1249,7 @@
     if (tab === 'users' && has('users.manage')) loadUsers();
     if (tab === 'roles' && has('roles.manage')) loadRoles();
     if (tab === 'audit' && has('audit.view')) loadAudit();
+    if (tab === 'notif' && has('notifications.manage')) loadAdminNotifs();
   }
   $('tabUsersBtn').hidden = !has('users.manage');
   $('tabRolesBtn').hidden = !has('roles.manage');
@@ -1196,7 +1374,9 @@
     'audit.view': 'View the audit log',
     'settings.manage': 'Manage Wi-Fi sharing settings',
     'notes.read': 'Read notes (personal + shared)',
-    'notes.write': 'Create/edit shared notes'
+    'notes.write': 'Create/edit shared notes',
+    'notifications.read': 'See broadcast notifications',
+    'notifications.manage': 'Send broadcast notifications'
   };
   function permLabel(p) { return PERM_LABELS[p] || ''; }
 
@@ -1292,7 +1472,11 @@
     $('chipRole').textContent = data.user.role;
     $('profileInfo').textContent = 'Signed in as ' + data.user.username + ' · role: ' + data.user.role +
       (data.user.quotaMB ? ' · personal quota: ' + fmtSize(data.user.quotaMB * 1024 * 1024) : '');
-    $('navAdmin').hidden = !(has('users.manage') || has('roles.manage') || has('audit.view'));
+    $('navAdmin').hidden = !(has('users.manage') || has('roles.manage') || has('audit.view') || has('notifications.manage'));
+    $('navTrash').hidden = !(has('files.delete') || has('files.restore') || has('files.permanent_delete'));
+    $('navFiles').hidden = !has('files.browse');
+    $('navNotes').hidden = !has('notes.read');
+    $('tabNotifBtn').hidden = !has('notifications.manage');
     $('tabUsersBtn').hidden = !has('users.manage');
     $('tabRolesBtn').hidden = !has('roles.manage');
     $('tabAuditBtn').hidden = !has('audit.view');
