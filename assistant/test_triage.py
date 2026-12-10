@@ -94,6 +94,12 @@ class HealFlowTest(unittest.TestCase):
         self.assertTrue(r.get("confirmation_required"))
         self.assertIn("const x = 1;", (self.root / "tests" / "a.spec.ts").read_text())
 
+    def test_apply_rejects_noop(self):
+        r = triage.apply_healing_patch("a.spec.ts", "const x = 1;", "const x = 1;", permitted=True)
+        self.assertFalse(r["ok"])
+        self.assertIn("identical", r["error"])
+        self.assertIn("const x = 1;", (self.root / "tests" / "a.spec.ts").read_text())
+
     def test_apply_exactly_once(self):
         r = triage.apply_healing_patch("a.spec.ts", "const x = 1;", "const x = 2;", permitted=True)
         self.assertTrue(r["applied"])

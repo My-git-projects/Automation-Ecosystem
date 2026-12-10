@@ -245,6 +245,8 @@ def apply_healing_patch(relpath: str, old: str, new: str, permitted: bool = Fals
     if not permitted:
         return {"ok": False, "confirmation_required": True,
                 "error": "Healing patch requires explicit user permission first."}
+    if old == new:
+        return {"ok": False, "error": "Proposed old and new snippets are identical; nothing to apply."}
     p = _test_file(relpath)
     if p is None or not p.exists():
         return {"ok": False, "error": "Path must be an existing file inside tests/."}
