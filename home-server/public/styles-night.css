@@ -59,8 +59,7 @@ button, input, select, textarea { font: inherit; }
 }
 
 .topbar {
-  position: sticky;
-  top: 14px;
+  position: static;
   z-index: 40;
   display: flex;
   align-items: center;
@@ -575,4 +574,63 @@ label.field > span.pw-row { display: flex; }
   .profile-card label.field { margin: 0.5rem 0; }
   .profile-card input { min-height: 42px; }
   #view-profile .btn.primary { width: 100%; }
+}
+
+/* p5f-5 mobile file-card compaction: thumb left, name top, meta elongated below */
+@media (max-width: 680px) {
+  .file-card {
+    display: grid;
+    grid-template-columns: 60px 1fr;
+    grid-template-areas: "thumb name" "thumb meta";
+    column-gap: 0.7rem;
+    align-items: center;
+    padding: 0.6rem 0.7rem;
+  }
+  .file-card .thumb { grid-area: thumb; width: 60px; height: 60px; aspect-ratio: auto; }
+  .file-card .thumb svg { width: 30px; height: 30px; }
+  .file-card .fname { grid-area: name; min-height: 0; }
+  .file-card .file-card-foot { display: contents; }
+  .file-card .fmeta { grid-area: meta; }
+  .file-card .card-menu-btn { position: absolute; right: 0.6rem; top: 0.6rem; }
+  .card-menu { bottom: auto; top: 2.9rem; }
+}
+
+/* p5f-5b mobile file list rows: single column, thumb|name+meta|menu */
+@media (max-width: 680px) {
+  .file-grid { grid-template-columns: 1fr; }
+  .file-card {
+    grid-template-columns: 56px minmax(0, 1fr) 44px;
+    grid-template-areas: "thumb name menu" "thumb meta menu";
+    padding: 0.6rem 0.7rem;
+  }
+  .file-card .thumb { width: 56px; height: 56px; }
+  .file-card .card-menu-btn { position: static; grid-area: menu; align-self: center; }
+  .card-menu { top: 3rem; bottom: auto; }
+}
+
+/* p5f-6: two-row header at every size; tablet portrait gets the bottom tab bar */
+.topbar { flex-wrap: wrap; }
+.brand { order: 1; }
+.topbar-utils { order: 2; margin-left: auto; }
+.nav { order: 3; flex-basis: 100%; }
+@media (min-width: 681px) and (max-width: 1024px) and (orientation: portrait) {
+  body { padding-bottom: 92px; }
+  .nav { display: none; }
+  .bottom-nav {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 65;
+    justify-content: space-around; align-items: stretch; gap: 2px;
+    background: rgba(13, 20, 36, 0.92); border-top: 1px solid var(--line);
+    backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%);
+    padding: 0.45rem 0.4rem calc(0.45rem + env(safe-area-inset-bottom));
+  }
+  .bottom-nav [data-view] {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    background: transparent; border: 1px solid transparent; border-radius: 12px;
+    color: var(--muted); font: inherit; font-size: 10px; font-weight: 700; min-height: 52px;
+    padding: 0.3rem 0.1rem; cursor: pointer;
+  }
+  .bottom-nav [data-view] svg { width: 20px; height: 20px; }
+  .bottom-nav [data-view].active { background: linear-gradient(135deg, #2563EB, #6D4BD8); color: #fff; border-color: rgba(255, 255, 255, 0.25); }
+  .fab-wrap { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
 }

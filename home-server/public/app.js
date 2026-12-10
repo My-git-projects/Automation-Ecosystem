@@ -1509,8 +1509,11 @@
     state.perms = new Set(data.user.permissions || []);
     $('chipUser').textContent = data.user.username;
     $('chipRole').textContent = data.user.role;
-    $('profileInfo').textContent = 'Signed in as ' + data.user.username + ' · role: ' + data.user.role +
-      (data.user.quotaMB ? ' · personal quota: ' + fmtSize(data.user.quotaMB * 1024 * 1024) : '');
+    if (data.user.quotaMB) {
+      var pq = $('profileQuota');
+      pq.textContent = 'Personal quota: ' + fmtSize(data.user.quotaMB * 1024 * 1024);
+      pq.classList.remove('hidden');
+    }
     setNavHidden('admin', !(has('users.manage') || has('roles.manage') || has('audit.view') || has('notifications.manage')));
     setNavHidden('trash', !(has('files.delete') || has('files.restore') || has('files.permanent_delete')));
     setNavHidden('files', !has('files.browse'));
