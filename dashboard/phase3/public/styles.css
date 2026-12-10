@@ -762,7 +762,7 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .issue-row:hover { background: rgba(255, 255, 255, 0.04); }
 .issue-row.selected { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); }
 .run-head:focus-visible, .issue-row:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
-.triage-detail-card { margin-top: 1rem; border: 1px dashed var(--line-strong); border-radius: var(--radius-lg); padding: 1rem 1.1rem; min-height: 7rem; background: var(--surface); }
+.triage-detail-card { margin-top: 1.25rem; border: 1px dashed var(--line-strong); border-radius: var(--radius-lg); padding: 1rem 1.1rem; min-height: 7rem; background: var(--surface); }
 .triage-detail-card.filled { border-style: solid; }
 .triage-detail-card h3 { margin: 0 0 0.3rem; font-family: var(--mono); font-size: 0.95rem; word-break: break-all; }
 .triage-detail-card ul { margin: 0.5rem 0; padding-left: 1.15rem; color: var(--ink-2); font-size: 0.88rem; }
