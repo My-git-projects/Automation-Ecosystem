@@ -226,19 +226,40 @@ def fmt_triage(res: Dict[str, Any]) -> str:
     if not cases:
         lines.append("No failed cases in this scope. Nothing to triage.")
         return "\n".join(lines)
+    # Group identical fingerprints (same failure repeated across runs) into one entry.
+    groups: Dict[str, Dict[str, Any]] = {}
+    order: List[str] = []
     for c in cases:
-        lines.append(f"- **{c.get('classification')}** ({c.get('confidence')}) · `{c.get('caseId')}` "
-                     f"in run `{c.get('runId')}`" + (" · from cache" if c.get("fromCache") else ""))
+        key = c.get("fingerprint") or f"{c.get('caseId')}|{c.get('classification')}"
+        if key not in groups:
+            groups[key] = {**c, "runs": [], "count": 0}
+            order.append(key)
+        groups[key]["runs"].append(c.get("runId"))
+        groups[key]["count"] += 1
+    lines.append(f"{len(cases)} failed case(s) in {len(order)} distinct failure(s):")
+    lines.append("")
+    for key in order:
+        c = groups[key]
+        runs_txt = ", ".join(str(r) for r in dict.fromkeys(c["runs"]) if r)
+        mult = f" · ×{c['count']} runs" if c["count"] > 1 else ""
+        lines.append(f"- **{c.get('classification')}** ({c.get('confidence')}) · `{c.get('caseId')}`"
+                     f"{mult} in {runs_txt}" + (" · from cache" if c.get("fromCache") else ""))
         if c.get("summary"):
             lines.append(f"  {c['summary']}")
+        for ev in (c.get("evidence") or [])[:2]:
+            lines.append(f"  - evidence: {ev}")
         for cause in (c.get("likelyCauses") or [])[:3]:
             lines.append(f"  - likely: {cause}")
+        for nxt in (c.get("nextChecks") or [])[:3]:
+            lines.append(f"  - next: {nxt}")
         if c.get("classification") == "script":
             lines.append("  Script issue suspected. Shall I **inspect the script** for issues?")
             lines.append("  If issues are confirmed, I will ask again before applying any healing patch.")
         elif c.get("classification") == "runtime":
-            lines.append("  Runtime issue suspected. Next checks are listed in the triage detail; "
-                         "no test code will be changed.")
+            lines.append("  Runtime issue suspected; no test code will be changed.")
+        elif c.get("classification") == "unknown":
+            lines.append("  Investigation incomplete — retry **AI Triage** when Ollama responds; "
+                         "transient results are not cached.")
     return "\n".join(lines)
 
 

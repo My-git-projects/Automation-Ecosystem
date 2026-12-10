@@ -116,18 +116,33 @@ _PROMPT = (
 )
 
 
+def _extract_json_object(content: str) -> Dict[str, Any]:
+    """Parse the first JSON object in model output (tolerates surrounding prose)."""
+    if not content:
+        return {}
+    start = content.find("{")
+    if start < 0:
+        return {}
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(content[start:])
+        return obj if isinstance(obj, dict) else {}
+    except Exception:
+        return {}
+
+
 def classify(bundle: Dict[str, Any]) -> Dict[str, Any]:
     try:
         resp = httpx.post(
             f"{OLLAMA_URL}/api/chat",
-            json={"model": MODEL, "stream": False,
+            # think=False: qwen-debug otherwise spends unbounded time in
+            # reasoning and blows the timeout (verified live in phase 6.3).
+            json={"model": MODEL, "stream": False, "think": False,
+                  "options": {"num_predict": 768},
                   "messages": [{"role": "user", "content": _PROMPT + json.dumps(bundle)}]},
             timeout=180,
         )
         resp.raise_for_status()
-        content = resp.json()["message"]["content"]
-        m = re.search(r"\{.*\}", content, re.S)
-        parsed = json.loads(m.group(0)) if m else {}
+        parsed = _extract_json_object(resp.json()["message"]["content"])
         if parsed.get("classification") in {"script", "runtime", "unknown"}:
             parsed.setdefault("evidence", [])
             return parsed
@@ -215,9 +230,7 @@ def propose_healing_patch(relpath: str, issue: str) -> Dict[str, Any]:
             timeout=180,
         )
         resp.raise_for_status()
-        content = resp.json()["message"]["content"]
-        m = re.search(r"\{.*\}", content, re.S)
-        parsed = json.loads(m.group(0)) if m else {}
+        parsed = _extract_json_object(resp.json()["message"]["content"])
         if parsed.get("old") and "new" in parsed:
             return {"ok": True, "path": relpath, "model": HEAL_MODEL,
                     "old": parsed["old"], "new": parsed["new"],

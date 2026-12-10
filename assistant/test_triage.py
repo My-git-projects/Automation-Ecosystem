@@ -47,6 +47,23 @@ class TriageTest(unittest.TestCase):
             v = triage.classify({"caseId": "C1"})
         self.assertEqual(v["classification"], "unknown")
 
+    def test_classify_sends_think_false_and_cap(self):
+        fake = mock.Mock()
+        fake.raise_for_status = lambda: None
+        fake.json = lambda: {"message": {"content": '{"classification":"runtime","confidence":"high","summary":"s"}'}}
+        with mock.patch.object(triage.httpx, "post", return_value=fake) as post:
+            v = triage.classify({"caseId": "C1"})
+        self.assertEqual(v["classification"], "runtime")
+        payload = post.call_args.kwargs["json"]
+        self.assertIs(payload["think"], False)
+        self.assertEqual(payload["options"]["num_predict"], 768)
+
+    def test_extract_json_object_tolerates_prose(self):
+        out = triage._extract_json_object('Here is the verdict: {"classification":"script"} hope that helps')
+        self.assertEqual(out["classification"], "script")
+        self.assertEqual(triage._extract_json_object("no json here"), {})
+        self.assertEqual(triage._extract_json_object('{"broken": '), {})
+
     def test_cache_roundtrip(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "cache.json"
@@ -94,6 +111,28 @@ class FormatterTest(unittest.TestCase):
                                       "runId": "r1", "summary": "bad locator", "likelyCauses": ["selector"]}]})
         self.assertIn("inspect the script", out)
         self.assertIn("healing patch", out)
+
+    def test_triage_screen_groups_and_details(self):
+        import server
+        case = {"classification": "runtime", "confidence": "high", "caseId": "ORD-09",
+                "runId": "r1", "fingerprint": "fp1", "summary": "shift still open",
+                "evidence": ["error mentions Shift Closure", "second evidence"],
+                "likelyCauses": ["previous day not closed"],
+                "nextChecks": ["close shift in UI", "rerun"]}
+        dup = {**case, "runId": "r2"}
+        unknown = {"classification": "unknown", "confidence": "low", "caseId": "X1",
+                   "runId": "r3", "fingerprint": "fp2",
+                   "summary": "Investigation unavailable (ReadTimeout)."}
+        out = server.fmt_triage({"ok": True, "project": "pulse-admin-press2india",
+                                 "model": "qwen-debug:latest", "templateVersion": "triage-v1",
+                                 "failedCases": [case, dup, unknown]})
+        self.assertIn("3 failed case(s) in 2 distinct failure(s)", out)
+        self.assertIn("×2 runs", out)
+        self.assertIn("evidence: error mentions Shift Closure", out)
+        self.assertIn("next: close shift in UI", out)
+        self.assertIn("retry **AI Triage**", out)
+        # Duplicate case rendered once.
+        self.assertEqual(out.count("`ORD-09`"), 1)
 
 
 class ScopeWideningTest(unittest.TestCase):
