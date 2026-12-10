@@ -78,7 +78,7 @@
 
 - Branch `p6.8` (option 1 chosen by user; BDL ignored). **Duplicate-display issue fixed:** `triage.fingerprint()` previously keyed on raw `caseId`, so the same failure from phase3 runs and latest-run (6.7) got different fingerprints and showed as distinct failures. Fingerprint now keys on a source-independent core — normalized spec title (`name`, identical in both sources) + normalized error message (digits→`#`, redacted, whitespace-collapsed) via new `_title_core()`; `triage_failures()` also de-duplicates merged entries by fingerprint before classifying. Note: cache keys change, so existing `triage-cache.json` entries reclassify once (runtime, gitignored file).
 - Verification: `python -m unittest` (4 suites) **52/52 PASS** (+2 tests: cross-source fingerprint equality, different-title inequality); py_compile clean. Live dedupe proof with real eco data: phase3 case mirrored into a temp latest-run → fingerprints equal, merged `failedCases` = 2 (not 3), classify called once per distinct failure.
-- Exact next step: replicate successful `p6.8` → `p6.9` per convention; backlog: BDL triage once runs exist (only open item).
+- Replicated: branch `p6.9` created at the `p6.8` tip (`57c24c8`) per convention. Exact next step: Phase 6.9 work on `p6.9` (backlog: BDL triage once runs exist — currently the only open item).
 
 ## Home Server — UAT APPROVED, Security Confirmed, Dump Data Deleted, `p5f` Promoted to `main` (2026-12-10)
 
