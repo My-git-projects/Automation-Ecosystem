@@ -1,8 +1,14 @@
 # HANDOFF.md — Live Progress & Session State
 
 ## Last Updated
-- **Date:** December 9, 2026
-- **Last Active Agent:** OpenCode (Phase 6.0 slice 1: AI assistant + AI triage foundation)
+- **Date:** December 11, 2026
+- **Last Active Agent:** OpenCode (home-server local demo launcher)
+
+## Home Server — Local Demo Launcher (2026-12-11)
+
+- Created `Launch-Home-Server.bat` (repo root): local-machine demo launcher for `home-server/` until the Centrino deployment. Rebuilds `home-server/dist/home-server-windows-amd64.exe` when missing/stale vs Go sources, dedicated demo port 3033 (user-chosen 2026-12-11; falls upward to next free port if busy; override `HOME_PORT`), serves on `0.0.0.0` with data in gitignored `home-server/data`, prints local + LAN URLs, opens the browser at `/login.html`, Ctrl+C stops. Verified live: `/api/health` ok, `/login.html` 200, clean stop.
+- Exact next step: Centrino deployment per `home-server/README.md` (unchanged); retire this launcher's role once deployed.
+- **Demo users seeded (same day, user request):** `admin`/`DemoAdmin1!` (admin), `alice`/`DemoAlice1!` (editor), `bobby`/`DemoBobby1!` (viewer — `bob` rejected: usernames ≥5 chars) via CLI `create-user` into gitignored `home-server/data/`; logins verified live (login + `/api/auth/me` 200 for all three). Credentials recorded only in `home-server/data/DEMO-USERS.txt` (local, gitignored — will NOT deploy to Centrino; real family accounts are created on-target).
 
 ## Phase 6.0 — AI Assistant + AI Triage, Slice 1 (2026-12-10)
 
@@ -79,6 +85,14 @@
 - Branch `p6.8` (option 1 chosen by user; BDL ignored). **Duplicate-display issue fixed:** `triage.fingerprint()` previously keyed on raw `caseId`, so the same failure from phase3 runs and latest-run (6.7) got different fingerprints and showed as distinct failures. Fingerprint now keys on a source-independent core — normalized spec title (`name`, identical in both sources) + normalized error message (digits→`#`, redacted, whitespace-collapsed) via new `_title_core()`; `triage_failures()` also de-duplicates merged entries by fingerprint before classifying. Note: cache keys change, so existing `triage-cache.json` entries reclassify once (runtime, gitignored file).
 - Verification: `python -m unittest` (4 suites) **52/52 PASS** (+2 tests: cross-source fingerprint equality, different-title inequality); py_compile clean. Live dedupe proof with real eco data: phase3 case mirrored into a temp latest-run → fingerprints equal, merged `failedCases` = 2 (not 3), classify called once per distinct failure.
 - Replicated: branch `p6.9` created at the `p6.8` tip (`57c24c8`) per convention. Exact next step: Phase 6.9 work on `p6.9` (backlog: BDL triage once runs exist — currently the only open item).
+
+## Phase 6.9 — Assistant Launcher (never 8765/8766) + UAT Ready (2026-12-11)
+
+- Branch `p6.9` (BDL ignored per user; UAT to be performed by user). **Constraint honored globally:** ports 8765/8766 are occupied on this machine by an unrelated process (PID 25132) and must never be bound by the assistant. `assistant/server.py`: `FORBIDDEN_PORTS = {8765, 8766}` guard remaps `ASSISTANT_PORT` upward (default now 8770).
+- **Launchers reworked** (`assistant/start-assistant.ps1`, `assistant/launch-assistant.bat`): scan candidate ports from 8770 (forbidden excluded), reuse a healthy instance if found (`/api/health` ok), else take the first free port, set `ASSISTANT_PORT`, start server, wait healthy, open browser. Bat keeps Ollama auto-start logic. Found+fixed during live testing: the ps1 dependency probe built invalid Python (`names=[fastapi,...]` via `ConvertTo-Json` on piped strings) and null-dereferenced on empty output — probe now builds a quoted literal with a null guard. (Same bug existed in the old ps1.)
+- **UAT entry point for the user:** double-click `assistant\launch-assistant.bat` (or run `assistant\start-assistant.ps1`); assistant opens the browser on 8770+ (first free). Keep the launcher window open; Ctrl+C stops the server.
+- Verification: `python -m unittest` (4 suites) **53/53 PASS** (+1 port-guard test); py_compile clean. **Live launcher test:** started via ps1 `-NoBrowser` → server healthy on **8770** (`ok=True`, branch `p6.9`, ollama=True), 8765/8766 listener (PID 25132) untouched; test instance stopped cleanly afterwards (nothing left listening on 8770+).
+- Exact next step: replicate successful `p6.9` → `p6.10` per convention; user performs UAT via the launcher; backlog: BDL triage once runs exist.
 
 ## Home Server — UAT APPROVED, Security Confirmed, Dump Data Deleted, `p5f` Promoted to `main` (2026-12-10)
 

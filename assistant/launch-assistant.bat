@@ -1,10 +1,13 @@
 @echo off
 setlocal
+REM Automation-Ecosystem AI assistant launcher (phase 6.9).
+REM Ports 8765 and 8766 are NEVER used. Scans 8770..8819 for a healthy
+REM assistant instance or the first free port, then opens the browser.
 set "ASSISTANT_DIR=%~dp0"
 set "PYTHON=%ASSISTANT_DIR%.venv\Scripts\python.exe"
-set "ASSISTANT_URL=http://127.0.0.1:8765"
 set "OLLAMA_API=http://localhost:11434/api/tags"
 set "OLLAMA_EXE="
+set "BASE_PORT=8770"
 pushd "%ASSISTANT_DIR%" || goto fail
 
 if not exist "%PYTHON%" (
@@ -12,16 +15,33 @@ if not exist "%PYTHON%" (
     goto fail
 )
 
-call :request_ok "%ASSISTANT_URL%/api/health"
-if not errorlevel 1 goto open_browser
+REM --- reuse a healthy assistant on a candidate port ---
+for /L %%P in (%BASE_PORT%,1,8819) do (
+    if not "%%P"=="8765" if not "%%P"=="8766" (
+        curl.exe --silent --fail --max-time 1 "http://127.0.0.1:%%P/api/health" 2>nul | findstr /C:""ok"": true" >nul 2>nul
+        if not errorlevel 1 (
+            echo Assistant is already running at http://127.0.0.1:%%P/
+            start "" "http://127.0.0.1:%%P/"
+            popd
+            exit /b 0
+        )
+    )
+)
 
-netstat -ano | findstr /R /C:":8765 .*LISTENING" >nul
-if not errorlevel 1 (
-    echo Port 8765 is already in use, but the assistant health endpoint did not respond.
-    echo Close the stale process shown below, then launch this file again.
-    netstat -ano | findstr /R /C:":8765 .*LISTENING"
+REM --- pick the first free candidate port (never 8765/8766) ---
+set "ASSISTANT_PORT="
+for /L %%P in (%BASE_PORT%,1,8819) do (
+    if not defined ASSISTANT_PORT if not "%%P"=="8765" if not "%%P"=="8766" (
+        netstat -ano | findstr /R /C:":%%P .*LISTENING" >nul 2>nul
+        if errorlevel 1 set "ASSISTANT_PORT=%%P"
+    )
+)
+if not defined ASSISTANT_PORT (
+    echo No free assistant port found in %BASE_PORT%..8819 ^(8765/8766 excluded^).
     goto fail
 )
+set "ASSISTANT_URL=http://127.0.0.1:%ASSISTANT_PORT%"
+echo Using port %ASSISTANT_PORT% (ports 8765/8766 never used).
 
 call :request_ok "%OLLAMA_API%"
 if not errorlevel 1 goto start_assistant
@@ -43,7 +63,7 @@ if errorlevel 1 (
 )
 
 :start_assistant
-echo Starting Automation-Ecosystem Assistant...
+echo Starting Automation-Ecosystem Assistant at %ASSISTANT_URL% ...
 start "Automation-Ecosystem Assistant Server" /min "%PYTHON%" server.py
 call :wait_for_url "%ASSISTANT_URL%/api/health" 60
 if errorlevel 1 (
@@ -51,7 +71,6 @@ if errorlevel 1 (
     goto fail
 )
 
-:open_browser
 echo Assistant is ready at %ASSISTANT_URL%/
 start "" "%ASSISTANT_URL%/"
 popd

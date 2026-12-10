@@ -76,6 +76,11 @@ class GatingTest(unittest.TestCase):
         out3 = server.with_confirmed_args("lookup_faq", {"query": "q"})
         self.assertEqual(out3, {"query": "q"})
 
+    def test_assistant_never_binds_forbidden_ports(self):
+        # Phase 6.9: ports 8765/8766 must never be occupied by the assistant.
+        self.assertEqual(server.FORBIDDEN_PORTS, {8765, 8766})
+        self.assertNotIn(server.PORT, server.FORBIDDEN_PORTS)
+
     def test_model_supplied_permission_does_not_bypass_gate(self):
         # A model setting permitted/opt_in itself must still be gated:
         # confirmation_needed depends only on the confirmed set.

@@ -2,7 +2,7 @@
 
 Run (from the assistant/ folder, venv active):
     python server.py
-Then open http://127.0.0.1:8765
+Then open http://127.0.0.1:8770 (ports 8765/8766 are never bound; see PORT below)
 
 Everything binds to 127.0.0.1 only. The model can only call the whitelisted tools in tools.py.
 Uploaded files live in memory only (they disappear when the server stops).
@@ -36,7 +36,12 @@ INDEX_HTML = BASE_DIR / "static" / "index.html"
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 DEFAULT_MODEL = os.environ.get("ASSISTANT_MODEL", "qwen3:4b")
 HOST = os.environ.get("ASSISTANT_HOST", "127.0.0.1")
-PORT = int(os.environ.get("ASSISTANT_PORT", "8765"))
+# Ports 8765/8766 must never be occupied by the assistant (user constraint,
+# phase 6.9): remap to the next allowed port starting at 8770.
+FORBIDDEN_PORTS = {8765, 8766}
+PORT = int(os.environ.get("ASSISTANT_PORT", "8770"))
+while PORT in FORBIDDEN_PORTS:
+    PORT += 1
 # 4 GB VRAM: default to 4K for lower KV-cache pressure; allow an 8K override.
 NUM_CTX = max(2048, min(8192, int(os.environ.get("ASSISTANT_NUM_CTX", "4096"))))
 # qwen3 "thinking": off by default (faster, no raw reasoning in the reply). ASSISTANT_THINK=1 turns it on;
