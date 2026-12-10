@@ -787,8 +787,8 @@ func TestWifiSettingsAndQR(t *testing.T) {
 	if qr.status != 200 || !strings.Contains(qr.header.Get("Content-Type"), "image/png") || len(qr.raw) < 8 || qr.raw[1] != 'P' {
 		t.Fatalf("QR must be PNG for admin: %d ct=%q len=%d", qr.status, qr.header.Get("Content-Type"), len(qr.raw))
 	}
-	if r := e.req(t, "GET", "/api/settings/wifi-qr.png", nil, viewer); r.status != 403 {
-		t.Fatalf("viewer QR must be 403, got %d", r.status)
+	if r := e.req(t, "GET", "/api/settings/wifi-qr.png", nil, viewer); r.status != 200 {
+		t.Fatalf("viewer QR share must work (p5f-2), got %d", r.status)
 	}
 }
 
@@ -973,6 +973,69 @@ func TestNotificationsBroadcast(t *testing.T) {
 	}
 	if r := e.req(t, "DELETE", "/api/admin/notifications/"+id, nil, admin); r.status != 200 {
 		t.Fatalf("admin delete broadcast: %d %s", r.status, r.raw)
+	}
+}
+
+func TestLinkVisibilityAndWifiShare(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
+	admin := e.mustLogin(t, "admin1", "Admin1!")
+	viewer := e.mustLogin(t, "viewer1", "Viewer1!")
+
+	// Router Admin seeded link migrates to admin-only visibility on load.
+	links, err := e.app.loadLinks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	routerID := ""
+	for _, l := range links {
+		if l.Name == "Router Admin" {
+			routerID = l.ID
+			if l.Visibility != "admin" {
+				t.Fatalf("Router Admin must migrate to admin visibility, got %q", l.Visibility)
+			}
+		}
+	}
+	if routerID == "" {
+		// Seed a router-like link the way the UAT seed script does, then reload.
+		cr := e.req(t, "POST", "/api/links", map[string]any{"name": "Router Admin", "url": "http://192.168.1.1"}, admin)
+		if cr.status != 201 {
+			t.Fatalf("seed router link: %d %s", cr.status, cr.raw)
+		}
+		link, _ := cr.body["link"].(map[string]any)
+		routerID, _ = link["id"].(string)
+		if r := e.req(t, "PUT", "/api/links/"+routerID, map[string]any{"visibility": "admin"}, admin); r.status != 200 {
+			t.Fatalf("set visibility: %d %s", r.status, r.raw)
+		}
+	}
+	// Visibility persists in the API payload.
+	got := e.req(t, "GET", "/api/links", nil, admin)
+	if !strings.Contains(string(got.raw), `"visibility":"admin"`) {
+		t.Fatalf("visibility must persist: %s", got.raw)
+	}
+	if r := e.req(t, "PUT", "/api/links/"+routerID, map[string]any{"visibility": "everyone"}, admin); r.status != 400 {
+		t.Fatalf("invalid visibility must be 400, got %d", r.status)
+	}
+
+	// Wi-Fi share split: viewer sees status + QR, never the password.
+	if r := e.req(t, "PUT", "/api/settings/wifi", map[string]any{"ssid": "HomeNet", "password": "HomeWifi1", "security": "WPA"}, admin); r.status != 200 {
+		t.Fatalf("admin set wifi: %d %s", r.status, r.raw)
+	}
+	st := e.req(t, "GET", "/api/settings/wifi", nil, viewer)
+	if st.status != 200 || bodyStr(st, "ssid") != "HomeNet" || strings.Contains(string(st.raw), "HomeWifi1") || strings.Contains(string(st.raw), `"password"`) {
+		t.Fatalf("viewer wifi status must hide password: %d %s", st.status, st.raw)
+	}
+	reveal := e.req(t, "GET", "/api/settings/wifi?reveal=1", nil, viewer)
+	if strings.Contains(string(reveal.raw), "HomeWifi1") {
+		t.Fatalf("viewer reveal must never return password: %s", reveal.raw)
+	}
+	qr := e.req(t, "GET", "/api/settings/wifi-qr.png", nil, viewer)
+	if qr.status != 200 || !strings.Contains(qr.header.Get("Content-Type"), "image/png") {
+		t.Fatalf("viewer QR share must work: %d %s", qr.status, qr.header.Get("Content-Type"))
+	}
+	if r := e.req(t, "PUT", "/api/settings/wifi", map[string]any{"ssid": "Evil", "password": "EvilWifi1", "security": "WPA"}, viewer); r.status != 403 {
+		t.Fatalf("viewer wifi PUT must stay 403, got %d", r.status)
 	}
 }
 

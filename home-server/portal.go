@@ -207,12 +207,13 @@ func (a *App) readAudit(limit int) []auditEntry {
 /* ------------------------------------------------------------ links */
 
 type Link struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	URL   string `json:"url"`
-	Desc  string `json:"desc,omitempty"`
-	Kind  string `json:"kind"` // "link" | "ecosystem"
-	Emoji string `json:"emoji,omitempty"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	URL        string `json:"url"`
+	Desc       string `json:"desc,omitempty"`
+	Kind       string `json:"kind"` // "link" | "ecosystem"
+	Emoji      string `json:"emoji,omitempty"`
+	Visibility string `json:"visibility,omitempty"` // ""|all = everyone signed in; admin = settings.manage only
 }
 
 func (a *App) linksPath() string { return filepath.Join(a.cfg.DataDir, "links.json") }
@@ -227,6 +228,12 @@ func (a *App) loadLinks() ([]Link, error) {
 	}
 	if links == nil {
 		links = []Link{}
+	}
+	// Migration (p5f-2): the seeded Router Admin tile is admin-only.
+	for i := range links {
+		if links[i].Visibility == "" && links[i].Name == "Router Admin" {
+			links[i].Visibility = "admin"
+		}
 	}
 	return links, nil
 }

@@ -134,7 +134,7 @@
   <!-- ============ PROFILE ============ -->
   <section id="view-profile" hidden>
     <h1>Profile</h1>
-    <div class="card" style="max-width:460px">
+    <div class="card profile-card">
       <p class="muted small" id="profileInfo"></p>
       <form id="changePwForm">
         <label class="field"><span>Current password</span><span class="pw-row"><input type="password" id="cpCurrent" autocomplete="current-password" required><button type="button" class="btn small-btn pw-toggle" data-pw-target="cpCurrent" aria-pressed="false" aria-label="Show current password">Show</button></span></label>
@@ -240,6 +240,16 @@
     <div id="notifList"><p class="muted small">No notifications.</p></div>
   </div>
 </div>
+
+<!-- Bottom tab bar (mobile, ≤680px — replaces top nav there) -->
+<nav class="bottom-nav" id="bottomNav" aria-label="Main (mobile)">
+  <button type="button" data-view="portal" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg><span>Overview</span></button>
+  <button type="button" data-view="files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Files</span></button>
+  <button type="button" data-view="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/><path d="M9 12h6M9 16h6"/></svg><span>Notepad</span></button>
+  <button type="button" data-view="trash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg><span>Trash</span></button>
+  <button type="button" data-view="admin" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg><span>Admin</span></button>
+  <button type="button" data-view="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-3.8 3.8-5.5 7.5-5.5s6.7 1.7 7.5 5.5"/></svg><span>Profile</span></button>
+</nav>
 
 <!-- Upload FAB -->
 <div class="fab-wrap hidden" id="uploadFabWrap">

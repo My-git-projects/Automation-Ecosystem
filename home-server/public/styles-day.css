@@ -497,3 +497,43 @@ label.matrix-check { display: flex; min-height: 44px; align-items: center; justi
 .notif-meta { color: var(--muted); font-size: 0.78rem; font-family: var(--mono); }
 .portal-banner-warn { border-left: 8px solid var(--amber); }
 .portal-banner-alert { border-left: 8px solid var(--rose); background: #FFF5F7; }
+
+/* p5f-2: header restructure, bottom nav, profile, tabs, bell (day) */
+.profile-card { max-width: 560px; margin: 0 auto; }
+label.field > span.pw-row { display: flex; }
+.tab-btn { background: #fff; color: var(--ink); }
+.tab-btn.active { background: var(--ink); color: #fff; }
+.bell-btn.has-unread { background: var(--acid); color: #07130B; }
+.notif-item.unread { background: #F2FFF6; }
+.bottom-nav { display: none; }
+@media (max-width: 900px) {
+  .topbar { position: static; flex-wrap: wrap; }
+  .brand { order: 1; }
+  .topbar-utils { order: 2; }
+  .nav { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  .nav button { flex: 0 0 auto; }
+}
+@media (max-width: 680px) {
+  body { padding-bottom: 92px; }
+  .topbar { flex-wrap: nowrap; }
+  .nav { display: none; }
+  .bottom-nav {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 65;
+    justify-content: space-around; align-items: stretch; gap: 2px;
+    background: #fff; border-top: 2.5px solid var(--ink);
+    padding: 0.45rem 0.4rem calc(0.45rem + env(safe-area-inset-bottom));
+  }
+  .bottom-nav [data-view] {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    background: transparent; border: 2px solid transparent; border-radius: 12px;
+    color: var(--ink); font: inherit; font-size: 10px; font-weight: 700; min-height: 52px;
+    padding: 0.3rem 0.1rem; cursor: pointer;
+  }
+  .bottom-nav [data-view] svg { width: 20px; height: 20px; }
+  .bottom-nav [data-view].active { background: var(--acid); border-color: var(--ink); }
+  .fab-wrap { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+
+/* p5f-2b: site name visible on tablet row (681-900px) */
+@media (min-width: 681px) { .brand .brand-text { display: inline; } }

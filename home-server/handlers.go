@@ -724,6 +724,14 @@ func (a *App) handleCreateLink(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]any{"error": "Kind must be link or ecosystem.", "code": "BAD_REQUEST"})
 		return
 	}
+	body.Visibility = strings.ToLower(strings.TrimSpace(body.Visibility))
+	if body.Visibility == "" {
+		body.Visibility = "all"
+	}
+	if body.Visibility != "all" && body.Visibility != "admin" {
+		writeJSON(w, 400, map[string]any{"error": "Visibility must be all or admin.", "code": "BAD_REQUEST"})
+		return
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	links, err := a.loadLinks()
@@ -763,6 +771,10 @@ func (a *App) handleUpdateLink(w http.ResponseWriter, r *http.Request) {
 		}
 		body.URL = strings.TrimRight(strings.TrimSpace(body.URL), "/")
 	}
+	if v := strings.ToLower(strings.TrimSpace(body.Visibility)); v != "" && v != "all" && v != "admin" {
+		writeJSON(w, 400, map[string]any{"error": "Visibility must be all or admin.", "code": "BAD_REQUEST"})
+		return
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	links, err := a.loadLinks()
@@ -784,6 +796,9 @@ func (a *App) handleUpdateLink(w http.ResponseWriter, r *http.Request) {
 			links[i].Emoji = body.Emoji
 			if body.Kind == "link" || body.Kind == "ecosystem" {
 				links[i].Kind = body.Kind
+			}
+			if v := strings.ToLower(strings.TrimSpace(body.Visibility)); v == "all" || v == "admin" {
+				links[i].Visibility = v
 			}
 		}
 	}
@@ -834,7 +849,9 @@ func (a *App) handleDeleteLink(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) handleGetWifi(w http.ResponseWriter, r *http.Request) {
 	user, roles := mustUser(r), mustRoles(r)
-	if !requirePerm(w, user, roles, "settings.manage") {
+	canManage := user.hasPerm(roles, "settings.manage")
+	if !canManage && !user.hasPerm(roles, "notifications.read") {
+		writeJSON(w, 403, map[string]any{"error": "You do not have permission for this action.", "code": "FORBIDDEN"})
 		return
 	}
 	s, err := a.loadWifiSettings()
@@ -846,6 +863,12 @@ func (a *App) handleGetWifi(w http.ResponseWriter, r *http.Request) {
 		"configured": s.SSID != "",
 		"ssid":       s.SSID,
 		"security":   s.Security,
+	}
+	if !canManage {
+		// Share-only view for signed-in family: network name + security,
+		// never the password (the QR image carries it for join purposes).
+		writeJSON(w, 200, resp)
+		return
 	}
 	if r.URL.Query().Get("reveal") == "1" {
 		resp["password"] = s.Password
@@ -903,7 +926,10 @@ func (a *App) handlePutWifi(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) handleWifiQR(w http.ResponseWriter, r *http.Request) {
 	user, roles := mustUser(r), mustRoles(r)
-	if !requirePerm(w, user, roles, "settings.manage") {
+	// QR is for sharing with household members: any signed-in role with
+	// notifications.read may fetch it; settings edit/reveal stays admin-only.
+	if !user.hasPerm(roles, "settings.manage") && !user.hasPerm(roles, "notifications.read") {
+		writeJSON(w, 403, map[string]any{"error": "You do not have permission for this action.", "code": "FORBIDDEN"})
 		return
 	}
 	s, err := a.loadWifiSettings()

@@ -262,7 +262,8 @@
     check: '<path d="M20 6 9 17l-5-5"/>',
     home2: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
     sparkle: '<path d="M12 2l2.1 7.9L22 12l-7.9 2.1L12 22l-2.1-7.9L2 12l7.9-2.1z" fill="currentColor" stroke="none"/>',
-    upload: '<path d="M12 16V4"/><path d="m6.5 9.5 5.5-5.5 5.5 5.5"/><path d="M4 20h16"/>'
+    upload: '<path d="M12 16V4"/><path d="m6.5 9.5 5.5-5.5 5.5 5.5"/><path d="M4 20h16"/>',
+    wifi: '<path d="M2.5 9a15 15 0 0 1 19 0"/><path d="M5.5 12.5a10.5 10.5 0 0 1 13 0"/><path d="M8.6 15.8a6 6 0 0 1 6.8 0"/><circle cx="12" cy="19.4" r="1.1" fill="currentColor" stroke="none"/>'
   };
   function svgIcon(name, cls) {
     cls = cls || '';
@@ -285,6 +286,10 @@
   function isVideo(name) { return ['mp4', 'webm', 'mov', 'm4v'].indexOf((name.split('.').pop() || '').toLowerCase()) >= 0; }
 
   /* ---------------- navigation ---------------- */
+  function setNavHidden(view, hidden) {
+    document.querySelectorAll('[data-view="' + view + '"]').forEach(function (el) { el.hidden = hidden; });
+  }
+
   function canAccessView(name) {
     if (name === 'files') return has('files.browse');
     if (name === 'notes') return has('notes.read');
@@ -303,7 +308,7 @@
     ['portal', 'files', 'notes', 'trash', 'admin', 'profile'].forEach(function (v) {
       $('view-' + v).hidden = v !== name;
     });
-    document.querySelectorAll('#mainNav button').forEach(function (b) {
+    document.querySelectorAll('#mainNav button, .bottom-nav [data-view]').forEach(function (b) {
       b.classList.toggle('active', b.dataset.view === name);
     });
     if (name === 'portal') loadPortal();
@@ -318,6 +323,9 @@
     }
   }
   document.querySelectorAll('#mainNav button').forEach(function (b) {
+    b.addEventListener('click', function () { showView(b.dataset.view); });
+  });
+  document.querySelectorAll('.bottom-nav [data-view]').forEach(function (b) {
     b.addEventListener('click', function () { showView(b.dataset.view); });
   });
 
@@ -350,6 +358,7 @@
           '<div class="inline-form">' +
           '<label class="field"><span>Emoji</span><input type="text" id="lnEmoji" maxlength="4" value="' + esc(link.emoji || '') + '"></label>' +
           '<label class="field"><span>Kind</span><select id="lnKind"><option value="link"' + (link.kind !== 'ecosystem' ? ' selected' : '') + '>Link</option><option value="ecosystem"' + (link.kind === 'ecosystem' ? ' selected' : '') + '>Automation Ecosystem</option></select></label>' +
+          '<label class="field"><span>Who can see it</span><select id="lnVisibility"><option value="all"' + (link.visibility !== 'admin' ? ' selected' : '') + '>Everyone signed in</option><option value="admin"' + (link.visibility === 'admin' ? ' selected' : '') + '>Admins only</option></select></label>' +
           '</div>';
       },
       onConfirm: function (body) {
@@ -360,7 +369,8 @@
           name: name, url: url,
           desc: body.querySelector('#lnDesc').value,
           emoji: body.querySelector('#lnEmoji').value,
-          kind: body.querySelector('#lnKind').value
+          kind: body.querySelector('#lnKind').value,
+          visibility: body.querySelector('#lnVisibility') ? body.querySelector('#lnVisibility').value : 'all'
         }).then(function () { toast('Link updated'); loadPortal(); })
           .catch(function (e) { toast(e.message, true); });
       }
@@ -534,6 +544,8 @@
     if (wrap) wrap.classList.remove('hidden');
     api('/api/notifications').then(function (data) {
       var unread = data.unread || 0;
+      var bellBtn = $('bellBtn');
+      if (bellBtn) bellBtn.classList.toggle('has-unread', unread > 0);
       if (badge) {
         badge.textContent = unread > 99 ? '99+' : String(unread);
         badge.classList.toggle('hidden', unread === 0);
@@ -567,7 +579,8 @@
     list.querySelectorAll('[data-notif-id]').forEach(function (el) {
       function act() {
         api('/api/notifications/' + encodeURIComponent(el.dataset.notifId) + '/read', { method: 'POST' })
-          .then(function () { openNotifPanel(); refreshBellAndBanner(); })
+          .then(function () { return api('/api/notifications'); })
+          .then(function (data) { renderNotifList(data.notifications || []); refreshBellAndBanner(); })
           .catch(function (e) { toast(e.message, true); });
       }
       el.addEventListener('click', act);
@@ -586,7 +599,8 @@
   $('notifBackdrop').addEventListener('click', function (e) { if (e.target === this) closeModal(this); });
   $('notifMarkAll').addEventListener('click', function () {
     api('/api/notifications/read-all', { method: 'POST' })
-      .then(function () { renderNotifList([]); openNotifPanel(); refreshBellAndBanner(); })
+      .then(function () { return api('/api/notifications'); })
+      .then(function (data) { renderNotifList(data.notifications || []); refreshBellAndBanner(); })
       .catch(function (e) { toast(e.message, true); });
   });
 
@@ -689,11 +703,36 @@
     });
   }
 
+  function loadWifiShareTile() {
+    if (!has('notifications.read')) return;
+    api('/api/settings/wifi').then(function (s) {
+      if (!s.configured) return;
+      var grid = $('linkGrid');
+      if (!grid || grid.querySelector('[data-wifi-share]')) return;
+      grid.insertAdjacentHTML('afterbegin',
+        '<button type="button" class="card tile link-tile" data-wifi-share id="wifiShareTile">' +
+        '<span class="area-icon">' + svgIcon('wifi') + '</span>' +
+        '<span><h3>Share Wi-Fi</h3><p>Tap to show the QR code for &ldquo;' + esc(s.ssid) + '&rdquo;</p></span></button>');
+      var tile = grid.querySelector('[data-wifi-share]');
+      if (tile) tile.addEventListener('click', function () {
+        openActionModal({
+          title: 'Join Wi-Fi — ' + s.ssid, confirmLabel: 'Done',
+          build: function (body) {
+            body.innerHTML = '<div style="text-align:center"><img class="wifi-qr" style="width:240px;height:240px" src="/api/settings/wifi-qr.png?t=' + Date.now() + '" alt="QR code to join ' + esc(s.ssid) + '">' +
+              '<p class="muted small">Point a phone camera at the code to join &ldquo;' + esc(s.ssid) + '&rdquo;.</p></div>';
+          },
+          onConfirm: function () {}
+        });
+      });
+    }).catch(function () { /* share tile is progressive enhancement */ });
+  }
+
   function renderLinks(eco) {
     api('/api/links').then(function (data) {
       var links = data.links || [];
       var ecoLink = null, others = [];
       links.forEach(function (l) { if (l.kind === 'ecosystem' && !ecoLink) ecoLink = l; else others.push(l); });
+      others = others.filter(function (l) { return !(l.visibility === 'admin' && !has('settings.manage')); });
       $('ecoArea').innerHTML = ecoLink
         ? '<div class="eco-wrap">' + ecoTileHTML(ecoLink, eco) +
           (has('links.manage') ? '<button type="button" class="btn small-btn eco-edit-btn" data-edit-eco aria-label="Edit Automation Ecosystem tile">Edit</button>' : '') + '</div>'
@@ -725,6 +764,7 @@
         });
       });
       $('linkForm').classList.toggle('hidden', !has('links.manage'));
+      loadWifiShareTile();
     }).catch(function () {});
   }
 
@@ -1471,11 +1511,14 @@
     $('chipRole').textContent = data.user.role;
     $('profileInfo').textContent = 'Signed in as ' + data.user.username + ' · role: ' + data.user.role +
       (data.user.quotaMB ? ' · personal quota: ' + fmtSize(data.user.quotaMB * 1024 * 1024) : '');
-    $('navAdmin').hidden = !(has('users.manage') || has('roles.manage') || has('audit.view') || has('notifications.manage'));
-    $('navTrash').hidden = !(has('files.delete') || has('files.restore') || has('files.permanent_delete'));
-    $('navFiles').hidden = !has('files.browse');
-    $('navNotes').hidden = !has('notes.read');
+    setNavHidden('admin', !(has('users.manage') || has('roles.manage') || has('audit.view') || has('notifications.manage')));
+    setNavHidden('trash', !(has('files.delete') || has('files.restore') || has('files.permanent_delete')));
+    setNavHidden('files', !has('files.browse'));
+    setNavHidden('notes', !has('notes.read'));
     $('tabNotifBtn').hidden = !has('notifications.manage');
+    if (has('notifications.read')) {
+      setInterval(function () { if (!document.hidden) refreshBellAndBanner(); }, 30000);
+    }
     $('tabUsersBtn').hidden = !has('users.manage');
     $('tabRolesBtn').hidden = !has('roles.manage');
     $('tabAuditBtn').hidden = !has('audit.view');

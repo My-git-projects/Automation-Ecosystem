@@ -299,5 +299,26 @@ test.describe('Home Server portal', () => {
     await expect(page.locator('#notifList').getByText(`pw broadcast ${stamp}`)).toBeVisible();
     await page.locator('#notifMarkAll').click();
     await expect(page.locator('#bellBadge')).toBeHidden();
+    await page.locator('#notifClose').click();
+
+    // Share Wi-Fi tile is offered to viewers; Router Admin tile is admin-only.
+    await expect(page.locator('[data-wifi-share]')).toBeVisible();
+    await expect(page.locator('.link-tile', { hasText: 'Router Admin' })).toHaveCount(0);
+    await page.locator('[data-wifi-share]').click();
+    await expect(page.locator('#actionBody img.wifi-qr')).toBeVisible();
+    await page.locator('#actionCancel').click();
+  });
+
+  test('mobile bottom nav replaces the top tabs', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${base}/login.html`);
+    await page.getByLabel('Username', { exact: true }).fill(adminUser);
+    await page.locator('#password').fill(adminPassword);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText(new RegExp(`Good (morning|afternoon|evening), ${adminUser}`, 'i'))).toBeVisible();
+    await expect(page.locator('.bottom-nav')).toBeVisible();
+    await expect(page.locator('#mainNav')).toBeHidden();
+    await page.locator('.bottom-nav [data-view="files"]').click();
+    await expect(page.locator('#view-files:not([hidden])')).toBeVisible();
   });
 });
