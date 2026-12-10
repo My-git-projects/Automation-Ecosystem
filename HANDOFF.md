@@ -66,7 +66,7 @@
 - **Defect found + fixed:** model verdict JSON arrived malformed (unclosed `likelyCauses` array) twice → `unknown/Unparseable`. Added `_salvage_verdict()` field-scraping fallback in `classify()` (+2 tests). Re-classify → **`script` / high**.
 - **Healer flow (`healer` skill):** `inspect_script` ok → `propose_healing_patch` (qwen-coder, 32.3s) proposed exactly `await expect(page).toHaveTitle('Example Domain');` → apply without permission refused → apply with permission applied exactly-once.
 - **`verification-before-completion`:** re-ran sample + neighbouring `smoke-check.spec.ts` (chromium) → **2 passed (2.9s)**; Python suites **47/47 PASS**; no lint script in repo (checked `package.json`). Sample spec kept as the passing scenario fixture (comment updated to healed state). Ingest-generated artifacts (`history.json`, `latest-run.json`, `STATUS.json`) restored — commit stays surgical: sample spec + `assistant/triage.py` salvage + tests + this entry.
-- Exact next step: replicate successful `p6.6` → `p6.7` per convention; backlog: ingest→phase3-runs unification so ad-hoc failures reach the triage tool; BDL triage once runs exist.
+- Replicated: branch `p6.7` created at the `p6.6` tip (`f121e7d`) per convention. Exact next step: Phase 6.7 work on `p6.7` (backlog: ingest→phase3-runs unification so ad-hoc failures reach the triage tool; BDL triage once runs exist).
 
 ## Home Server — UAT APPROVED, Security Confirmed, Dump Data Deleted, `p5f` Promoted to `main` (2026-12-10)
 
