@@ -473,6 +473,26 @@
       <p id="triage-summary">No summary loaded yet.</p>
     </article>
 
+    <div class="outcomes" id="triage-cards"></div>
+
+    <article class="panel">
+      <div class="panel-head">
+        <div><span class="eyebrow">Classification mix</span><h2>Script vs runtime errors</h2></div>
+      </div>
+      <div id="triage-graph"></div>
+      <p class="section-meta" id="triage-graph-note">Load triage to see the split.</p>
+      <div class="panel-head"><div><span class="eyebrow">Trend</span><h2>Failures per recent run</h2></div></div>
+      <div id="triage-trend"></div>
+    </article>
+
+    <article class="panel">
+      <div class="panel-head">
+        <div><span class="eyebrow">Healer impact</span><h2>Healed by patching</h2></div>
+        <span class="count-badge zero" id="triage-healed-count">0</span>
+      </div>
+      <ul class="concerns" id="triage-healed"></ul>
+    </article>
+
     <div id="triage-cases"></div>
   </section>
     </main>

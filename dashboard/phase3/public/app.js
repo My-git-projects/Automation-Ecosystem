@@ -242,6 +242,41 @@
   }
 
   // ---------------------------------------------------------- AI Triage (Command Center tab)
+  function renderTriageStats(st, t) {
+    const cc = st.classificationCounts || {};
+    const distinct = st.distinct != null ? st.distinct : (t.failedCases || []).length;
+    const total = (cc.script || 0) + (cc.runtime || 0) + (cc.unknown || 0) || distinct;
+    const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
+    const cardsBox = $('#triage-cards'), graph = $('#triage-graph'), note = $('#triage-graph-note'), trend = $('#triage-trend'), healedList = $('#triage-healed'), healedCount = $('#triage-healed-count');
+    if (cardsBox) {
+      cardsBox.innerHTML = '';
+      const card = (cls, label, num, foot) => { const a = document.createElement('article'); a.className = 'outcome ' + cls; const h = document.createElement('h3'); h.textContent = label; const n = document.createElement('div'); n.className = 'o-num'; n.textContent = num; const p = document.createElement('p'); p.textContent = foot; a.append(h, n, p); cardsBox.appendChild(a); };
+      card('total', 'Distinct failures', distinct, 'fingerprints under triage');
+      card('fail', 'Script errors', `${cc.script || 0} (${pct(cc.script || 0)}%)`, 'fixable in test code');
+      card('pass', 'Runtime errors', `${cc.runtime || 0} (${pct(cc.runtime || 0)}%)`, 'app / environment side');
+      card('review', 'Unknown', `${cc.unknown || 0} (${pct(cc.unknown || 0)}%)`, 'needs another look');
+      card('pass', 'Healed by healer', st.healedCount || 0, 'failed earlier, passing now');
+      card('total', 'Cached verdicts', `${st.cacheHits || 0}/${total}`, 'model calls saved');
+    }
+    if (graph) {
+      graph.innerHTML = ''; graph.className = 'triage-bar';
+      [['script', cc.script || 0], ['runtime', cc.runtime || 0], ['unknown', cc.unknown || 0]].forEach(([k, n]) => { if (!n) return; const seg = document.createElement('div'); seg.className = 'triage-seg seg-' + k; seg.style.width = pct(n) + '%'; seg.title = `${k}: ${n}`; graph.appendChild(seg); });
+      if (note) note.textContent = total ? `script ${cc.script || 0} · runtime ${cc.runtime || 0} · unknown ${cc.unknown || 0} — of ${total} distinct failure(s)` : 'No classified failures yet.';
+    }
+    if (trend) {
+      trend.innerHTML = ''; trend.className = 'triage-trend';
+      const rows = st.trend || []; const max = Math.max(1, ...rows.map((r) => r.failed || 0));
+      rows.forEach((r) => { const wrap = document.createElement('div'); wrap.className = 'trend-col'; const bar = document.createElement('div'); bar.className = 'trend-bar'; bar.style.height = Math.max(4, Math.round(((r.failed || 0) / max) * 56)) + 'px'; bar.title = `${r.runId} · ${r.failed} failed`; const lab = document.createElement('span'); lab.textContent = r.failed || 0; wrap.append(bar, lab); trend.appendChild(wrap); });
+      if (!rows.length) trend.textContent = 'No runs recorded for this project yet.';
+    }
+    if (healedList) {
+      healedList.innerHTML = '';
+      (st.healed || []).forEach((x) => { const li = document.createElement('li'); const s = document.createElement('span'); s.textContent = `${x.name} — failed in ${x.firstFailedRun}, passing since ${x.healedRun}`; li.appendChild(s); healedList.appendChild(li); });
+      if (!(st.healed || []).length) { const li = document.createElement('li'); li.textContent = 'No healed cases recorded yet for this project.'; healedList.appendChild(li); }
+    }
+    if (healedCount) healedCount.textContent = st.healedCount || 0;
+  }
+
   async function loadAiTriage() {
     const status = $('#triage-status'), sum = $('#triage-summary'), box = $('#triage-cases');
     if (!sum || !box) return;
@@ -257,6 +292,7 @@
       sum.textContent = s.ok
         ? `Latest run ${s.report_started} (report ${s.report_file_modified}) · total ${s.totals.total} · passed ${s.totals.passed} · failed ${s.totals.failed} · skipped ${s.totals.skipped} · flaky ${s.totals.flaky}`
         : 'No latest-run summary available yet.';
+      renderTriageStats(data.stats || {}, t);
       box.innerHTML = '';
       const mkList = (card, label, items) => {
         if (!items || !items.length) return;
@@ -274,10 +310,13 @@
         meta.className = 'section-meta';
         meta.textContent = `Run ${c.runId || ''}`;
         card.appendChild(meta);
-        if (c.summary) { const p = document.createElement('p'); p.textContent = c.summary; card.appendChild(p); }
-        mkList(card, 'evidence', c.evidence);
-        mkList(card, 'likely', c.likelyCauses);
-        mkList(card, 'next', c.nextChecks);
+        const det = document.createElement('details');
+        const dsum = document.createElement('summary'); dsum.textContent = 'Details — evidence & next checks'; det.appendChild(dsum);
+        if (c.summary) { const p = document.createElement('p'); p.textContent = c.summary; det.appendChild(p); }
+        mkList(det, 'evidence', c.evidence);
+        mkList(det, 'likely', c.likelyCauses);
+        mkList(det, 'next', c.nextChecks);
+        card.appendChild(det);
         if (c.classification === 'script') {
           const a = document.createElement('a');
           a.className = 'button primary';

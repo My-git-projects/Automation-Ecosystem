@@ -735,3 +735,10 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .triage-case { margin-top: 12px; }
 .triage-case h3 { margin: 0 0 4px; }
 .triage-case ul { margin: 6px 0; padding-left: 18px; }
+.triage-bar { display: flex; height: 18px; border-radius: 9px; overflow: hidden; background: #1b2a44; }
+.triage-seg.seg-script { background: #e5534b; }
+.triage-seg.seg-runtime { background: #5ca8ff; }
+.triage-seg.seg-unknown { background: #8b949e; }
+.triage-trend { display: flex; gap: 8px; align-items: flex-end; min-height: 76px; }
+.trend-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.trend-bar { width: 18px; background: #5ca8ff; border-radius: 4px 4px 0 0; }

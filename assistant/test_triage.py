@@ -50,6 +50,36 @@ class TriageTest(unittest.TestCase):
                   "error": {"message": msg}}
         self.assertEqual(triage.fingerprint(phase3), triage.fingerprint(latest))
 
+    def test_failure_stats_healed_detection(self):
+        # Phase 6.10: case fails in run1, passes in run2 -> healed; B still failing.
+        import json as _json
+        import tempfile
+        from pathlib import Path as _P
+        with tempfile.TemporaryDirectory() as d:
+            runs = _P(d)
+            (runs / "run-1.json").write_text(_json.dumps({
+                "runId": "run-1", "projectId": "automation-ecosystem", "startedAt": "2026-01-01T00:00:00Z",
+                "summary": {"failed": 2},
+                "cases": [{"name": "case A", "status": "failed"}, {"name": "case B", "status": "failed"}]}), encoding="utf-8")
+            (runs / "run-2.json").write_text(_json.dumps({
+                "runId": "run-2", "projectId": "automation-ecosystem", "startedAt": "2026-01-02T00:00:00Z",
+                "summary": {"failed": 1},
+                "cases": [{"name": "case A", "status": "passed"}, {"name": "case B", "status": "failed"}]}), encoding="utf-8")
+            orig = triage.RUNS_DIR
+            triage.RUNS_DIR = runs
+            try:
+                stats = triage.failure_stats("automation-ecosystem", [
+                    {"classification": "script", "fromCache": True},
+                    {"classification": "runtime", "fromCache": False}])
+            finally:
+                triage.RUNS_DIR = orig
+        self.assertEqual(stats["classificationCounts"], {"script": 1, "runtime": 1, "unknown": 0})
+        self.assertEqual(stats["cacheHits"], 1)
+        self.assertEqual(stats["healedCount"], 1)
+        self.assertEqual(stats["healed"][0]["name"], "case A")
+        self.assertEqual(stats["stillFailing"], ["case B"])
+        self.assertEqual(len(stats["trend"]), 2)
+
     def test_fingerprint_ignores_ansi_escapes(self):
         # Phase 6.10: latest-run messages carry ANSI codes; phase3 ingest
         # strips them. Same failure must still collide.

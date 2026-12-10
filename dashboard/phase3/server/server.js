@@ -235,7 +235,14 @@ app.get('/api/ai-triage', wrap((req, res) => {
   const assistantDir = path.resolve(__dirname, '..', '..', '..', 'assistant');
   const venvPy = path.join(assistantDir, '.venv', 'Scripts', 'python.exe');
   const py = fs.existsSync(venvPy) ? venvPy : 'python';
-  const code = "import json,sys;sys.path.insert(0,sys.argv[1]);import triage,tools;p=sys.argv[2];print(json.dumps({'triage':triage.triage_failures(p),'summary':tools.parse_latest_report('all')}))";
+  const code = [
+    'import json,sys',
+    'sys.path.insert(0,sys.argv[1])',
+    'import triage,tools',
+    'p=sys.argv[2]',
+    't=triage.triage_failures(p)',
+    "print(json.dumps({'triage':t,'summary':tools.parse_latest_report('all'),'stats':triage.failure_stats(p,t.get('failedCases') or [])}))",
+  ].join('\n');
   execFile(py, ['-c', code, assistantDir, project], { timeout: 600000, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
     if (err) return res.status(502).json({ error: 'AI triage unavailable: ' + String(stderr || err.message).slice(-300) });
     try { res.json(JSON.parse(String(stdout).trim().split(/\n/).pop())); }

@@ -296,6 +296,53 @@ def triage_failures(project_id: str = "local-sandbox") -> Dict[str, Any]:
             "templateVersion": TEMPLATE_VERSION, "failedCases": results}
 
 
+def failure_stats(project_id: str, verdicts: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Aggregate stats for the Command Center AI Triage cards/graph (phase 6.10).
+
+    Healed = a case (by name) that failed in an earlier phase3 run for this
+    project and passed in a later run. Trend = failed-count per run (last 10).
+    """
+    counts = {"script": 0, "runtime": 0, "unknown": 0}
+    for v in verdicts or []:
+        cls = v.get("classification") or "unknown"
+        counts[cls if cls in counts else "unknown"] += 1
+    healed: List[Dict[str, str]] = []
+    healed_names = set()
+    first_failed: Dict[str, str] = {}
+    trend: List[Dict[str, Any]] = []
+    still_failing: List[str] = []
+    for f in sorted(RUNS_DIR.glob("*.json")) if RUNS_DIR.exists() else []:
+        try:
+            run = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if run.get("projectId") != project_id:
+            continue
+        trend.append({"runId": run.get("runId"), "startedAt": run.get("startedAt"),
+                      "failed": (run.get("summary") or {}).get("failed", 0)})
+        still_failing = []
+        for case in run.get("cases") or []:
+            name = case.get("name") or case.get("caseId") or ""
+            if case.get("status") == "failed":
+                first_failed.setdefault(name, run.get("runId"))
+                still_failing.append(name)
+            elif case.get("status") == "passed" and name in first_failed and name not in healed_names:
+                healed_names.add(name)
+                healed.append({"name": name, "firstFailedRun": first_failed[name],
+                               "healedRun": run.get("runId")})
+    return {
+        "classificationCounts": counts,
+        "distinct": len(verdicts or []),
+        "totalOccurrences": sum(1 for _ in verdicts or []),
+        "cacheHits": sum(1 for v in (verdicts or []) if v.get("fromCache")),
+        "healedCount": len(healed),
+        "healed": healed[:10],
+        "stillFailing": still_failing[:10],
+        "stillFailingCount": len(still_failing),
+        "trend": trend[-10:],
+    }
+
+
 def _test_file(relpath: str) -> Optional[Path]:
     """Resolve a path strictly inside tests/, or None."""
     p = (TESTS_DIR / relpath).resolve()
