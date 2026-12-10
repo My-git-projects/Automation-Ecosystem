@@ -51,6 +51,7 @@ test.describe('Home Server portal', () => {
       buffer: Buffer.from('home server playwright upload'),
     });
     await expect(page.getByText(fileName)).toBeVisible();
+    await expect(page.locator('#toast.error')).toBeHidden();
   });
 
   test('admin: create a viewer user from the UI', async ({ page }) => {

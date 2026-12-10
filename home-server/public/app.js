@@ -907,7 +907,6 @@
       });
     });
 
-    $('uploadLabel').classList.toggle('hidden', !has('files.upload'));
     $('newFolderBtn').classList.toggle('hidden', !has('files.create_folder'));
   }
 
