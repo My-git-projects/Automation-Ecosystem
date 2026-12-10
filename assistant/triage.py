@@ -130,6 +130,35 @@ def _extract_json_object(content: str) -> Dict[str, Any]:
         return {}
 
 
+def _salvage_verdict(content: str) -> Dict[str, Any]:
+    """Fallback for malformed model JSON (e.g. unclosed arrays): scrape fields."""
+    def _str_field(key: str) -> str:
+        m = re.search(r'"' + key + r'"\s*:\s*"((?:[^"\\]|\\.)*)"', content or "")
+        if not m:
+            return ""
+        try:
+            return json.loads('"' + m.group(1) + '"')
+        except Exception:
+            return m.group(1)
+
+    def _list_field(key: str) -> List[str]:
+        m = re.search(r'"' + key + r'"\s*:\s*\[(.*?)(?:"nextChecks"\s*:|\])', content or "", re.S)
+        if not m:
+            return []
+        return [json.loads('"' + s + '"') if "\\" in s else s
+                for s in re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))]
+
+    verdict = {
+        "classification": _str_field("classification"),
+        "confidence": _str_field("confidence"),
+        "summary": _str_field("summary"),
+        "evidence": _list_field("evidence"),
+        "likelyCauses": _list_field("likelyCauses"),
+        "nextChecks": _list_field("nextChecks"),
+    }
+    return verdict if verdict["classification"] in {"script", "runtime", "unknown"} else {}
+
+
 def classify(bundle: Dict[str, Any]) -> Dict[str, Any]:
     try:
         resp = httpx.post(
@@ -142,7 +171,8 @@ def classify(bundle: Dict[str, Any]) -> Dict[str, Any]:
             timeout=180,
         )
         resp.raise_for_status()
-        parsed = _extract_json_object(resp.json()["message"]["content"])
+        content = resp.json()["message"]["content"]
+        parsed = _extract_json_object(content) or _salvage_verdict(content)
         if parsed.get("classification") in {"script", "runtime", "unknown"}:
             parsed.setdefault("evidence", [])
             return parsed

@@ -58,6 +58,31 @@ class TriageTest(unittest.TestCase):
         self.assertIs(payload["think"], False)
         self.assertEqual(payload["options"]["num_predict"], 768)
 
+    def test_salvage_malformed_verdict(self):
+        # Real malformed reply shape seen live in phase 6.6 (unclosed likelyCauses array).
+        bad = ('{"classification":"script","confidence":"medium","summary":"locator not found",'
+               '"evidence":["element(s) not found","Timeout: 5000ms"],'
+               '"likelyCauses":["wrong accessible name","Incorrect locator strategy",'
+               '"nextChecks":["Verify actual DOM elements"]}')
+        v = triage._salvage_verdict(bad)
+        self.assertEqual(v["classification"], "script")
+        self.assertEqual(v["summary"], "locator not found")
+        self.assertIn("Timeout: 5000ms", v["evidence"])
+        self.assertIn("wrong accessible name", v["likelyCauses"])
+        self.assertIn("Verify actual DOM elements", v["nextChecks"])
+        self.assertEqual(triage._salvage_verdict("nothing here"), {})
+
+    def test_classify_recovers_malformed_json(self):
+        fake = mock.Mock()
+        fake.raise_for_status = lambda: None
+        fake.json = lambda: {"message": {"content":
+            '{"classification":"runtime","confidence":"high","summary":"app down",'
+            '"evidence":["500"],"likelyCauses":["deploy","nextChecks":["check logs"]}'}}
+        with mock.patch.object(triage.httpx, "post", return_value=fake):
+            v = triage.classify({"caseId": "C1"})
+        self.assertEqual(v["classification"], "runtime")
+        self.assertNotIn("_transient", v)
+
     def test_extract_json_object_tolerates_prose(self):
         out = triage._extract_json_object('Here is the verdict: {"classification":"script"} hope that helps')
         self.assertEqual(out["classification"], "script")
