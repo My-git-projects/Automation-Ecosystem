@@ -102,6 +102,7 @@
       $('#f-project').value = $('#hdr-project').value;
       loadHistory();
     }
+    if (screen === 'triage' && (!state.visited.has(screen) || force)) loadAiTriage();
     state.visited.add(screen);
   }
   window.addEventListener('hashchange', () => show(location.hash.slice(1)));
@@ -238,6 +239,64 @@
     } catch {}
     const showDot = hasFresh || hasNewProject;
     document.querySelectorAll('.runner-dot').forEach((el) => { el.hidden = !showDot; });
+  }
+
+  // ---------------------------------------------------------- AI Triage (Command Center tab)
+  async function loadAiTriage() {
+    const status = $('#triage-status'), sum = $('#triage-summary'), box = $('#triage-cases');
+    if (!sum || !box) return;
+    const pSel = $('#triage-project');
+    const project = (pSel && pSel.value) || 'automation-ecosystem';
+    if (status) status.textContent = 'Classifying failures… (first look per failure takes ~30–45s; cached verdicts are instant)';
+    try {
+      const data = await api(`/api/ai-triage?projectId=${encodeURIComponent(project)}`);
+      const t = data.triage || {}, s = data.summary || {};
+      if (status) status.textContent = t.ok
+        ? `Project ${t.project} · model ${t.model || ''} · ${(t.failedCases || []).length} failed case(s)`
+        : ('Unavailable: ' + (t.error || 'unknown error'));
+      sum.textContent = s.ok
+        ? `Latest run ${s.report_started} (report ${s.report_file_modified}) · total ${s.totals.total} · passed ${s.totals.passed} · failed ${s.totals.failed} · skipped ${s.totals.skipped} · flaky ${s.totals.flaky}`
+        : 'No latest-run summary available yet.';
+      box.innerHTML = '';
+      const mkList = (card, label, items) => {
+        if (!items || !items.length) return;
+        const ul = document.createElement('ul');
+        items.slice(0, 3).forEach((x) => { const li = document.createElement('li'); li.textContent = `${label}: ${x}`; ul.appendChild(li); });
+        card.appendChild(ul);
+      };
+      (t.failedCases || []).forEach((c) => {
+        const card = document.createElement('article');
+        card.className = 'panel triage-case';
+        const h = document.createElement('h3');
+        h.textContent = `${c.classification || 'unknown'} (${c.confidence || ''}) · ${c.caseId}${c.fromCache ? ' · from cache' : ''}`;
+        card.appendChild(h);
+        const meta = document.createElement('p');
+        meta.className = 'section-meta';
+        meta.textContent = `Run ${c.runId || ''}`;
+        card.appendChild(meta);
+        if (c.summary) { const p = document.createElement('p'); p.textContent = c.summary; card.appendChild(p); }
+        mkList(card, 'evidence', c.evidence);
+        mkList(card, 'likely', c.likelyCauses);
+        mkList(card, 'next', c.nextChecks);
+        if (c.classification === 'script') {
+          const a = document.createElement('a');
+          a.className = 'button primary';
+          a.href = 'http://127.0.0.1:8770/';
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = 'Open in chatbot to patch →';
+          a.title = 'Opens the assistant chatbot; there, ask to inspect/propose a patch for this case (confirmation-gated).';
+          card.appendChild(a);
+        }
+        box.appendChild(card);
+      });
+      if (!(t.failedCases || []).length) { const p = document.createElement('p'); p.textContent = 'No failed cases in this scope. Nothing to triage.'; box.appendChild(p); }
+    } catch (e) {
+      if (status) status.textContent = 'AI triage failed: ' + e.message;
+    }
+    const rBtn = $('#triage-refresh');
+    if (pSel && !pSel.dataset.bound) { pSel.dataset.bound = '1'; pSel.addEventListener('change', () => loadAiTriage()); }
+    if (rBtn && !rBtn.dataset.bound) { rBtn.dataset.bound = '1'; rBtn.addEventListener('click', () => loadAiTriage()); }
   }
 
   async function loadOverview() {

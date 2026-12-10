@@ -26,6 +26,7 @@
  */
 const path = require('path');
 const fs = require('fs');
+const { execFile } = require('child_process');
 const express = require('express');
 
 const { loadConfig } = require('../src/config');
@@ -221,6 +222,25 @@ app.get('/api/export', wrap(async (req, res) => {
   const format = req.query.format === 'xlsx' ? 'xlsx' : 'csv';
   const file = await exportHistory(rows, { format, outDir: path.join(config.paths.reportsDir, 'exports') });
   res.download(file, path.basename(file));
+}));
+
+// AI Triage in the Command Center (phase 6.10): classification lives here,
+// backed by the assistant's single triage implementation (assistant/triage.py,
+// shared triage-cache.json). Read-only: never patches or reruns tests — the
+// chatbot is only the destination when a user chooses to patch a script case.
+app.get('/api/ai-triage', wrap((req, res) => {
+  const allowed = ['local-sandbox', 'pulse-admin-press2india', 'automation-ecosystem'];
+  const project = String(req.query.projectId || 'automation-ecosystem');
+  if (!allowed.includes(project)) return res.status(400).json({ error: 'Project outside AI triage scope.', allowed });
+  const assistantDir = path.resolve(__dirname, '..', '..', '..', 'assistant');
+  const venvPy = path.join(assistantDir, '.venv', 'Scripts', 'python.exe');
+  const py = fs.existsSync(venvPy) ? venvPy : 'python';
+  const code = "import json,sys;sys.path.insert(0,sys.argv[1]);import triage,tools;p=sys.argv[2];print(json.dumps({'triage':triage.triage_failures(p),'summary':tools.parse_latest_report('all')}))";
+  execFile(py, ['-c', code, assistantDir, project], { timeout: 600000, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
+    if (err) return res.status(502).json({ error: 'AI triage unavailable: ' + String(stderr || err.message).slice(-300) });
+    try { res.json(JSON.parse(String(stdout).trim().split(/\n/).pop())); }
+    catch (e) { res.status(502).json({ error: 'AI triage returned invalid output.' }); }
+  });
 }));
 
 // ------------------------------------------------------------ start

@@ -732,3 +732,6 @@ table.runs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .screen-enter { animation: none; }
   .fill.running::after, .live-dot, .runner-dot { animation: none; }
 }
+.triage-case { margin-top: 12px; }
+.triage-case h3 { margin: 0 0 4px; }
+.triage-case ul { margin: 6px 0; padding-left: 18px; }

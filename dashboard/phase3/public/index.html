@@ -440,28 +440,40 @@
   <section id="screen-triage" class="screen" aria-labelledby="h-triage" hidden>
     <div class="hero hero-compact">
       <div>
-        <div class="eyebrow-row"><span class="eyebrow">Diagnostics</span><span class="badge-soft">Coming soon</span></div>
+        <div class="eyebrow-row"><span class="eyebrow">Diagnostics</span><span class="badge-soft blue">Live</span></div>
         <h1 class="display" id="h-triage">AI Triage</h1>
-        <p class="lede">Automatic failure clustering and suggested root causes for your test runs.</p>
+        <p class="lede">Failure classification for Automation-Ecosystem runs, reflected here in the Command Center. Open the chatbot only when you want to patch a script issue.</p>
       </div>
     </div>
 
-    <article class="panel coming-soon">
-      <span class="cs-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3m9-9h-3M6 12H3m14.5-6.5l-2.1 2.1M8.6 15.4l-2.1 2.1m0-11l2.1 2.1m8.8 8.8l-2.1-2.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
-      </span>
-      <h2>Coming soon</h2>
-      <p>We're building automatic grouping of failures and suggested root causes to speed up triage after a run. Check back soon.</p>
-      <div class="cs-pills" aria-label="Planned capabilities">
-        <span class="badge-soft blue">Failure clustering</span>
-        <span class="badge-soft blue">Root-cause hints</span>
-        <span class="badge-soft blue">Flake detection</span>
+    <article class="panel">
+      <div class="panel-head">
+        <div><span class="eyebrow">Scope</span><h2>Project under triage</h2></div>
+        <p class="panel-note">Read-only. Patching happens in the chatbot, only on your confirmation.</p>
       </div>
-      <div class="cs-actions">
-        <a class="button" href="#overview">Back to Overview</a>
-        <a class="button primary" href="#results">Open Results Sheet</a>
+      <div class="pair">
+        <label class="f"><span class="f-label">Project</span>
+          <select id="triage-project">
+            <option value="automation-ecosystem" selected>Automation Ecosystem</option>
+            <option value="pulse-admin-press2india">Pulse Admin (Press2India)</option>
+            <option value="local-sandbox">Local Sandbox</option>
+          </select>
+        </label>
+        <label class="f"><span class="f-label">Refresh</span>
+          <button type="button" class="button" id="triage-refresh">Refresh triage</button>
+        </label>
       </div>
+      <p class="section-meta" id="triage-status">Not loaded yet — opening this tab loads it.</p>
     </article>
+
+    <article class="panel">
+      <div class="panel-head">
+        <div><span class="eyebrow">Latest run</span><h2>Run summary</h2></div>
+      </div>
+      <p id="triage-summary">No summary loaded yet.</p>
+    </article>
+
+    <div id="triage-cases"></div>
   </section>
     </main>
   </div> <!-- /main-col -->
