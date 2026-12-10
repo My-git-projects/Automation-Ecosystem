@@ -72,7 +72,7 @@
 
 - Branch `p6.7` (BDL ignored per user; Pulse run schema in `dashboard/phase3/run-schema.json` used as the reference format). **Gap closed:** `update-dashboard.js` ingest never writes `dashboard/phase3/data/runs/` (only the phase3 runner does, via `saveRun`), so ad-hoc Playwright failures were invisible to the `triage_failures` tool. Fix is assistant-side and surgical: `triage.load_latest_failed_cases()` parses `reports/latest-run.json` (Playwright JSON reporter) into phase3-shaped cases for the generic `automation-ecosystem` project only; `triage_failures()` merges both sources with `(caseId, error-prefix)` de-duplication. Pulse/local-sandbox reads unchanged.
 - Verification: `python -m unittest` (4 suites) **50/50 PASS** (+3 tests: latest parsing, generic-only gating, redaction through triage with mocked classify); py_compile clean. **Live proof:** throwaway failing spec → Playwright run (1 failed) → `triage_failures("automation-ecosystem")` found it via latest-run, classified **script/high**, rendered on the polished screen (`latest:<startTime>` run id); temp spec deleted and `latest-run.json` restored afterwards. Known cosmetic limit: same failure recorded in both sources under different caseIds appears as two distinct failures (fingerprints include caseId) — accepted for now.
-- Exact next step: replicate successful `p6.7` → `p6.8` per convention; backlog: BDL triage once runs exist.
+- Replicated: branch `p6.8` created at the `p6.7` tip (`049407e`) per convention. Exact next step: Phase 6.8 work on `p6.8` (backlog: BDL triage once runs exist — currently the only open item).
 
 ## Home Server — UAT APPROVED, Security Confirmed, Dump Data Deleted, `p5f` Promoted to `main` (2026-12-10)
 
