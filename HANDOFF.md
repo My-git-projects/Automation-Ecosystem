@@ -47,7 +47,7 @@
 - **Guard added:** `triage.apply_healing_patch` now refuses `old == new` ("nothing to apply") after the permission check, before any write. +1 test (`test_apply_rejects_noop`).
 - BDL check: still **no BDL runs** in `dashboard/phase3/data/runs/` (pulse 7, automation-ecosystem 4, local-sandbox 1) — `bdl-fleet-management` stays out of triage scope until runs exist.
 - Verification: `python -m unittest` (4 suites) **45/45 PASS**; py_compile clean; live propose read-only (no file written).
-- Exact next step: replicate successful `p6.4` → `p6.5` per convention; backlog: BDL triage once runs exist, end-to-end heal rehearsal (inspect → propose → confirm → apply → verify) on a sandbox spec.
+- Replicated: branch `p6.5` created at the `p6.4` tip (`359a061`) per convention. Exact next step: Phase 6.5 work on `p6.5` (backlog: BDL triage once runs exist, end-to-end heal rehearsal on a sandbox spec).
 
 ## Home Server — UAT APPROVED, Security Confirmed, Dump Data Deleted, `p5f` Promoted to `main` (2026-12-10)
 
