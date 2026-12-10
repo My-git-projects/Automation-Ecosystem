@@ -303,6 +303,51 @@ type diskStatus struct {
 	Known      bool  `json:"known"`
 }
 
+/* ------------------------------------------------------------ Wi-Fi settings */
+
+type WifiSettings struct {
+	SSID     string `json:"ssid"`
+	Password string `json:"password"`
+	Security string `json:"security"` // WPA | WEP | nopass
+}
+
+func (a *App) settingsPath() string { return filepath.Join(a.cfg.DataDir, "settings.json") }
+
+func (a *App) loadWifiSettings() (WifiSettings, error) {
+	var s WifiSettings
+	if err := readJSON(a.settingsPath(), &s); err != nil {
+		if os.IsNotExist(err) {
+			return WifiSettings{Security: "WPA"}, nil
+		}
+		return s, err
+	}
+	if s.Security == "" {
+		s.Security = "WPA"
+	}
+	return s, nil
+}
+
+func (a *App) saveWifiSettings(s WifiSettings) error {
+	return writeJSONAtomic(a.settingsPath(), s)
+}
+
+// wifiPayload builds the standard WIFI: QR string (ZXing format). Field
+// values escape \, ;, ,, " and : with a backslash.
+func wifiPayload(s WifiSettings) string {
+	esc := func(v string) string {
+		r := strings.NewReplacer(`\`, `\\`, `;`, `\;`, `,`, `\,`, `"`, `\"`, `:`, `\:`)
+		return r.Replace(v)
+	}
+	sec := s.Security
+	if sec == "" {
+		sec = "WPA"
+	}
+	if sec == "nopass" {
+		return "WIFI:T:nopass;S:" + esc(s.SSID) + ";;"
+	}
+	return "WIFI:T:" + sec + ";S:" + esc(s.SSID) + ";P:" + esc(s.Password) + ";;"
+}
+
 func (a *App) diskStatus() diskStatus {
 	total, free, err := diskFreeBytes(a.cfg.StorageDir)
 	if err != nil || total <= 0 {

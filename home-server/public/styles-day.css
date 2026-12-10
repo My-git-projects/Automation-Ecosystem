@@ -424,6 +424,19 @@ td select { width: auto; min-height: 38px; padding: 0.3rem 0.5rem; }
 
 /* p5d layout/a11y fixes (exam U-03..U-07) */
 h1 .sparkle { display: inline-flex; margin-left: 0.35rem; }
+/* p5e: quick-upload, Wi-Fi card, notepad, eco edit */
+.area-card .area-upload-btn { position: absolute; right: 0.6rem; bottom: 0.6rem; }
+.area-card { padding-bottom: 3.4rem; }
+.wifi-body { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.wifi-qr { width: 180px; height: 180px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; padding: 6px; }
+.wifi-info { display: flex; flex-direction: column; gap: 0.45rem; align-items: flex-start; }
+.notes-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.note-card { display: flex; flex-direction: column; gap: 0.5rem; }
+.note-title { margin: 0; font-size: 1rem; font-weight: 750; word-break: break-word; }
+.note-body { color: var(--muted); font-size: 0.88rem; white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.note-meta { color: var(--muted); font-size: 0.79rem; font-family: var(--mono); }
+.eco-wrap { position: relative; }
+.eco-edit-btn { position: absolute; top: 0.5rem; right: 0.5rem; z-index: 2; }
 h1 .sparkle svg { width: 0.55em; height: 0.55em; }
 .topbar-utils { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; flex-wrap: nowrap; }
 .pw-row { display: flex; gap: 0.5rem; }

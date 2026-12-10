@@ -24,6 +24,7 @@
   <nav class="nav" id="mainNav" aria-label="Main">
     <button type="button" data-view="portal" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>Home</button>
     <button type="button" data-view="files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Files</button>
+    <button type="button" data-view="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/><path d="M9 12h6M9 16h6"/></svg>Notepad</button>
     <button type="button" data-view="trash" id="navTrash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>Trash</button>
     <button type="button" data-view="admin" id="navAdmin" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>Admin</button>
     <button type="button" data-view="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-3.8 3.8-5.5 7.5-5.5s6.7 1.7 7.5 5.5"/></svg>Profile</button>
@@ -55,6 +56,8 @@
 
     <h2>Browse Cards</h2>
     <div class="grid areas" id="areaGrid"></div>
+
+    <div id="wifiCard" class="card hidden" style="margin-top:1rem"></div>
 
     <div class="portal-cols">
       <div>
@@ -102,6 +105,21 @@
 
     <div class="grid file-grid" id="fileGrid"></div>
     <p class="muted" id="filesEmpty" hidden>This folder is empty.</p>
+  </section>
+
+  <!-- ============ NOTEPAD ============ -->
+  <section id="view-notes" hidden>
+    <h1>Notepad</h1>
+    <div class="tabs">
+      <button type="button" class="btn tab-btn active" data-notes-scope="personal">Personal</button>
+      <button type="button" class="btn tab-btn" data-notes-scope="shared">Shared</button>
+    </div>
+    <div class="toolbar">
+      <span class="grow"><input type="search" id="noteSearch" placeholder="Search notes…" aria-label="Search notes"></span>
+      <button type="button" class="btn primary" id="newNoteBtn">+ New note</button>
+    </div>
+    <div class="grid notes-grid" id="notesList"></div>
+    <p class="muted" id="notesEmpty" hidden>No notes here yet.</p>
   </section>
 
   <!-- ============ TRASH ============ -->

@@ -743,6 +743,136 @@ func TestLogoutRevokesAndChangePasswordThrottled(t *testing.T) {
 	}
 }
 
+/* ---- p5e feature tests ---- */
+
+func TestWifiPayloadEscaping(t *testing.T) {
+	got := wifiPayload(WifiSettings{SSID: "My;Net,1", Password: `p:a;s"s\w`, Security: "WPA"})
+	want := `WIFI:T:WPA;S:My\;Net\,1;P:p\:a\;s\"s\\w;;`
+	if got != want {
+		t.Fatalf("payload mismatch:\n got %s\nwant %s", got, want)
+	}
+	if got := wifiPayload(WifiSettings{SSID: "Cafe", Security: "nopass"}); got != "WIFI:T:nopass;S:Cafe;;" {
+		t.Fatalf("nopass payload: %s", got)
+	}
+}
+
+func TestWifiSettingsAndQR(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
+	admin := e.mustLogin(t, "admin1", "Admin1!")
+	viewer := e.mustLogin(t, "viewer1", "Viewer1!")
+
+	put := e.req(t, "PUT", "/api/settings/wifi", map[string]any{"ssid": "HomeNet", "password": "HomeWifi1", "security": "WPA"}, viewer)
+	if put.status != 403 {
+		t.Fatalf("viewer must not set Wi-Fi (403), got %d", put.status)
+	}
+	put = e.req(t, "PUT", "/api/settings/wifi", map[string]any{"ssid": "HomeNet", "password": "HomeWifi1", "security": "WPA"}, admin)
+	if put.status != 200 {
+		t.Fatalf("admin set Wi-Fi: %d %s", put.status, put.raw)
+	}
+	plain := e.req(t, "GET", "/api/settings/wifi", nil, admin)
+	if plain.status != 200 || strings.Contains(string(plain.raw), "HomeWifi1") {
+		t.Fatalf("default GET must mask password: %d %s", plain.status, plain.raw)
+	}
+	reveal := e.req(t, "GET", "/api/settings/wifi?reveal=1", nil, admin)
+	if reveal.status != 200 || bodyStr(reveal, "password") != "HomeWifi1" {
+		t.Fatalf("reveal must return password for admin: %d %s", reveal.status, reveal.raw)
+	}
+	bad := e.req(t, "PUT", "/api/settings/wifi", map[string]any{"ssid": "X", "password": "short", "security": "WPA"}, admin)
+	if bad.status != 400 {
+		t.Fatalf("short WPA password must be 400, got %d", bad.status)
+	}
+	qr := e.req(t, "GET", "/api/settings/wifi-qr.png", nil, admin)
+	if qr.status != 200 || !strings.Contains(qr.header.Get("Content-Type"), "image/png") || len(qr.raw) < 8 || qr.raw[1] != 'P' {
+		t.Fatalf("QR must be PNG for admin: %d ct=%q len=%d", qr.status, qr.header.Get("Content-Type"), len(qr.raw))
+	}
+	if r := e.req(t, "GET", "/api/settings/wifi-qr.png", nil, viewer); r.status != 403 {
+		t.Fatalf("viewer QR must be 403, got %d", r.status)
+	}
+}
+
+func TestNotesACLs(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "alice1", "editor", "Alice1!", false)
+	e.seed(t, "bob22", "viewer", "Bob123!", false)
+	admin := e.mustLogin(t, "admin1", "Admin1!")
+	alice := e.mustLogin(t, "alice1", "Alice1!")
+	bob := e.mustLogin(t, "bob22", "Bob123!")
+
+	cr := e.req(t, "POST", "/api/notes", map[string]any{"title": "Alice personal", "body": "secret diary", "scope": "personal"}, alice)
+	if cr.status != 201 {
+		t.Fatalf("alice personal create: %d %s", cr.status, cr.raw)
+	}
+	personalID, _ := cr.body["note"].(map[string]any)["id"].(string)
+	cr2 := e.req(t, "POST", "/api/notes", map[string]any{"title": "Shared list", "body": "buy milk", "scope": "shared"}, alice)
+	if cr2.status != 201 {
+		t.Fatalf("alice shared create: %d %s", cr2.status, cr2.raw)
+	}
+	sharedID, _ := cr2.body["note"].(map[string]any)["id"].(string)
+
+	// Viewer: personal OK, shared create/edit forbidden, shared read OK.
+	if r := e.req(t, "POST", "/api/notes", map[string]any{"title": "Bob note", "body": "hi", "scope": "personal"}, bob); r.status != 201 {
+		t.Fatalf("viewer personal create must work: %d %s", r.status, r.raw)
+	}
+	if r := e.req(t, "POST", "/api/notes", map[string]any{"title": "Bob shared", "body": "x", "scope": "shared"}, bob); r.status != 403 {
+		t.Fatalf("viewer shared create must be 403, got %d", r.status)
+	}
+	list := e.req(t, "GET", "/api/notes?scope=shared", nil, bob)
+	if list.status != 200 || !strings.Contains(string(list.raw), "Shared list") {
+		t.Fatalf("viewer must read shared notes: %d %s", list.status, list.raw)
+	}
+	listP := e.req(t, "GET", "/api/notes?scope=personal", nil, bob)
+	if strings.Contains(string(listP.raw), "Alice personal") {
+		t.Fatalf("bob must not list alice's personal notes: %s", listP.raw)
+	}
+	if r := e.req(t, "PUT", "/api/notes/"+sharedID, map[string]any{"title": "Hacked", "body": "x", "scope": "shared"}, bob); r.status != 403 {
+		t.Fatalf("viewer shared edit must be 403, got %d", r.status)
+	}
+	if r := e.req(t, "PUT", "/api/notes/"+personalID, map[string]any{"title": "Hacked", "body": "x", "scope": "personal"}, bob); r.status != 403 {
+		t.Fatalf("other's personal edit must be 403, got %d", r.status)
+	}
+	if r := e.req(t, "DELETE", "/api/notes/"+sharedID, nil, bob); r.status != 403 {
+		t.Fatalf("viewer shared delete must be 403, got %d", r.status)
+	}
+	// Editor (author) edits shared; admin deletes it.
+	if r := e.req(t, "PUT", "/api/notes/"+sharedID, map[string]any{"title": "Shared list v2", "body": "buy milk & eggs", "scope": "shared"}, alice); r.status != 200 {
+		t.Fatalf("author shared edit: %d %s", r.status, r.raw)
+	}
+	if r := e.req(t, "DELETE", "/api/notes/"+sharedID, nil, admin); r.status != 200 {
+		t.Fatalf("admin shared delete: %d %s", r.status, r.raw)
+	}
+	// Scope change personal -> shared by owner with notes.write.
+	if r := e.req(t, "PUT", "/api/notes/"+personalID, map[string]any{"title": "Alice personal", "body": "secret diary", "scope": "shared"}, alice); r.status != 200 {
+		t.Fatalf("owner share scope change: %d %s", r.status, r.raw)
+	}
+}
+
+func TestLinkEdit(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
+	admin := e.mustLogin(t, "admin1", "Admin1!")
+	viewer := e.mustLogin(t, "viewer1", "Viewer1!")
+	links := e.req(t, "GET", "/api/links", nil, admin)
+	arr, _ := links.body["links"].([]any)
+	if len(arr) == 0 {
+		t.Fatal("seeded ecosystem link expected")
+	}
+	id, _ := arr[0].(map[string]any)["id"].(string)
+	if r := e.req(t, "PUT", "/api/links/"+id, map[string]any{"url": "http://192.168.1.50:3000"}, viewer); r.status != 403 {
+		t.Fatalf("viewer link edit must be 403, got %d", r.status)
+	}
+	if r := e.req(t, "PUT", "/api/links/"+id, map[string]any{"url": "http://192.168.1.50:3000", "name": "Renamed Eco"}, admin); r.status != 200 {
+		t.Fatalf("admin link edit: %d %s", r.status, r.raw)
+	}
+	after := e.req(t, "GET", "/api/links", nil, admin)
+	if !strings.Contains(string(after.raw), "Renamed Eco") || !strings.Contains(string(after.raw), "192.168.1.50") {
+		t.Fatalf("edit must persist: %s", after.raw)
+	}
+}
+
 func TestDeleteUserArchivesPersonalFolder(t *testing.T) {
 	e := newTestEnv(t)
 	e.seed(t, "admin1", "admin", "Admin1!", false)

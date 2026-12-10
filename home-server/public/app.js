@@ -12,7 +12,8 @@
     allPerms: [],
     permTarget: null,
     rolesData: null,
-    adminTab: 'users'
+    adminTab: 'users',
+    notesScope: 'personal'
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -260,7 +261,8 @@
     link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7.1l1.7-1.7"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     home2: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
-    sparkle: '<path d="M12 2l2.1 7.9L22 12l-7.9 2.1L12 22l-2.1-7.9L2 12l7.9-2.1z" fill="currentColor" stroke="none"/>'
+    sparkle: '<path d="M12 2l2.1 7.9L22 12l-7.9 2.1L12 22l-2.1-7.9L2 12l7.9-2.1z" fill="currentColor" stroke="none"/>',
+    upload: '<path d="M12 16V4"/><path d="m6.5 9.5 5.5-5.5 5.5 5.5"/><path d="M4 20h16"/>'
   };
   function svgIcon(name, cls) {
     cls = cls || '';
@@ -285,13 +287,14 @@
   /* ---------------- navigation ---------------- */
   function showView(name) {
     state.view = name;
-    ['portal', 'files', 'trash', 'admin', 'profile'].forEach(function (v) {
+    ['portal', 'files', 'notes', 'trash', 'admin', 'profile'].forEach(function (v) {
       $('view-' + v).hidden = v !== name;
     });
     document.querySelectorAll('#mainNav button').forEach(function (b) {
       b.classList.toggle('active', b.dataset.view === name);
     });
     if (name === 'portal') loadPortal();
+    if (name === 'notes') loadNotesList();
     if (name === 'files') loadFiles(state.path);
     if (name === 'trash') loadTrash();
     if (name === 'admin') loadAdminTab(state.adminTab);
@@ -318,6 +321,123 @@
       '<p>Run tests on the main PC → opens its sign-in page</p></span></a>';
   }
 
+  function openLinkEditor(link) {
+    openActionModal({
+      title: 'Edit link', confirmLabel: 'Save link',
+      build: function (body) {
+        body.innerHTML =
+          '<label class="field"><span>Name</span><input type="text" id="lnName" maxlength="60" value="' + esc(link.name || '') + '" required></label>' +
+          '<label class="field"><span>URL</span><input type="url" id="lnUrl" value="' + esc(link.url || '') + '" required></label>' +
+          '<label class="field"><span>Description</span><input type="text" id="lnDesc" maxlength="140" value="' + esc(link.desc || '') + '"></label>' +
+          '<div class="inline-form">' +
+          '<label class="field"><span>Emoji</span><input type="text" id="lnEmoji" maxlength="4" value="' + esc(link.emoji || '') + '"></label>' +
+          '<label class="field"><span>Kind</span><select id="lnKind"><option value="link"' + (link.kind !== 'ecosystem' ? ' selected' : '') + '>Link</option><option value="ecosystem"' + (link.kind === 'ecosystem' ? ' selected' : '') + '>Automation Ecosystem</option></select></label>' +
+          '</div>';
+      },
+      onConfirm: function (body) {
+        var name = body.querySelector('#lnName').value.trim();
+        var url = body.querySelector('#lnUrl').value.trim();
+        if (!name || !url) { setActionError('Name and URL are required.'); return false; }
+        apiJSON('/api/links/' + encodeURIComponent(link.id), 'PUT', {
+          name: name, url: url,
+          desc: body.querySelector('#lnDesc').value,
+          emoji: body.querySelector('#lnEmoji').value,
+          kind: body.querySelector('#lnKind').value
+        }).then(function () { toast('Link updated'); loadPortal(); })
+          .catch(function (e) { toast(e.message, true); });
+      }
+    });
+  }
+
+  function loadWifiCard() {
+    var card = $('wifiCard');
+    if (!card) return;
+    if (!has('settings.manage')) { card.classList.add('hidden'); card.innerHTML = ''; return; }
+    card.classList.remove('hidden');
+    api('/api/settings/wifi').then(function (s) {
+      if (!s.configured) {
+        card.innerHTML = '<h3 style="margin-top:0">Home Wi-Fi</h3>' +
+          '<p class="muted small">Share your Wi-Fi with a QR code guests can scan. Only admins see this card.</p>' +
+          '<form id="wifiSetupForm"><div class="inline-form">' +
+          '<label class="field"><span>SSID (network name)</span><input type="text" id="wifiSsid" required maxlength="32"></label>' +
+          '<label class="field"><span>Password</span><input type="password" id="wifiPw"></label>' +
+          '<label class="field"><span>Security</span><select id="wifiSec"><option value="WPA">WPA/WPA2</option><option value="WEP">WEP</option><option value="nopass">No password</option></select></label>' +
+          '<button class="btn primary" type="submit">Save &amp; show QR</button></div></form>';
+        $('wifiSetupForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          apiJSON('/api/settings/wifi', 'PUT', { ssid: $('wifiSsid').value, password: $('wifiPw').value, security: $('wifiSec').value })
+            .then(function () { toast('Wi-Fi settings saved'); loadWifiCard(); })
+            .catch(function (err) { toast(err.message, true); });
+        });
+        return;
+      }
+      card.innerHTML = '<h3 style="margin-top:0">Home Wi-Fi</h3><div class="wifi-body">' +
+        '<img class="wifi-qr" src="/api/settings/wifi-qr.png?t=' + Date.now() + '" alt="QR code to join ' + esc(s.ssid) + '">' +
+        '<div class="wifi-info"><strong>' + esc(s.ssid) + '</strong><span class="muted small">' + esc(s.security) + '</span>' +
+        '<span id="wifiPwText" class="muted small">Password hidden</span>' +
+        '<div class="row-actions"><button type="button" class="btn small-btn" id="wifiRevealBtn">Reveal password</button>' +
+        '<button type="button" class="btn small-btn" id="wifiCopyBtn">Copy password</button>' +
+        '<button type="button" class="btn small-btn" id="wifiEditBtn">Edit</button></div>' +
+        '<span class="muted small">Point a phone camera at the code to join this Wi-Fi.</span></div></div>';
+      var cachedPw = null, revealed = false;
+      function fetchPw() {
+        if (cachedPw !== null) return Promise.resolve(cachedPw);
+        return api('/api/settings/wifi?reveal=1').then(function (r) { cachedPw = r.password || ''; return cachedPw; });
+      }
+      $('wifiRevealBtn').addEventListener('click', function () {
+        if (revealed) {
+          revealed = false;
+          $('wifiPwText').textContent = 'Password hidden';
+          this.textContent = 'Reveal password';
+          return;
+        }
+        fetchPw().then(function (pw) {
+          revealed = true;
+          $('wifiPwText').textContent = 'Password: ' + (pw || '(none)');
+          $('wifiRevealBtn').textContent = 'Hide password';
+        }).catch(function (e) { toast(e.message, true); });
+      });
+      $('wifiCopyBtn').addEventListener('click', function () {
+        fetchPw().then(function (pw) {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(pw).then(function () { toast('Wi-Fi password copied'); },
+              function () { toast('Copy failed — use Reveal to read it.', true); });
+          } else {
+            openActionModal({
+              title: 'Wi-Fi password', confirmLabel: 'Done',
+              build: function (body) {
+                body.innerHTML = '<label class="field"><span>Password (copy manually)</span><input type="text" id="actionInput" readonly value="' + esc(pw) + '"></label>';
+                setTimeout(function () { var i = body.querySelector('#actionInput'); if (i) i.select(); }, 50);
+              },
+              onConfirm: function () {}
+            });
+          }
+        }).catch(function (e) { toast(e.message, true); });
+      });
+      $('wifiEditBtn').addEventListener('click', function () {
+        fetchPw().then(function (pw) {
+          openActionModal({
+            title: 'Edit Wi-Fi', confirmLabel: 'Save',
+            build: function (body) {
+              body.innerHTML =
+                '<label class="field"><span>SSID (network name)</span><input type="text" id="ewSsid" maxlength="32" value="' + esc(s.ssid) + '" required></label>' +
+                '<label class="field"><span>Password</span><input type="password" id="ewPw" value="' + esc(pw) + '"></label>' +
+                '<label class="field"><span>Security</span><select id="ewSec"><option value="WPA"' + (s.security === 'WPA' ? ' selected' : '') + '>WPA/WPA2</option><option value="WEP"' + (s.security === 'WEP' ? ' selected' : '') + '>WEP</option><option value="nopass"' + (s.security === 'nopass' ? ' selected' : '') + '>No password</option></select></label>';
+            },
+            onConfirm: function (body) {
+              apiJSON('/api/settings/wifi', 'PUT', {
+                ssid: body.querySelector('#ewSsid').value,
+                password: body.querySelector('#ewPw').value,
+                security: body.querySelector('#ewSec').value
+              }).then(function () { toast('Wi-Fi settings saved'); loadWifiCard(); })
+                .catch(function (e) { toast(e.message, true); });
+            }
+          });
+        }).catch(function (e) { toast(e.message, true); });
+      });
+    }).catch(function () { card.classList.add('hidden'); });
+  }
+
   function loadPortal() {
     api('/api/status').then(function (st) {
       var hr = new Date().getHours();
@@ -333,6 +453,7 @@
         $('diskText').textContent = 'Disk usage unavailable.';
       }
       renderLinks(st.ecosystem);
+      loadWifiCard();
     }).catch(function () {});
 
     api('/api/files/pinned').then(function (data) {
@@ -349,12 +470,31 @@
       { name: 'personal/' + state.me.username, label: 'My Personal', icon: 'lock', cls: 'ic-lock', desc: 'Only you (and admins)', lock: true }
     ];
     $('areaGrid').innerHTML = areas.map(function (a) {
-      return '<button type="button" class="card tile area-card" data-area="' + esc(a.name) + '">' +
+      return '<div class="card tile area-card" tabindex="0" role="button" aria-label="Open ' + esc(a.label) + '" data-area="' + esc(a.name) + '">' +
         (a.lock ? '<span class="corner-lock">' + svgIcon('lock') + '</span>' : '') +
-        '<span class="area-icon ' + a.cls + '">' + svgIcon(a.icon) + '</span><h3>' + esc(a.label) + '</h3><p>' + esc(a.desc) + '</p></button>';
+        '<span class="area-icon ' + a.cls + '">' + svgIcon(a.icon) + '</span><h3>' + esc(a.label) + '</h3><p>' + esc(a.desc) + '</p>' +
+        (has('files.upload') ? '<button type="button" class="btn small-btn area-upload-btn" data-area-upload="' + esc(a.name) + '" aria-label="Upload to ' + esc(a.label) + '">' + svgIcon('upload') + 'Upload</button>' : '') +
+        '</div>';
     }).join('');
     $('areaGrid').querySelectorAll('[data-area]').forEach(function (b) {
       b.addEventListener('click', function () { state.path = b.dataset.area; var fs = $('fileSearch'); if (fs) fs.value = ''; showView('files'); });
+      b.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); b.click(); }
+      });
+    });
+    $('areaGrid').querySelectorAll('[data-area-upload]').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var dest = b.dataset.areaUpload;
+        var input = document.createElement('input');
+        input.type = 'file';
+        input.multiple = true;
+        input.addEventListener('change', function () {
+          var files = Array.prototype.slice.call(input.files || []);
+          if (files.length) uploadFilesTo(dest, files, loadPortal);
+        });
+        input.click();
+      });
     });
   }
 
@@ -377,17 +517,27 @@
       var links = data.links || [];
       var ecoLink = null, others = [];
       links.forEach(function (l) { if (l.kind === 'ecosystem' && !ecoLink) ecoLink = l; else others.push(l); });
-      $('ecoArea').innerHTML = ecoLink ? ecoTileHTML(ecoLink, eco) :
-        '<div class="card"><p class="muted small">No Automation Ecosystem tile configured yet.</p></div>';
+      $('ecoArea').innerHTML = ecoLink
+        ? '<div class="eco-wrap">' + ecoTileHTML(ecoLink, eco) +
+          (has('links.manage') ? '<button type="button" class="btn small-btn eco-edit-btn" data-edit-eco aria-label="Edit Automation Ecosystem tile">Edit</button>' : '') + '</div>'
+        : '<div class="card"><p class="muted small">No Automation Ecosystem tile configured yet.</p></div>';
+      var ecoEditBtn = $('ecoArea').querySelector('[data-edit-eco]');
+      if (ecoEditBtn && ecoLink) ecoEditBtn.addEventListener('click', function () { openLinkEditor(ecoLink); });
       $('linkGrid').innerHTML = others.map(function (l) {
         var iconHtml = l.emoji ? esc(l.emoji) : svgIcon('link', 'ic-photo');
         return '<div class="card tile link-tile">' +
           '<a class="link-main" href="' + esc(l.url) + '" target="_blank" rel="noopener">' +
           '<span class="area-icon">' + iconHtml + '</span>' +
           '<span><h3>' + esc(l.name) + '</h3><p>' + esc(l.desc || '') + '</p></span></a>' +
-          (has('links.manage') ? '<button type="button" class="btn small-btn danger delete-link-chip" data-delete-link="' + esc(l.id) + '">Delete</button>' : '') +
+          (has('links.manage') ? '<button type="button" class="btn small-btn" data-edit-link="' + esc(l.id) + '">Edit</button><button type="button" class="btn small-btn danger delete-link-chip" data-delete-link="' + esc(l.id) + '">Delete</button>' : '') +
           '</div>';
       }).join('') || '<p class="muted small">No links yet.</p>';
+      $('linkGrid').querySelectorAll('[data-edit-link]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var found = others.filter(function (x) { return x.id === b.dataset.editLink; })[0];
+          if (found) openLinkEditor(found);
+        });
+      });
       $('linkGrid').querySelectorAll('[data-delete-link]').forEach(function (b) {
         b.addEventListener('click', function () {
           confirmAction('Delete link?', 'This removes the tile from the portal for everyone.', 'Delete', true, function () {
@@ -608,12 +758,12 @@
     });
   });
 
-  function uploadOne(file, idx, total, onProgress) {
+  function uploadOne(file, idx, total, destPath, onProgress) {
     var status = $('uploadStatus');
     var lastBucket = -1;
     return new Promise(function (resolve, reject) {
       var fd = new FormData();
-      fd.append('path', state.path);
+      fd.append('path', destPath);
       fd.append('file', file);
       var xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/files/upload');
@@ -645,28 +795,32 @@
     });
   }
 
-  $('uploadInput').addEventListener('change', function () {
-    var files = Array.prototype.slice.call(this.files || []);
-    this.value = '';
-    if (!files.length) return;
+  function uploadFilesTo(destPath, files, after) {
     var status = $('uploadStatus');
     var ok = 0, failed = 0, firstError = '';
     var chain = Promise.resolve();
     files.forEach(function (f, idx) {
       chain = chain.then(function () {
-        return uploadOne(f, idx, files.length).then(function () { ok++; }, function (e) {
+        return uploadOne(f, idx, files.length, destPath).then(function () { ok++; }, function (e) {
           failed++;
           if (!firstError) firstError = e.message;
         });
       });
     });
-    chain.then(function () {
+    return chain.then(function () {
       status.innerHTML = '';
       if (failed && ok) toast(ok + ' uploaded, ' + failed + ' failed: ' + firstError, true);
       else if (failed) toast('Upload failed: ' + firstError, true);
       else toast(files.length > 1 ? ('\u2713 ' + ok + ' files uploaded successfully') : '\u2713 File uploaded successfully');
-      loadFiles(state.path);
+      if (after) after();
     });
+  }
+
+  $('uploadInput').addEventListener('change', function () {
+    var files = Array.prototype.slice.call(this.files || []);
+    this.value = '';
+    if (!files.length) return;
+    uploadFilesTo(state.path, files, function () { loadFiles(state.path); });
   });
 
   /* ---------------- preview ---------------- */
@@ -730,6 +884,99 @@
   $('previewBackdrop').addEventListener('click', function (e) {
     if (e.target === this) $('previewClose').click();
   });
+
+  /* ---------------- notepad ---------------- */
+  function loadNotesList() {
+    document.querySelectorAll('[data-notes-scope]').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.notesScope === state.notesScope);
+    });
+    var canWriteShared = has('notes.write');
+    $('newNoteBtn').classList.toggle('hidden', state.notesScope === 'shared' && !canWriteShared);
+    var q = $('noteSearch').value.trim();
+    api('/api/notes?scope=' + state.notesScope + (q ? '&q=' + encodeURIComponent(q) : '')).then(function (data) {
+      var notes = data.notes || [];
+      $('notesEmpty').hidden = notes.length > 0;
+      $('notesList').innerHTML = notes.map(function (n) {
+        var canDelete = n.scope === 'personal' ? n.owner === state.me.username : (n.owner === state.me.username || state.me.role === 'admin');
+        return '<div class="card note-card">' +
+          '<h3 class="note-title">' + esc(n.title) + '</h3>' +
+          '<div class="note-body">' + esc(n.body || '') + '</div>' +
+          '<div class="note-meta">Updated ' + esc(fmtDate(n.updatedAt)) + ' by ' + esc(n.updatedBy || n.owner) + (n.scope === 'shared' && n.owner !== n.updatedBy ? ' · by ' + esc(n.owner) : '') + '</div>' +
+          '<div class="row-actions"><button type="button" class="btn small-btn" data-note-edit="' + esc(n.id) + '">Edit</button>' +
+          (canDelete ? '<button type="button" class="btn small-btn danger" data-note-delete="' + esc(n.id) + '">Delete</button>' : '') +
+          '</div></div>';
+      }).join('');
+      $('notesList').querySelectorAll('[data-note-edit]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var found = notes.filter(function (x) { return x.id === b.dataset.noteEdit; })[0];
+          if (found) openNoteEditor(found);
+        });
+      });
+      $('notesList').querySelectorAll('[data-note-delete]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var found = notes.filter(function (x) { return x.id === b.dataset.noteDelete; })[0];
+          confirmAction('Delete note?', found ? ('Delete “' + found.title + '”? This cannot be undone.') : 'This cannot be undone.', 'Delete note', true, function () {
+            api('/api/notes/' + encodeURIComponent(b.dataset.noteDelete), { method: 'DELETE' })
+              .then(function () { toast('Note deleted'); loadNotesList(); })
+              .catch(function (e) { toast(e.message, true); });
+          });
+        });
+      });
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function openNoteEditor(note) {
+    var isNew = !note;
+    var initialScope = note ? note.scope : state.notesScope;
+    var canWriteShared = has('notes.write');
+    openActionModal({
+      title: isNew ? 'New note' : 'Edit note',
+      confirmLabel: isNew ? 'Create note' : 'Save note',
+      build: function (body) {
+        body.innerHTML =
+          '<label class="field"><span>Title</span><input type="text" id="noteTitle" maxlength="120" value="' + esc(note ? note.title : '') + '" required></label>' +
+          '<label class="field"><span>Where</span><select id="noteScope">' +
+          '<option value="personal"' + (initialScope === 'personal' ? ' selected' : '') + '>Personal (only me)</option>' +
+          '<option value="shared"' + (initialScope === 'shared' ? ' selected' : '') + (canWriteShared ? '' : ' disabled') + '>Shared (everyone signed in)</option>' +
+          '</select></label>' +
+          '<label class="field"><span>Note</span><textarea id="noteBody" rows="12" style="width:100%;min-height:220px">' + esc(note ? note.body : '') + '</textarea></label>' +
+          '<p class="muted small" id="noteCount"></p>';
+        var ta = body.querySelector('#noteBody');
+        var counter = body.querySelector('#noteCount');
+        var update = function () { counter.textContent = ta.value.length + ' / 200000 characters'; };
+        ta.addEventListener('input', update);
+        update();
+      },
+      onConfirm: function (body) {
+        var title = body.querySelector('#noteTitle').value.trim();
+        var text = body.querySelector('#noteBody').value;
+        var scope = body.querySelector('#noteScope').value;
+        if (!title) { setActionError('Title is required.'); return false; }
+        if (text.length > 200000) { setActionError('Note is too large (max 200,000 characters).'); return false; }
+        var promise = isNew
+          ? apiJSON('/api/notes', 'POST', { title: title, body: text, scope: scope })
+          : apiJSON('/api/notes/' + encodeURIComponent(note.id), 'PUT', { title: title, body: text, scope: scope });
+        promise.then(function () {
+          toast(isNew ? 'Note created' : 'Note saved');
+          state.notesScope = scope;
+          loadNotesList();
+        }).catch(function (e) { toast(e.message, true); });
+      }
+    });
+  }
+
+  document.querySelectorAll('[data-notes-scope]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.notesScope = b.dataset.notesScope;
+      loadNotesList();
+    });
+  });
+  var noteSearchTimer = null;
+  $('noteSearch').addEventListener('input', function () {
+    clearTimeout(noteSearchTimer);
+    noteSearchTimer = setTimeout(loadNotesList, 300);
+  });
+  $('newNoteBtn').addEventListener('click', function () { openNoteEditor(null); });
 
   /* ---------------- trash ---------------- */
   function loadTrash() {
@@ -946,7 +1193,10 @@
     'links.manage': 'Add/edit/delete portal links',
     'users.manage': 'Create & manage user accounts',
     'roles.manage': 'Edit role permissions',
-    'audit.view': 'View the audit log'
+    'audit.view': 'View the audit log',
+    'settings.manage': 'Manage Wi-Fi sharing settings',
+    'notes.read': 'Read notes (personal + shared)',
+    'notes.write': 'Create/edit shared notes'
   };
   function permLabel(p) { return PERM_LABELS[p] || ''; }
 

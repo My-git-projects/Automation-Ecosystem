@@ -61,6 +61,9 @@ var allPermissions = []string{
 	"users.manage",
 	"roles.manage",
 	"audit.view",
+	"settings.manage",
+	"notes.read",
+	"notes.write",
 }
 
 func knownPermission(p string) bool {
@@ -108,11 +111,11 @@ func knownRole(r string) bool {
 }
 
 func defaultRoles() RolesStore {
-	editor := []string{"files.browse", "files.download", "files.upload", "files.create_folder", "files.rename", "files.move", "files.delete", "files.restore", "files.pin"}
-	return RolesStore{Version: 1, Roles: map[string]RoleDef{
+	editor := []string{"files.browse", "files.download", "files.upload", "files.create_folder", "files.rename", "files.move", "files.delete", "files.restore", "files.pin", "notes.read", "notes.write"}
+	return RolesStore{Version: 2, Roles: map[string]RoleDef{
 		"admin":  {Label: "Admin", Permissions: append([]string{}, allPermissions...)},
 		"editor": {Label: "Editor", Permissions: editor},
-		"viewer": {Label: "Viewer", Permissions: []string{"files.browse", "files.download", "files.pin"}},
+		"viewer": {Label: "Viewer", Permissions: []string{"files.browse", "files.download", "files.pin", "notes.read"}},
 	}}
 }
 
@@ -384,6 +387,35 @@ func (a *App) loadRoles() (RolesStore, error) {
 		logf("WARNING: roles store corrupt (%v); recovered from roles.json.bak", err)
 		r = bak
 	}
+	// v1→v2 migration (p5e): append the new permissions to stored bundles
+	// (settings.manage → admin only; notes.read → all; notes.write →
+	// admin+editor) so existing installs don't lose the Wi-Fi card or
+	// Notepad. Only missing keys are added; operator removals after this
+	// migration (version 2) are respected.
+	if r.Version < 2 {
+		addPerm := func(role, perm string) {
+			def, ok := r.Roles[role]
+			if !ok {
+				return
+			}
+			for _, p := range def.Permissions {
+				if p == perm {
+					return
+				}
+			}
+			def.Permissions = append(def.Permissions, perm)
+			r.Roles[role] = def
+		}
+		if r.Roles != nil {
+			addPerm("admin", "settings.manage")
+			addPerm("admin", "notes.read")
+			addPerm("admin", "notes.write")
+			addPerm("editor", "notes.read")
+			addPerm("editor", "notes.write")
+			addPerm("viewer", "notes.read")
+		}
+		r.Version = 2
+	}
 	def := defaultRoles()
 	if r.Roles == nil {
 		r.Roles = def.Roles
@@ -531,9 +563,38 @@ resolveSession returns the live user for a valid, unexpired,
 	version-matching cookie. Disabled users (and stale sessionVersion)
 	resolve to nil — that is what makes admin disable/reset immediate.
 */
+func tokenHash(token string) string {
+	h := sha256.Sum256([]byte(token))
+	return hexEncode(h[:])
+}
+
+func (a *App) revokeToken(token string, exp int64) {
+	a.revokeMu.Lock()
+	defer a.revokeMu.Unlock()
+	if len(a.revoked) > 1024 {
+		now := time.Now().Unix()
+		for k, e := range a.revoked {
+			if e < now {
+				delete(a.revoked, k)
+			}
+		}
+	}
+	a.revoked[tokenHash(token)] = exp
+}
+
+func (a *App) tokenRevoked(token string) bool {
+	a.revokeMu.Lock()
+	defer a.revokeMu.Unlock()
+	exp, ok := a.revoked[tokenHash(token)]
+	return ok && exp >= time.Now().Unix()
+}
+
 func (a *App) resolveSession(r *http.Request) (*User, RolesStore, *parsedToken) {
 	c, err := r.Cookie(cookieName)
 	if err != nil {
+		return nil, RolesStore{}, nil
+	}
+	if a.tokenRevoked(c.Value) {
 		return nil, RolesStore{}, nil
 	}
 	pt := a.parseToken(c.Value)

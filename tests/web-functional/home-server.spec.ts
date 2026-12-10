@@ -14,6 +14,8 @@ const adminPassword = process.env.HOME_ADMIN_PASSWORD || '';
 test.skip(!base || !adminPassword, 'HOME_SERVER_URL / HOME_ADMIN_PASSWORD not set');
 
 test.describe('Home Server portal', () => {
+  // Tests share one admin account and server state — run serially.
+  test.describe.configure({ mode: 'serial' });
   test('sign-in reaches the portal with the Ecosystem tile', async ({ page }) => {
     await page.goto(`${base}/login.html`);
     await expect(page.getByRole('heading', { name: 'Home Server' })).toBeVisible();
@@ -96,5 +98,81 @@ test.describe('Home Server portal', () => {
     await page.locator('#cpConfirm').fill('Mine2@x');
     await page.getByRole('button', { name: 'Change password' }).click();
     await expect(page.getByText(new RegExp(`Good (morning|afternoon|evening), ${username}`, 'i'))).toBeVisible();
+  });
+
+  test('portal quick-upload drops a file straight into Photos', async ({ page }) => {
+    await page.goto(`${base}/login.html`);
+    await page.getByLabel('Username', { exact: true }).fill(adminUser);
+    await page.locator('#password').fill(adminPassword);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText(new RegExp(`Good (morning|afternoon|evening), ${adminUser}`, 'i'))).toBeVisible();
+
+    const fileName = `pw-quick-${Date.now()}.txt`;
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('[data-area-upload="photos"]').click(),
+    ]);
+    await chooser.setFiles({ name: fileName, mimeType: 'text/plain', buffer: Buffer.from('quick upload') });
+    await expect(page.getByText(/File uploaded successfully/)).toBeVisible();
+
+    await page.locator('[data-area="photos"]').click();
+    await expect(page.getByText(fileName)).toBeVisible();
+  });
+
+  test('admin can add and then edit a portal link', async ({ page }) => {
+    await page.goto(`${base}/login.html`);
+    await page.getByLabel('Username', { exact: true }).fill(adminUser);
+    await page.locator('#password').fill(adminPassword);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText(new RegExp(`Good (morning|afternoon|evening), ${adminUser}`, 'i'))).toBeVisible();
+
+    const name = `pwlink${Date.now()}`;
+    await page.locator('#linkName').fill(name);
+    await page.locator('#linkUrl').fill('http://127.0.0.1:9');
+    await page.locator('#linkDesc').fill('spec link');
+    await page.getByRole('button', { name: 'Add link' }).click();
+    await expect(page.locator('.link-tile', { hasText: name })).toBeVisible();
+
+    const renamed = `${name}-edited`;
+    await page.locator('.link-tile', { hasText: name }).locator('[data-edit-link]').click();
+    await page.locator('#lnName').fill(renamed);
+    await page.locator('#actionConfirm').click();
+    await expect(page.locator('.link-tile', { hasText: renamed })).toBeVisible();
+  });
+
+  test('admin Wi-Fi QR card renders after saving settings; notepad note flows', async ({ page }) => {
+    await page.goto(`${base}/login.html`);
+    await page.getByLabel('Username', { exact: true }).fill(adminUser);
+    await page.locator('#password').fill(adminPassword);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText(new RegExp(`Good (morning|afternoon|evening), ${adminUser}`, 'i'))).toBeVisible();
+
+    const saved = await page.evaluate(async () => {
+      const r = await fetch('/api/settings/wifi', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Home-App': '1' },
+        body: JSON.stringify({ ssid: 'SpecNet', password: 'SpecWifi1', security: 'WPA' }),
+      });
+      return r.ok;
+    });
+    expect(saved).toBeTruthy();
+    await page.reload();
+    await expect(page.locator('#wifiCard img.wifi-qr')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Notepad' }).click();
+    const stamp = Date.now();
+    await page.locator('#newNoteBtn').click();
+    await page.locator('#noteTitle').fill(`pw personal ${stamp}`);
+    await page.locator('#noteBody').fill('personal body text');
+    await page.locator('#actionConfirm').click();
+    await expect(page.getByText(`pw personal ${stamp}`)).toBeVisible();
+
+    await page.locator('[data-notes-scope="shared"]').click();
+    await page.locator('#newNoteBtn').click();
+    await page.locator('#noteTitle').fill(`pw shared ${stamp}`);
+    await page.locator('#noteBody').fill('shared body text');
+    await page.locator('#noteScope').selectOption('shared');
+    await page.locator('#actionConfirm').click();
+    await expect(page.getByText(`pw shared ${stamp}`)).toBeVisible();
   });
 });

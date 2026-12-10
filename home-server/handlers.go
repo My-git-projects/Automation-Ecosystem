@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/skip2/go-qrcode"
 )
 
 type ctxKey int
@@ -247,17 +249,14 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if u := mustUser(r); u != nil {
-		// Revoke server-side too (exam F-16): bump sessionVersion so a copied
-		// cookie dies everywhere, not just in this browser. This signs the
-		// user out on all their devices — acceptable for a family portal.
-		a.mu.Lock()
-		if store, err := a.loadUsers(); err == nil {
-			if fu := findUser(store, u.Username); fu != nil {
-				fu.SessionVersion++
-				_ = a.saveUsers(store)
+		// Revoke THIS token server-side (exam F-16) via denylist — other
+		// sessions/devices of the same user stay signed in. (sessionVersion
+		// bumps remain the password-change/reset “sign out everywhere”.)
+		if c, err := r.Cookie(cookieName); err == nil {
+			if _, _, pt := a.resolveSession(r); pt != nil {
+				a.revokeToken(c.Value, pt.exp)
 			}
 		}
-		a.mu.Unlock()
 		a.audit(u.Username, "LOGOUT", u.Username, "session revoked")
 	}
 	a.clearSessionCookie(w, r)
@@ -583,7 +582,7 @@ func (a *App) handleGetRoles(w http.ResponseWriter, r *http.Request) {
 }
 
 func validateRoleDefs(in map[string]RoleDef) (RolesStore, error) {
-	out := RolesStore{Version: 1, Roles: map[string]RoleDef{}}
+	out := RolesStore{Version: 2, Roles: map[string]RoleDef{}}
 	if len(in) != len(roleNames) {
 		return out, badRequest("Exactly the admin, editor and viewer roles are required.")
 	}
@@ -829,6 +828,101 @@ func (a *App) handleDeleteLink(w http.ResponseWriter, r *http.Request) {
 	}
 	a.appendAudit(actor.Username, "LINK_DELETED", id, "")
 	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+/* ------------------------------------------------------------ Wi-Fi settings */
+
+func (a *App) handleGetWifi(w http.ResponseWriter, r *http.Request) {
+	user, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, user, roles, "settings.manage") {
+		return
+	}
+	s, err := a.loadWifiSettings()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	resp := map[string]any{
+		"configured": s.SSID != "",
+		"ssid":       s.SSID,
+		"security":   s.Security,
+	}
+	if r.URL.Query().Get("reveal") == "1" {
+		resp["password"] = s.Password
+	} else if s.SSID != "" && s.Security != "nopass" {
+		resp["passwordMasked"] = "••••••••"
+	}
+	writeJSON(w, 200, resp)
+}
+
+func (a *App) handlePutWifi(w http.ResponseWriter, r *http.Request) {
+	user, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, user, roles, "settings.manage") {
+		return
+	}
+	var body WifiSettings
+	if err := decodeJSONBody(r, &body, 16<<10); err != nil {
+		badJSON(w, err)
+		return
+	}
+	body.SSID = strings.TrimSpace(body.SSID)
+	switch strings.ToUpper(body.Security) {
+	case "", "WPA":
+		body.Security = "WPA"
+	case "WEP":
+		body.Security = "WEP"
+	case "NOPASS":
+		body.Security = "nopass"
+	default:
+		writeJSON(w, 400, map[string]any{"error": "Security must be WPA, WEP or nopass.", "code": "BAD_REQUEST"})
+		return
+	}
+	if body.SSID == "" || len(body.SSID) > 32 {
+		writeJSON(w, 400, map[string]any{"error": "SSID is required (max 32 characters).", "code": "BAD_REQUEST"})
+		return
+	}
+	if body.Security == "nopass" {
+		body.Password = ""
+	} else if body.Security == "WPA" && len(body.Password) < 8 {
+		writeJSON(w, 400, map[string]any{"error": "WPA password must be at least 8 characters.", "code": "BAD_REQUEST"})
+		return
+	} else if body.Security == "WEP" && len(body.Password) < 5 {
+		writeJSON(w, 400, map[string]any{"error": "WEP password must be at least 5 characters.", "code": "BAD_REQUEST"})
+		return
+	}
+	a.mu.Lock()
+	err := a.saveWifiSettings(body)
+	a.mu.Unlock()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	a.audit(user.Username, "WIFI_SETTINGS_UPDATED", body.SSID, "security="+body.Security)
+	writeJSON(w, 200, map[string]any{"ok": true, "ssid": body.SSID, "security": body.Security, "configured": true})
+}
+
+func (a *App) handleWifiQR(w http.ResponseWriter, r *http.Request) {
+	user, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, user, roles, "settings.manage") {
+		return
+	}
+	s, err := a.loadWifiSettings()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if s.SSID == "" {
+		writeJSON(w, 404, map[string]any{"error": "Wi-Fi is not configured yet.", "code": "NOT_CONFIGURED"})
+		return
+	}
+	png, err := qrcode.Encode(wifiPayload(s), qrcode.Medium, 512)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "private, no-store")
+	_, _ = w.Write(png)
 }
 
 func (a *App) handleStatus(w http.ResponseWriter, r *http.Request) {

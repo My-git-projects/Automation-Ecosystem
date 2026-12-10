@@ -51,6 +51,9 @@ type App struct {
 	attempts map[string]*attemptRec
 	loginSem chan struct{} // bounds concurrent scrypt verifications (1-core)
 
+	revokeMu sync.Mutex
+	revoked  map[string]int64 // sha256(token) -> exp unix; logout denylist
+
 	cacheMu         sync.RWMutex
 	usersSnap       *UsersStore
 	usersSnapStamp  fileStamp
@@ -95,7 +98,7 @@ func envOr(key, def string) string {
 }
 
 func NewApp(cfg Config) (*App, error) {
-	a := &App{cfg: cfg, attempts: map[string]*attemptRec{}, loginSem: make(chan struct{}, 2)}
+	a := &App{cfg: cfg, attempts: map[string]*attemptRec{}, loginSem: make(chan struct{}, 2), revoked: map[string]int64{}}
 	for _, d := range []string{
 		a.authDir(),
 		filepath.Join(cfg.DataDir, "trash"),
@@ -159,6 +162,13 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/change-password", a.handleChangePassword)
 
 	mux.HandleFunc("GET /api/status", a.handleStatus)
+	mux.HandleFunc("GET /api/settings/wifi", a.handleGetWifi)
+	mux.HandleFunc("PUT /api/settings/wifi", a.handlePutWifi)
+	mux.HandleFunc("GET /api/settings/wifi-qr.png", a.handleWifiQR)
+	mux.HandleFunc("GET /api/notes", a.handleListNotes)
+	mux.HandleFunc("POST /api/notes", a.handleCreateNote)
+	mux.HandleFunc("PUT /api/notes/{id}", a.handleUpdateNote)
+	mux.HandleFunc("DELETE /api/notes/{id}", a.handleDeleteNote)
 	mux.HandleFunc("GET /api/links", a.handleListLinks)
 	mux.HandleFunc("POST /api/links", a.handleCreateLink)
 	mux.HandleFunc("PUT /api/links/{id}", a.handleUpdateLink)
