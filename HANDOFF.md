@@ -92,7 +92,7 @@
 - **Launchers reworked** (`assistant/start-assistant.ps1`, `assistant/launch-assistant.bat`): scan candidate ports from 8770 (forbidden excluded), reuse a healthy instance if found (`/api/health` ok), else take the first free port, set `ASSISTANT_PORT`, start server, wait healthy, open browser. Bat keeps Ollama auto-start logic. Found+fixed during live testing: the ps1 dependency probe built invalid Python (`names=[fastapi,...]` via `ConvertTo-Json` on piped strings) and null-dereferenced on empty output — probe now builds a quoted literal with a null guard. (Same bug existed in the old ps1.)
 - **UAT entry point for the user:** double-click `assistant\launch-assistant.bat` (or run `assistant\start-assistant.ps1`); assistant opens the browser on 8770+ (first free). Keep the launcher window open; Ctrl+C stops the server.
 - Verification: `python -m unittest` (4 suites) **53/53 PASS** (+1 port-guard test); py_compile clean. **Live launcher test:** started via ps1 `-NoBrowser` → server healthy on **8770** (`ok=True`, branch `p6.9`, ollama=True), 8765/8766 listener (PID 25132) untouched; test instance stopped cleanly afterwards (nothing left listening on 8770+).
-- Exact next step: replicate successful `p6.9` → `p6.10` per convention; user performs UAT via the launcher; backlog: BDL triage once runs exist.
+- Replicated: branch `p6.10` created at the `p6.9` tip (`0c4696e`) per convention. Exact next step: user UAT via `assistant\launch-assistant.bat`; Phase 6.10 work on `p6.10` after UAT (backlog: BDL triage once runs exist).
 
 ## Home Server — UAT APPROVED, Security Confirmed, Dump Data Deleted, `p5f` Promoted to `main` (2026-12-10)
 
