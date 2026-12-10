@@ -502,7 +502,7 @@ def read_handoff_and_status() -> Dict[str, Any]:
 # ----------------------------------------------------------------------------
 # registry / dispatch / Ollama tool schemas
 # ----------------------------------------------------------------------------
-TOOL_NAMES = ["run_check_status", "start_dashboard", "run_test_suite", "parse_latest_report", "append_note", "read_handoff_and_status"]
+TOOL_NAMES = ["run_check_status", "start_dashboard", "run_test_suite", "parse_latest_report", "append_note", "read_handoff_and_status", "triage_failures"]
 
 
 def tool_specs() -> List[Dict[str, Any]]:
@@ -540,6 +540,7 @@ def tool_specs() -> List[Dict[str, Any]]:
         ),
         fn("append_note", "Append one short note to assistant/notes.md.", {"text": {"type": "string"}}, ["text"]),
         fn("read_handoff_and_status", "Read recent HANDOFF.md sections, current shared-state/STATUS.json summary, and the latest five git commits. Use for recent development, project status, or architecture questions.", {}, []),
+        fn("triage_failures", "Read-only AI triage: classify failed cases in saved runs as script or runtime issues with evidence. Never edits or reruns anything.", {"project": {"type": "string", "enum": ["local-sandbox"]}}, []),
     ]
 
 
@@ -567,6 +568,9 @@ def call_tool(name: str, args: Optional[Dict[str, Any]] = None) -> Dict[str, Any
             res = append_note(str(args.get("text", "")))
         elif name == "read_handoff_and_status":
             res = read_handoff_and_status()
+        elif name == "triage_failures":
+            import triage as _triage
+            res = _triage.triage_failures(str(args.get("project", "local-sandbox")))
         else:
             res = {"ok": False, "error": f"Unknown tool '{name}'", "allowed": TOOL_NAMES}
     except Exception as exc:

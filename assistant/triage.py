@@ -1,0 +1,148 @@
+"""AI triage (slice 1): read-only classification of failed cases.
+
+Loads saved run records, builds a redacted/bounded evidence bundle,
+investigates with local Ollama qwen-debug, and classifies each failed
+case as "script" or "runtime". Results are cached under shared-state/
+by a normalized error fingerprint. No patches are ever applied here;
+the healer flow asks permission first (later slice).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import httpx
+
+ROOT = Path(__file__).resolve().parent.parent
+RUNS_DIR = ROOT / "dashboard" / "phase3" / "data" / "runs"
+CACHE_PATH = ROOT / "shared-state" / "triage-cache.json"
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+MODEL = os.environ.get("TRIAGE_MODEL", "qwen-debug:latest")
+TEMPLATE_VERSION = "triage-v1"
+ALLOWED_PROJECTS = {"local-sandbox"}  # slice 1 scope; widen later with sanitized runs
+
+_SECRET_RE = re.compile(r"(?i)(bearer\s+\S+|(password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+)")
+_PHONE_RE = re.compile(r"\+?\d[\d\s-]{7,}\d")
+
+
+def redact(text: str) -> str:
+    text = (text or "")
+    text = re.sub(r"(?i)bearer\s+\S+", "Bearer [REDACTED]", text)
+    text = _SECRET_RE.sub(r"\2=[REDACTED]", text)
+    return _PHONE_RE.sub("[REDACTED]", text)
+
+
+def fingerprint(case: Dict[str, Any], category_hint: str = "") -> str:
+    msg = ((case.get("error") or {}).get("message") or "")[:300]
+    msg = re.sub(r"\d+", "#", redact(msg)).strip().lower()
+    raw = f"{case.get('caseId','')}|{category_hint}|{TEMPLATE_VERSION}|{MODEL}|{msg}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+
+
+def _cache() -> Dict[str, Any]:
+    try:
+        return json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _save_cache(cache: Dict[str, Any]) -> None:
+    CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    CACHE_PATH.write_text(json.dumps(cache, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
+def load_failed_cases(project_id: str) -> List[Dict[str, Any]]:
+    if project_id not in ALLOWED_PROJECTS:
+        return []
+    out: List[Dict[str, Any]] = []
+    if not RUNS_DIR.exists():
+        return out
+    for f in sorted(RUNS_DIR.glob("*.json")):
+        try:
+            run = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if run.get("projectId") != project_id:
+            continue
+        for case in run.get("cases") or []:
+            if case.get("status") == "failed":
+                out.append({"runId": run.get("runId"), "case": case})
+    return out
+
+
+def evidence_bundle(entry: Dict[str, Any]) -> Dict[str, Any]:
+    case = entry["case"]
+    err = case.get("error") or {}
+    return {
+        "runId": entry.get("runId"),
+        "caseId": case.get("caseId"),
+        "name": case.get("name"),
+        "error": redact(str(err.get("message") or ""))[:1200],
+        "inputs": {k: "[REDACTED]" if k in {"phone", "password", "token"} else v
+                   for k, v in (case.get("inputs") or {}).items()},
+        "errorHandling": case.get("errorHandling") or [],
+        "negative": case.get("negative"),
+        "attachments": [a.get("name") for a in (case.get("attachments") or [])],
+    }
+
+
+_PROMPT = (
+    "You are a QA triage investigator. Classify this failed test case as "
+    "\"script\" (test code/metadata problem) or \"runtime\" (application or "
+    "environment behavior). Evidence may be incomplete; say so. Reply with "
+    "ONLY a JSON object: {\"classification\":\"script|runtime|unknown\","
+    "\"confidence\":\"high|medium|low\",\"summary\":\"...\","
+    "\"evidence\":[\"...\"],\"likelyCauses\":[\"...\"],\"nextChecks\":[\"...\"]}."
+    "\nCase evidence:\n"
+)
+
+
+def classify(bundle: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        resp = httpx.post(
+            f"{OLLAMA_URL}/api/chat",
+            json={"model": MODEL, "stream": False,
+                  "messages": [{"role": "user", "content": _PROMPT + json.dumps(bundle)}]},
+            timeout=120,
+        )
+        resp.raise_for_status()
+        content = resp.json()["message"]["content"]
+        m = re.search(r"\{.*\}", content, re.S)
+        parsed = json.loads(m.group(0)) if m else {}
+        if parsed.get("classification") in {"script", "runtime", "unknown"}:
+            parsed.setdefault("evidence", [])
+            return parsed
+    except Exception as exc:
+        return {"classification": "unknown", "confidence": "low",
+                "summary": f"Investigation unavailable ({type(exc).__name__}).",
+                "evidence": [], "likelyCauses": [], "nextChecks": ["Retry triage when Ollama is reachable."]}
+    return {"classification": "unknown", "confidence": "low", "summary": "Unparseable model reply.",
+            "evidence": [], "likelyCauses": [], "nextChecks": []}
+
+
+def triage_failures(project_id: str = "local-sandbox") -> Dict[str, Any]:
+    """Read-only triage. Never applies patches or reruns anything."""
+    if project_id not in ALLOWED_PROJECTS:
+        return {"ok": False, "error": f"Project '{project_id}' is outside the slice-1 triage scope.",
+                "allowed": sorted(ALLOWED_PROJECTS)}
+    cache = _cache()
+    results, dirty = [], False
+    for entry in load_failed_cases(project_id):
+        case = entry["case"]
+        fp = fingerprint(case)
+        if fp in cache:
+            verdict, cached = cache[fp], True
+        else:
+            verdict, cached = classify(evidence_bundle(entry)), False
+            cache[fp] = verdict
+            dirty = True
+        results.append({"runId": entry.get("runId"), "caseId": case.get("caseId"),
+                        "fingerprint": fp, "fromCache": cached, **verdict})
+    if dirty:
+        _save_cache(cache)
+    return {"ok": True, "project": project_id, "model": MODEL,
+            "templateVersion": TEMPLATE_VERSION, "failedCases": results}

@@ -2,7 +2,15 @@
 
 ## Last Updated
 - **Date:** December 9, 2026
-- **Last Active Agent:** OpenCode (home-server UAT approved, security confirmed, promoted to main)
+- **Last Active Agent:** OpenCode (Phase 6.0 slice 1: AI assistant + AI triage foundation)
+
+## Phase 6.0 — AI Assistant + AI Triage, Slice 1 (2026-12-10)
+
+- Branch `p6.0` created from `p5f` (per new convention: successful iteration replicates into `p6.1`; error → last commit of branch → `p6.1.1`). Plan PDF: `output/pdf/Phase-6-AI-Assistant-AI-Triage-Plan.pdf`.
+- Decisions: assistant lives in `assistant/` FastAPI chatbox (chat + voice already built); Superpowers = process, Karpathy = code rules; qwen-debug investigates, qwen-coder only for fix diffs; always ask before any healing patch; triage is a read-only interactive screen.
+- Slice 1 shipped: `.claude/skills/healer.md` (wraps qa-self-heal-patcher), `assistant/skills.py` (skill registry), `assistant/triage.py` (read-only triage: redacted evidence bundle, qwen-debug classification script/runtime, fingerprint cache under `shared-state/triage-cache.json`, Local Sandbox scope), `triage_failures` tool wired in `assistant/tools.py`, `assistant/test_triage.py`.
+- Verification: `python -m unittest test_triage` **6/6 PASS**; py_compile clean; live `call_tool('triage_failures', local-sandbox)` → ok, 0 failed cases (Local Sandbox slice currently has no failures).
+- Exact next step: Slice 2 — triage read-only screen in chat UI + inspect-script / permit-patch prompts, then `apply_healing_patch` tool (confirmation-gated).
 
 ## Home Server — UAT APPROVED, Security Confirmed, Dump Data Deleted, `p5f` Promoted to `main` (2026-12-10)
 
