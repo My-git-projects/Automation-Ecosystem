@@ -29,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -130,12 +131,13 @@ type App struct {
 	accessCold      map[string]int64
 	accessLastFlush time.Time
 
-	startedAt    time.Time
-	statsMu      sync.Mutex
-	prevCPU      []uint64
-	prevNet      [2]uint64
-	prevStatsAt  time.Time
-	statsHasPrev bool
+	startedAt        time.Time
+	statsMu          sync.Mutex
+	prevCPU          []uint64
+	prevNet          [2]uint64
+	prevStatsAt      time.Time
+	statsHasPrev     bool
+	previewDemandGen uint64 // atomic: bumped on on-demand preview requests
 }
 
 func logf(format string, args ...any) {

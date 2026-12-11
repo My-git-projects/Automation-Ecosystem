@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -510,6 +511,9 @@ func (a *App) handleThumb(w http.ResponseWriter, r *http.Request) {
 		http.ServeContent(w, r, info.Name(), info.ModTime(), f)
 		return
 	}
+	if sizeClass == "preview" {
+		atomic.AddUint64(&a.previewDemandGen, 1)
+	}
 	cachePath, err := a.ensureThumb(abs, info, sizeClass)
 	if err != nil {
 		writeJSON(w, 415, map[string]any{"error": "Preview unavailable for this file.", "code": "NO_PREVIEW"})
@@ -601,13 +605,18 @@ func (a *App) queuePrewarm(absPaths []string) {
 		return
 	}
 	paths := append([]string(nil), absPaths...)
+	startDemand := atomic.LoadUint64(&a.previewDemandGen)
 	go func() {
 		for _, abs := range paths {
+			if atomic.LoadUint64(&a.previewDemandGen) != startDemand {
+				return // user is opening previews; stop prewarming so they jump the queue
+			}
 			info, err := os.Stat(abs)
 			if err != nil || info.IsDir() {
 				continue
 			}
 			_, _ = a.ensureThumb(abs, info, "preview")
+			time.Sleep(200 * time.Millisecond) // let on-demand requests grab thumbMu between items
 		}
 	}()
 }
