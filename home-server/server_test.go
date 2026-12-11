@@ -1117,3 +1117,61 @@ func TestDeleteUserArchivesPersonalFolder(t *testing.T) {
 	}
 	_ = fmt.Sprintf
 }
+
+func TestThumbCacheInStorageAndMigration(t *testing.T) {
+	e := newTestEnv(t)
+	app := e.app
+	if got, want := app.thumbDir(), filepath.Join(app.cfg.StorageDir, "thumbs"); got != want {
+		t.Fatalf("thumbDir = %s, want %s", got, want)
+	}
+	legacy := app.legacyThumbDir()
+	if err := os.MkdirAll(legacy, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	seed := []byte("fake-jpeg-cache")
+	if err := os.WriteFile(filepath.Join(legacy, "abc.jpg"), seed, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	app.migrateThumbCache()
+	got, err := os.ReadFile(filepath.Join(app.thumbDir(), "abc.jpg"))
+	if err != nil || string(got) != string(seed) {
+		t.Fatalf("migrated thumb = %q err=%v", got, err)
+	}
+	// ensureThumb generates the preview cache file under storage.
+	src := filepath.Join(app.cfg.StorageDir, "photos", "pic.jpg")
+	if err := os.MkdirAll(filepath.Dir(src), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	img := image.NewRGBA(image.Rect(0, 0, 1400, 20))
+	for x := 0; x < 1400; x++ {
+		img.Set(x, 10, color.RGBA{200, 30, 30, 255})
+	}
+	f, err := os.Create(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := jpeg.Encode(f, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	info, err := os.Stat(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cachePath, err := app.ensureThumb(src, info, "preview")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Dir(cachePath) != app.thumbDir() {
+		t.Fatalf("cache path %s not under %s", cachePath, app.thumbDir())
+	}
+	cf, err := os.Open(cachePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cf.Close()
+	cfgImg, _, err := image.DecodeConfig(cf)
+	if err != nil || cfgImg.Width != 1280 {
+		t.Fatalf("preview width = %d err=%v, want 1280", cfgImg.Width, err)
+	}
+}

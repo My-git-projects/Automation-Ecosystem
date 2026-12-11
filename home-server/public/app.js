@@ -9,6 +9,8 @@
     path: '',
     entries: [],
     favSet: new Set(),
+    selected: new Set(),
+    trashSelected: new Set(),
     allPerms: [],
     permTarget: null,
     rolesData: null,
@@ -154,10 +156,12 @@
     var i = p.lastIndexOf('/');
     return i < 0 ? '' : p.slice(0, i);
   }
-  function openMovePicker(fromPath) {
+  function openMovePicker(fromPathOrPaths) {
+    var fromPaths = Array.isArray(fromPathOrPaths) ? fromPathOrPaths.slice() : [fromPathOrPaths];
+    var fromPath = fromPaths[0] || '';
     var picker = { path: logicalParentStr(fromPath) };
     openActionModal({
-      title: 'Move file',
+      title: fromPaths.length > 1 ? 'Move ' + fromPaths.length + ' items' : 'Move file',
       confirmLabel: 'Move here',
       build: function (body) {
         body.innerHTML = '<p class="muted small">Destination folder: <strong id="moveCurrent"></strong></p>' +
@@ -166,8 +170,11 @@
       },
       onConfirm: function () {
         if (!picker.path || picker.path === 'personal') { setActionError('Pick a folder inside an area.'); return false; }
-        apiJSON('/api/files/move', 'POST', { from: fromPath, toDir: picker.path })
-          .then(function () { toast('Moved'); loadFiles(state.path); })
+        var chain = Promise.resolve();
+        fromPaths.forEach(function (fp) {
+          chain = chain.then(function () { return apiJSON('/api/files/move', 'POST', { from: fp, toDir: picker.path }); });
+        });
+        chain.then(function () { toast(fromPaths.length > 1 ? 'Moved ' + fromPaths.length + ' items' : 'Moved'); state.selected.clear(); loadFiles(state.path); })
           .catch(function (e) { toast(e.message, true); });
       }
     });
@@ -677,7 +684,6 @@
     ];
     $('areaGrid').innerHTML = areas.map(function (a) {
       return '<div class="card tile area-card" tabindex="0" role="button" aria-label="Open ' + esc(a.label) + '" data-area="' + esc(a.name) + '">' +
-        (a.lock ? '<span class="corner-lock">' + svgIcon('lock') + '</span>' : '') +
         '<span class="area-icon ' + a.cls + '">' + svgIcon(a.icon) + '</span><h3>' + esc(a.label) + '</h3><p>' + esc(a.desc) + '</p></div>';
     }).join('');
     $('areaGrid').querySelectorAll('[data-area]').forEach(function (b) {
@@ -730,7 +736,9 @@
       var ecoLink = null, others = [];
       links.forEach(function (l) { if (l.kind === 'ecosystem' && !ecoLink) ecoLink = l; else others.push(l); });
       others = others.filter(function (l) { return !(l.visibility === 'admin' && !has('settings.manage')); });
-      $('ecoArea').innerHTML = ecoLink
+      var ecoHidden = ecoLink && ecoLink.visibility === 'admin' && !has('settings.manage');
+      $('ecoArea').innerHTML = ecoHidden ? ''
+        : ecoLink
         ? '<div class="eco-wrap">' + ecoTileHTML(ecoLink, eco) +
           (has('links.manage') ? '<button type="button" class="btn small-btn eco-edit-btn" data-edit-eco aria-label="Edit Automation Ecosystem tile">Edit</button>' : '') + '</div>'
         : '<div class="card"><p class="muted small">No Automation Ecosystem tile configured yet.</p></div>';
@@ -796,6 +804,7 @@
 
   function loadFiles(p) {
     state.path = p || '';
+    state.selected.clear();
     renderCrumbs(state.path);
     var q = $('fileSearch').value.trim();
     var url = '/api/files?path=' + encodeURIComponent(state.path) + (q ? '&q=' + encodeURIComponent(q) : '');
@@ -823,6 +832,31 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') closeFileMenus();
   });
+
+  function entryTopLevel(p) {
+    return p === '' || p.indexOf('/') < 0 || /^personal\/[^/]+$/.test(p);
+  }
+  function selectableEntries() {
+    return state.entries.filter(function (e) {
+      if (entryTopLevel(e.path)) return false;
+      return has('files.move') || has('files.delete');
+    });
+  }
+  function updateFileBulkBar() {
+    var bar = $('fileBulkBar');
+    if (!bar) return;
+    var paths = selectableEntries().map(function (e) { return e.path; });
+    var n = 0;
+    state.selected.forEach(function (p) { if (paths.indexOf(p) >= 0) n++; });
+    $('fileSelectedCount').textContent = n ? (n + ' selected') : '';
+    $('fileSelectAll').checked = paths.length > 0 && n === paths.length;
+    $('fileSelectAll').indeterminate = n > 0 && n < paths.length;
+    $('fileMoveAllBtn').hidden = !has('files.move');
+    $('fileDeleteAllBtn').hidden = !has('files.delete');
+    $('fileMoveAllBtn').disabled = !n;
+    $('fileDeleteAllBtn').disabled = !n;
+    bar.classList.toggle('hidden', !(has('files.move') || has('files.delete')) || !state.entries.length);
+  }
 
   function renderFiles() {
     var grid = $('fileGrid');
@@ -856,7 +890,9 @@
       if (has('files.delete') && !topLevel) menuItems += '<button type="button" class="menu-danger" data-delete="' + esc(e.path) + '">' + svgIcon('trash') + 'Delete</button>';
       var menuBtn = menuItems ? '<button type="button" class="btn small-btn card-menu-btn" data-menu-btn aria-haspopup="menu" aria-expanded="false" aria-label="More actions for ' + esc(e.name) + '">' + svgIcon('more') + '</button>' : '';
       var menuHtml = menuItems ? '<div class="card-menu" role="menu" hidden>' + menuItems + '</div>' : '';
-      return '<div class="card file-card">' + thumb + menuHtml +
+      var canSelect = !topLevel && (has('files.move') || has('files.delete'));
+      var selectHtml = canSelect ? '<label class="file-select"><input type="checkbox" data-select="' + esc(e.path) + '"' + (state.selected.has(e.path) ? ' checked' : '') + ' aria-label="Select ' + esc(e.name) + '"></label>' : '';
+      return '<div class="card file-card' + (state.selected.has(e.path) ? ' selected' : '') + '">' + selectHtml + thumb + menuHtml +
         '<div class="fname">' + esc(e.name) + '</div>' +
         '<div class="file-card-foot"><div class="fmeta">' + (e.type === 'dir' ? 'Folder' : fmtSize(e.size)) + ' · ' + esc(fmtDate(e.modTime)) + '</div>' + menuBtn + '</div></div>';
     }).join('');
@@ -896,6 +932,16 @@
         });
       }
     });
+
+    grid.querySelectorAll('[data-select]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        if (cb.checked) state.selected.add(cb.dataset.select); else state.selected.delete(cb.dataset.select);
+        var card = cb.closest('.file-card');
+        if (card) card.classList.toggle('selected', cb.checked);
+        updateFileBulkBar();
+      });
+    });
+    updateFileBulkBar();
 
     grid.querySelectorAll('[data-open]').forEach(function (b) {
       b.addEventListener('click', function () { $('fileSearch').value = ''; loadFiles(b.dataset.open); });
@@ -953,6 +999,26 @@
     searchTimer = setTimeout(function () { loadFiles(state.path); }, 300);
   });
   $('refreshFilesBtn').addEventListener('click', function () { loadFiles(state.path); });
+
+  $('fileSelectAll').addEventListener('change', function () {
+    var all = selectableEntries().map(function (e) { return e.path; });
+    state.selected.clear();
+    if (this.checked) all.forEach(function (p) { state.selected.add(p); });
+    renderFiles();
+  });
+  $('fileMoveAllBtn').addEventListener('click', function () {
+    var paths = Array.from(state.selected);
+    if (paths.length) openMovePicker(paths);
+  });
+  $('fileDeleteAllBtn').addEventListener('click', function () {
+    var paths = Array.from(state.selected);
+    if (!paths.length) return;
+    confirmAction('Move ' + paths.length + ' item(s) to trash?', 'You can restore them from Trash.', 'Move to trash', false, function () {
+      apiJSON('/api/files/trash', 'POST', { paths: paths })
+        .then(function () { toast('Moved ' + paths.length + ' item(s) to trash'); state.selected.clear(); loadFiles(state.path); })
+        .catch(function (e) { toast(e.message, true); });
+    });
+  });
 
   $('newFolderBtn').addEventListener('click', function () {
     openActionModal({
@@ -1042,6 +1108,12 @@
     $('previewDownload').href = contentUrl(p);
     var body = $('previewBody');
     var ext = (name.split('.').pop() || '').toLowerCase();
+    var textExts = ['txt', 'md', 'json', 'log', 'csv', 'js', 'css', 'xml', 'yml', 'yaml'];
+    var previewable = isImage(name) || isVideo(name) || ext === 'pdf' || textExts.indexOf(ext) >= 0;
+    var favWrap = $('previewFavWrap'), fav = $('previewFav');
+    favWrap.hidden = !(previewable && has('files.pin'));
+    fav.checked = state.favSet.has(p);
+    fav.dataset.path = p;
     if (isImage(name)) {
       body.innerHTML = '<p class="muted">Loading preview…</p>';
       var img = document.createElement('img');
@@ -1054,7 +1126,7 @@
       body.innerHTML = '<video controls preload="metadata" src="' + esc(contentUrl(p)) + '"></video>';
     } else if (ext === 'pdf') {
       body.innerHTML = '<iframe title="PDF preview" src="' + esc(contentUrl(p)) + '"></iframe>';
-    } else if (['txt', 'md', 'json', 'log', 'csv', 'js', 'css', 'xml', 'yml', 'yaml'].indexOf(ext) >= 0) {
+    } else if (textExts.indexOf(ext) >= 0) {
       body.innerHTML = '<p class="muted">Loading text preview…</p>';
       fetch(contentUrl(p), { headers: { 'X-Home-App': '1' } })
         .then(function (r) {
@@ -1090,6 +1162,17 @@
     }
     openModal($('previewBackdrop'), $('previewClose'));
   }
+  $('previewFav').addEventListener('change', function () {
+    var p = this.dataset.path;
+    if (!p) return;
+    var pinned = this.checked;
+    apiJSON('/api/files/pin', 'POST', { path: p, pinned: pinned }).then(function () {
+      if (pinned) state.favSet.add(p); else state.favSet.delete(p);
+      toast(pinned ? 'Added to favourites' : 'Removed from favourites');
+      if (state.view === 'portal') loadPortal();
+      else renderFiles();
+    }).catch(function (e) { $('previewFav').checked = !pinned; toast(e.message, true); });
+  });
   $('previewClose').addEventListener('click', function () {
     $('previewBody').innerHTML = '';
     closeModal($('previewBackdrop'));
@@ -1199,24 +1282,67 @@
   $('newNoteBtn').addEventListener('click', function () { openNoteEditor(null); });
 
   /* ---------------- trash ---------------- */
+  function updateTrashBulk(total) {
+    var n = state.trashSelected.size;
+    $('trashSelectedCount').textContent = n ? (n + ' selected') : '';
+    $('trashDeleteAllBtn').disabled = !n;
+    var all = $('trashSelectAll');
+    all.checked = total > 0 && n === total;
+    all.indeterminate = n > 0 && n < total;
+  }
+  $('trashSelectAll').addEventListener('change', function () {
+    state.trashSelected.clear();
+    if (this.checked) {
+      document.querySelectorAll('[data-trash-select]').forEach(function (cb) { state.trashSelected.add(cb.dataset.trashSelect); cb.checked = true; });
+    } else {
+      document.querySelectorAll('[data-trash-select]').forEach(function (cb) { cb.checked = false; });
+    }
+    var boxes = document.querySelectorAll('[data-trash-select]').length;
+    updateTrashBulk(boxes);
+  });
+  $('trashDeleteAllBtn').addEventListener('click', function () {
+    var ids = Array.from(state.trashSelected);
+    if (!ids.length) return;
+    confirmAction('Delete ' + ids.length + ' item(s) forever?', 'This permanently deletes the selected trash items. This cannot be undone.', 'Delete forever', true, function () {
+      var chain = Promise.resolve();
+      ids.forEach(function (id) {
+        chain = chain.then(function () { return api('/api/files/trash/' + encodeURIComponent(id), { method: 'DELETE' }); });
+      });
+      chain.then(function () { toast('Deleted ' + ids.length + ' item(s) forever'); state.trashSelected.clear(); loadTrash(); })
+        .catch(function (e) { toast(e.message, true); });
+    });
+  });
   function loadTrash() {
     api('/api/files/trash').then(function (data) {
       var items = data.items || [];
       var trashTotal = items.reduce(function (a, it) { return a + (it.size || 0); }, 0);
       $('trashSize').textContent = items.length ? ('Trash is using ' + fmtSize(trashTotal) + ' across ' + items.length + ' item(s) shown.') : '';
+      state.trashSelected.clear();
+      var trashBar = $('trashBulkBar');
       if (!items.length) {
+        trashBar.hidden = true;
         $('trashList').innerHTML = '<div class="card"><p class="muted">Trash is empty.</p></div>';
         return;
       }
       var canRestore = has('files.restore'), canPurge = has('files.permanent_delete');
-      $('trashList').innerHTML = '<div class="card"><table><thead><tr><th>Name</th><th>Original path</th><th>By</th><th>Size</th><th>Deleted</th><th></th></tr></thead><tbody>' +
+      trashBar.hidden = !canPurge;
+      $('trashDeleteAllBtn').disabled = true;
+      $('trashSelectedCount').textContent = '';
+      $('trashSelectAll').checked = false;
+      $('trashList').innerHTML = '<div class="card"><div class="table-scroll"><table><thead><tr><th></th><th>Name</th><th>Original path</th><th>By</th><th>Size</th><th>Deleted</th><th></th></tr></thead><tbody>' +
         items.map(function (it) {
-          return '<tr><td>' + esc(it.name) + '</td><td>' + esc(it.originalPath) + '</td><td>' + esc(it.owner) + '</td><td>' +
-            fmtSize(it.size) + '</td><td>' + esc(fmtDate(it.trashedAt)) + '</td><td><div class="row-actions">' +
-            (canRestore ? '<button class="btn small-btn" data-restore="' + esc(it.id) + '">Restore</button>' : '') +
-            (canPurge ? '<button class="btn small-btn danger" data-purge="' + esc(it.id) + '">Delete forever</button>' : '') +
+          return '<tr><td>' + (canPurge ? '<input type="checkbox" data-trash-select="' + esc(it.id) + '" aria-label="Select ' + esc(it.name) + '">' : '') + '</td><td>' + esc(it.name) + '</td><td>' + esc(it.originalPath) + '</td><td>' + esc(it.owner) + '</td><td>' +
+            fmtSize(it.size) + '</td><td>' + esc(fmtDate(it.trashedAt)) + '</td><td><div class="row-actions trash-actions">' +
+            (canRestore ? '<button class="btn small-btn trash-action-btn" data-restore="' + esc(it.id) + '">Restore</button>' : '') +
+            (canPurge ? '<button class="btn small-btn danger trash-action-btn" data-purge="' + esc(it.id) + '">Delete forever</button>' : '') +
             '</div></td></tr>';
-        }).join('') + '</tbody></table></div>';
+        }).join('') + '</tbody></table></div></div>';
+      $('trashList').querySelectorAll('[data-trash-select]').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+          if (cb.checked) state.trashSelected.add(cb.dataset.trashSelect); else state.trashSelected.delete(cb.dataset.trashSelect);
+          updateTrashBulk(items.length);
+        });
+      });
       $('trashList').querySelectorAll('[data-restore]').forEach(function (b) {
         b.addEventListener('click', function () {
           apiJSON('/api/files/trash/restore', 'POST', { id: b.dataset.restore })

@@ -237,8 +237,11 @@ console is the recovery path. Stop the service before CLI writes.
   refresh to all connected devices within ~30s. Asset URLs also carry
   `?v=<version>` as a belt-and-braces cache buster.
 - Photo thumbnails + previews: generated once (one at a time, ~320px / ~1280px
-  JPEG) under `<data>/thumbs/`, served immutable, LRU-pruned at
-  `HOME_THUMB_CACHE_MB`. Delete the directory anytime to rebuild.
+  JPEG) under `<storage>/thumbs/`, served immutable, LRU-pruned at
+  `HOME_THUMB_CACHE_MB`. Legacy `<data>/thumbs/` caches migrate automatically
+  on startup. Newly uploaded images pre-generate their 1280px preview in the
+  background so the preview modal opens instantly. Delete the directory
+  anytime to rebuild.
 - Favorites + Recently-viewed shelves on the home screen are served from that
   cache. Videos are streamed originals (HTTP Range) — **no transcoding** on
   this CPU. `.webp` previews serve the original file (Go stdlib has no webp

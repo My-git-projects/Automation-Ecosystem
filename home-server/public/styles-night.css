@@ -634,3 +634,28 @@ label.field > span.pw-row { display: flex; }
   .fab-wrap { bottom: calc(86px + env(safe-area-inset-bottom)); }
   .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
 }
+
+/* p5f-7: bulk selection, preview favourite switch, mobile leveling fixes */
+.bulk-bar { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin:.4rem 0 .8rem; }
+.bulk-select-all { display:flex; gap:.45rem; align-items:center; font-weight:700; min-height:44px; cursor:pointer; }
+.bulk-select-all input, .file-select input { width:20px; height:20px; cursor:pointer; }
+.file-card .file-select { position:absolute; top:.45rem; left:.45rem; z-index:3; display:flex; min-width:44px; min-height:44px; align-items:center; justify-content:center; }
+.file-card.selected { outline:3px solid var(--acid); outline-offset:2px; }
+.fav-switch { display:flex; gap:.45rem; align-items:center; font-weight:700; cursor:pointer; min-height:44px; }
+.fav-switch input { width:20px; height:20px; cursor:pointer; }
+.trash-actions { display:grid; grid-template-columns:1fr 1fr; gap:.4rem; min-width:210px; }
+.trash-action-btn { width:100%; min-height:44px; white-space:normal; }
+@media (max-width: 680px) {
+  #view-files .toolbar .grow { flex:1 1 100%; min-width:0; }
+  #view-files .toolbar #newFolderBtn, #view-files .toolbar #refreshFilesBtn { flex:1 1 0; min-height:44px; }
+  .file-card .card-menu-btn { position:static !important; grid-area:menu; align-self:center; justify-self:end; z-index:4; }
+  .file-card .card-menu { z-index:8; }
+  #trashList .card { overflow:hidden; }
+  #trashList .table-scroll { overflow-x:auto; max-width:100%; }
+  #trashList table { min-width:620px; }
+  .bottom-nav { justify-content:space-between; }
+  .bottom-nav [data-view] { flex:1 1 0 !important; min-width:0; }
+  .bottom-nav [data-view] span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+}
+
+.file-card.menu-open { z-index: 20; }

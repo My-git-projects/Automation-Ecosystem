@@ -202,6 +202,7 @@ func NewApp(cfg Config) (*App, error) {
 	}
 	a.sweepOrphanTemps()
 	a.migrateLegacyTrash()
+	a.migrateThumbCache()
 	if !sameDevice(cfg.DataDir, cfg.StorageDir) {
 		logf("WARNING: data dir (%s) and storage dir (%s) are on different devices; keep an eye on free space in both", cfg.DataDir, cfg.StorageDir)
 	}

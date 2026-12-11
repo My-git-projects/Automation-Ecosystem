@@ -107,6 +107,13 @@
     </div>
     <p class="upload-status" id="uploadStatus" role="status"></p>
 
+    <div class="bulk-bar" id="fileBulkBar">
+      <label class="bulk-select-all"><input type="checkbox" id="fileSelectAll"> Select all</label>
+      <span class="muted small" id="fileSelectedCount"></span>
+      <button type="button" class="btn small-btn" id="fileMoveAllBtn">Move all</button>
+      <button type="button" class="btn small-btn danger" id="fileDeleteAllBtn">Delete all</button>
+    </div>
+
     <div class="grid file-grid" id="fileGrid"></div>
     <p class="muted" id="filesEmpty" hidden>This folder is empty.</p>
   </section>
@@ -131,6 +138,11 @@
     <h1>Trash</h1>
     <p class="muted small">Deleted files wait here before permanent removal. Permanent deletion requires the permanent-delete permission.</p>
     <p class="muted small" id="trashSize"></p>
+    <div class="bulk-bar" id="trashBulkBar" hidden>
+      <label class="bulk-select-all"><input type="checkbox" id="trashSelectAll"> Select all</label>
+      <span class="muted small" id="trashSelectedCount"></span>
+      <button type="button" class="btn small-btn danger" id="trashDeleteAllBtn">Delete all</button>
+    </div>
     <div id="trashList"></div>
   </section>
 
@@ -280,6 +292,7 @@
   <div class="modal">
     <div class="modal-head">
       <strong id="previewTitle"></strong>
+      <label class="fav-switch" id="previewFavWrap" hidden><input type="checkbox" id="previewFav" aria-label="Add to favourites"><span>Favourite</span></label>
       <a class="btn small-btn" id="previewDownload" href="#" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg>Download</a>
       <button type="button" class="btn small-btn" id="previewClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Close</button>
     </div>

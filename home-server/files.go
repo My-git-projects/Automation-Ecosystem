@@ -505,34 +505,99 @@ func (a *App) handleThumb(w http.ResponseWriter, r *http.Request) {
 		http.ServeContent(w, r, info.Name(), info.ModTime(), f)
 		return
 	}
-	key := thumbCacheKey(abs, info, sizeClass)
-	cachePath := filepath.Join(a.thumbDir(), key+".jpg")
-	if _, err := os.Stat(cachePath); err == nil {
-		_ = os.Chtimes(cachePath, time.Now(), time.Now()) // LRU touch (exam F-08)
-		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
-		http.ServeFile(w, r, cachePath)
-		return
-	}
-	// Generate under a single mutex — one decode at a time on this CPU.
-	a.thumbMu.Lock()
-	defer a.thumbMu.Unlock()
-	if _, err := os.Stat(cachePath); err == nil {
-		_ = os.Chtimes(cachePath, time.Now(), time.Now()) // LRU touch (exam F-08)
-		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
-		http.ServeFile(w, r, cachePath)
-		return
-	}
-	if err := a.generateThumb(abs, cachePath, sizeClass); err != nil {
+	cachePath, err := a.ensureThumb(abs, info, sizeClass)
+	if err != nil {
 		writeJSON(w, 415, map[string]any{"error": "Preview unavailable for this file.", "code": "NO_PREVIEW"})
 		return
 	}
-	a.pruneThumbCache()
 	_ = canon
 	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	http.ServeFile(w, r, cachePath)
 }
 
-func (a *App) thumbDir() string { return filepath.Join(a.cfg.DataDir, "thumbs") }
+func (a *App) thumbDir() string {
+	if a.cfg.StorageDir != "" {
+		return filepath.Join(a.cfg.StorageDir, "thumbs")
+	}
+	return filepath.Join(a.cfg.DataDir, "thumbs")
+}
+
+func (a *App) legacyThumbDir() string { return filepath.Join(a.cfg.DataDir, "thumbs") }
+
+// migrateThumbCache copies previously cached thumbs from the legacy
+// <DataDir>/thumbs location into the storage-area cache so existing
+// previews are not regenerated. Best-effort and idempotent.
+func (a *App) migrateThumbCache() {
+	dstDir := a.thumbDir()
+	srcDir := a.legacyThumbDir()
+	if srcDir == dstDir {
+		return
+	}
+	items, err := os.ReadDir(srcDir)
+	if err != nil {
+		return
+	}
+	_ = os.MkdirAll(dstDir, 0o750)
+	for _, it := range items {
+		if it.IsDir() || !strings.HasSuffix(strings.ToLower(it.Name()), ".jpg") {
+			continue
+		}
+		dst := filepath.Join(dstDir, it.Name())
+		if _, err := os.Stat(dst); err == nil {
+			continue
+		}
+		src, err := os.Open(filepath.Join(srcDir, it.Name()))
+		if err != nil {
+			continue
+		}
+		out, err := os.Create(dst)
+		if err != nil {
+			src.Close()
+			continue
+		}
+		_, _ = io.Copy(out, src)
+		src.Close()
+		out.Close()
+	}
+}
+
+func (a *App) ensureThumb(abs string, info os.FileInfo, sizeClass string) (string, error) {
+	key := thumbCacheKey(abs, info, sizeClass)
+	cachePath := filepath.Join(a.thumbDir(), key+".jpg")
+	if _, err := os.Stat(cachePath); err == nil {
+		_ = os.Chtimes(cachePath, time.Now(), time.Now())
+		return cachePath, nil
+	}
+	a.thumbMu.Lock()
+	defer a.thumbMu.Unlock()
+	if _, err := os.Stat(cachePath); err == nil {
+		_ = os.Chtimes(cachePath, time.Now(), time.Now())
+		return cachePath, nil
+	}
+	if err := a.generateThumb(abs, cachePath, sizeClass); err != nil {
+		return "", err
+	}
+	a.pruneThumbCache()
+	return cachePath, nil
+}
+
+// prewarmPreview best-effort generates the 1280px preview for a newly
+// uploaded image in the background, so opening it later is instant.
+func (a *App) prewarmPreview(abs string) {
+	if !wantThumb(abs) {
+		return
+	}
+	if strings.EqualFold(filepath.Ext(abs), ".webp") {
+		return
+	}
+	go func() {
+		info, err := os.Stat(abs)
+		if err != nil || info.IsDir() {
+			return
+		}
+		_, _ = a.ensureThumb(abs, info, "preview")
+	}()
+}
 
 func thumbCacheKey(abs string, info os.FileInfo, sizeClass string) string {
 	h := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%d|%s", abs, info.ModTime().UnixNano(), info.Size(), sizeClass)))
@@ -870,6 +935,7 @@ func (a *App) streamUploadTo(w http.ResponseWriter, r *http.Request, user *User,
 	canon := joinLogical(dirCanon, finalName)
 	sum := hex.EncodeToString(h.Sum(nil))
 	a.audit(user.Username, "FILE_UPLOADED", canon, fmt.Sprintf("size=%d sha256=%s", written, sum[:16]))
+	a.prewarmPreview(finalAbs)
 	st, _ := os.Stat(finalAbs)
 	var entry fileEntry
 	if st != nil {
