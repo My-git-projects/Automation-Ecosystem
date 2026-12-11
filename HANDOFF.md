@@ -1,7 +1,17 @@
 # HANDOFF.md — Live Progress & Session State
 
+## Home Server — Bulk actions, preview favourites, storage thumb cache, mobile fixes (2026-12-12)
+
+- **Thumb/preview cache moved** from `<DataDir>/thumbs` to `<StorageDir>/thumbs`, auto-migrating existing cached thumbs on startup; newly uploaded images pre-generate their 1280px preview in the background so previews open instantly. New test `TestThumbCacheInStorageAndMigration`.
+- **Bulk selection:** Files view select-all + Move all (chosen folder) / Delete all (to Trash); Trash select-all + Delete all (permanent, `files.permanent_delete`).
+- **Preview favourites switch** for all previewable files (gated on `files.pin`), updating the Overview favourites shelf.
+- **Eco tile** now respects "Admins only" visibility (previously bypassed the filter).
+- **Mobile (≤680px, both themes):** Files toolbar search full-width row + New folder/Refresh aligned row; ⋯ button fixed in grid menu area (no dark-mode overlap); Trash buttons equal size and table scrolls in-bounds; bottom tabs evenly sized; My Personal duplicate corner-lock removed.
+- Verification: gofmt/vet clean, `go test ./...` PASS (16.9s), `node --check` OK, linux/386 rebuilt 8,036,512 bytes. Commit `847e567` pushed to `p5f`.
+- Exact next step: deploy binary to Centrino, confirm `/srv/home/thumbs` migration, user UAT on phone/tablet.
+
 ## Last Updated
-- **Date:** December 9, 2026
+- **Date:** December 12, 2026
 - **Last Active Agent:** OpenCode (home-server UAT approved, security confirmed, promoted to main)
 
 ## Home Server — Hard-Refresh Push + Share Wi-Fi Card (2026-12-11)
