@@ -289,6 +289,13 @@ console is the recovery path. Stop the service before CLI writes.
 - **Slow first photo preview:** expected — the Centrino decodes one JPEG at a
   time (large images > 40 MP are skipped with "Preview unavailable").
 
+## Detailed guide (PDF)
+
+See [`docs/Home-Server-Guide.pdf`](docs/Home-Server-Guide.pdf) —
+25-page illustrated guide: real UI screenshots (phone/tablet/desktop,
+day/night) for every module, system + micro-architecture and data-flow
+diagrams, and the security model.
+
 ## Staging (build + test locally before going live)
 
 From `home-server\`:
