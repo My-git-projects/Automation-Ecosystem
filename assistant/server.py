@@ -654,6 +654,51 @@ async def models() -> JSONResponse:
         )
 
 
+class RollbackRequest(BaseModel):
+    patch_id: str
+    confirmed: bool = False
+
+
+@app.get("/api/triage/context")
+async def triage_context(project: str = Query("local-sandbox"), case: Optional[str] = None,
+                         run: Optional[str] = None) -> Dict[str, Any]:
+    """Structured run context for the Home context bar / full inspector (read-only)."""
+    import triage as _triage
+    proj = project if project in _triage.ALLOWED_PROJECTS else "local-sandbox"
+    res = await asyncio.to_thread(_triage.triage_failures, proj)
+    if not res.get("ok"):
+        return {"ok": False, "error": res.get("error"), "project": proj}
+    cases = res.get("failedCases") or []
+    focused = None
+    if case:
+        focused = next((c for c in cases if c.get("caseId") == case), None)
+    if focused is None and run:
+        focused = next((c for c in cases if str(c.get("runId")) == str(run)), None)
+    if focused is None and cases:
+        focused = cases[0]
+    return {"ok": True, "project": proj, "model": res.get("model"),
+            "failedCases": cases, "focused": focused,
+            "counts": {"failed": len(cases),
+                       "script": sum(1 for c in cases if c.get("classification") == "script"),
+                       "runtime": sum(1 for c in cases if c.get("classification") == "runtime")}}
+
+
+@app.post("/api/healer/rollback")
+async def healer_rollback(req: RollbackRequest, request: Request) -> Dict[str, Any]:
+    """Undo an applied healing patch (git apply -R). Confirmation-gated server-side."""
+    # Same-origin guard (p6.11 security review): the UI always sends Origin on
+    # fetch POSTs; cross-site simple requests carry a foreign Origin -> refuse.
+    origin = request.headers.get("origin") or request.headers.get("referer") or ""
+    host = request.headers.get("host") or ""
+    if not origin or host not in origin:
+        return {"ok": False, "error": "Rollback refused: request did not originate from the assistant UI."}
+    if not req.confirmed:
+        return {"ok": False, "confirmation_required": True,
+                "error": "Rollback requires explicit user confirmation first."}
+    import triage as _triage
+    return await asyncio.to_thread(_triage.rollback_patch, req.patch_id)
+
+
 @app.post("/api/chat")
 async def chat(req: ChatRequest) -> StreamingResponse:
     async def gen() -> AsyncIterator[str]:
@@ -780,6 +825,10 @@ async def voice_status_socket(websocket: WebSocket) -> None:
 
 
 if __name__ == "__main__":
+    if HOST not in ("127.0.0.1", "localhost", "::1") and os.environ.get("ASSISTANT_ALLOW_LAN") != "1":
+        raise SystemExit(
+            f"Refusing to bind ASSISTANT_HOST={HOST!r}: the assistant has no auth and mutates files. "
+            "Use 127.0.0.1 (default) or set ASSISTANT_ALLOW_LAN=1 to override consciously.")
     import uvicorn
 
     uvicorn.run(app, host=HOST, port=PORT, log_level="info")

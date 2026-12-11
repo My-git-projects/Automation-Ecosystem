@@ -32,3 +32,5 @@ shared-state/triage-cache.json
 
 # Login auth store (scrypt password hashes + session secret); keep local only
 /dashboard/phase3/data/auth/
+shared-state/healer/
+shared-state/healer-history.json

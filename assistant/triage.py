@@ -392,6 +392,100 @@ def propose_healing_patch(relpath: str, issue: str) -> Dict[str, Any]:
     return {"ok": False, "error": "Unparseable proposal from model."}
 
 
+HEALER_DIR = ROOT / "shared-state" / "healer"
+HEALER_HISTORY = ROOT / "shared-state" / "healer-history.json"
+
+
+PATCH_ID_RE = __import__("re").compile(r"^patch-[0-9a-f]{8}$")
+_ROLLBACK_LOCK = __import__("threading").Lock()
+
+
+def _record_patch(relpath: str, old: str, new: str, patch_id: str) -> Dict[str, Any]:
+    """Store a git-apply-able unified diff + history record so a patch can be rolled back."""
+    import difflib as _difflib
+    import hashlib as _hashlib
+    if not PATCH_ID_RE.match(patch_id):
+        raise ValueError(f"Invalid patch id: {patch_id!r}")
+    if _test_file(relpath) is None:
+        raise ValueError(f"Healer patch target outside tests/: {relpath!r}")
+    HEALER_DIR.mkdir(parents=True, exist_ok=True)
+    rel = relpath.replace("\\", "/")
+    old_n = old if old.endswith("\n") else old + "\n"
+    new_n = new if new.endswith("\n") else new + "\n"
+    diff = "".join(_difflib.unified_diff(
+        old_n.splitlines(keepends=True), new_n.splitlines(keepends=True),
+        fromfile=f"a/{rel}", tofile=f"b/{rel}"))
+    patch_path = (HEALER_DIR / f"{patch_id}.patch").resolve()
+    if patch_path.parent != HEALER_DIR.resolve():
+        raise ValueError("Patch path escapes healer dir.")
+    patch_path.write_text(diff, encoding="utf-8")
+    record = {"patchId": patch_id, "path": rel, "old": old, "new": new,
+              "patchFile": str(patch_path),
+              "patchSha256": _hashlib.sha256(diff.encode("utf-8")).hexdigest(),
+              "rolledBack": False}
+    history: List[Dict[str, Any]] = []
+    if HEALER_HISTORY.exists():
+        try:
+            history = json.loads(HEALER_HISTORY.read_text(encoding="utf-8"))
+        except Exception:
+            history = []
+    history.append(record)
+    HEALER_HISTORY.write_text(json.dumps(history, indent=2), encoding="utf-8")
+    return record
+
+
+def rollback_patch(patch_id: str) -> Dict[str, Any]:
+    """Reverse a previously applied healing patch via `git apply -R` of the stored diff.
+
+    Refuses when the patch is unknown, already rolled back, or the working tree
+    has drifted (the reverse patch will not apply cleanly).
+    """
+    import hashlib as _hashlib
+    import subprocess as _sp
+    if not PATCH_ID_RE.match(patch_id or ""):
+        return {"ok": False, "error": "Invalid patch id."}
+    with _ROLLBACK_LOCK:
+        if not HEALER_HISTORY.exists():
+            return {"ok": False, "error": "No healing patch history found."}
+        try:
+            history = json.loads(HEALER_HISTORY.read_text(encoding="utf-8"))
+        except Exception:
+            return {"ok": False, "error": "Healing patch history is unreadable."}
+        record = next((r for r in history if r.get("patchId") == patch_id), None)
+        if record is None:
+            return {"ok": False, "error": "Unknown patch."}
+        if record.get("rolledBack"):
+            return {"ok": False, "error": "Patch was already rolled back."}
+        # Never trust record["patchFile"]: derive the path from the validated id.
+        patch_path = (HEALER_DIR / f"{patch_id}.patch").resolve()
+        if patch_path.parent != HEALER_DIR.resolve() or not patch_path.exists():
+            return {"ok": False, "error": "Stored patch file missing or outside the healer dir."}
+        diff_text = patch_path.read_text(encoding="utf-8", errors="replace")
+        if record.get("patchSha256") and _hashlib.sha256(diff_text.encode("utf-8")).hexdigest() != record["patchSha256"]:
+            return {"ok": False, "error": "Rollback refused: stored patch does not match its recorded hash."}
+        rel = str(record.get("path", "")).replace("\\", "/")
+        targets = set()
+        for line in diff_text.splitlines():
+            if line.startswith(("--- ", "+++ ")):
+                targets.add(line[4:].strip().lstrip("ab/"))
+        if targets != {rel} or _test_file(rel) is None:
+            return {"ok": False, "error": "Rollback refused: stored patch targets unexpected files."}
+        # Reverse the recorded snippet exactly-once (the stored .patch above is
+        # the audit artifact; snippet reversal is robust for partial-line patches
+        # where a line diff cannot apply). Refuses on any drift.
+        target = _test_file(rel)
+        if target is None or not target.exists():
+            return {"ok": False, "error": "Rollback refused: target file missing."}
+        text = target.read_text(encoding="utf-8", errors="replace")
+        new_snippet, old_snippet = str(record.get("new", "")), str(record.get("old", ""))
+        if not new_snippet or text.count(new_snippet) != 1:
+            return {"ok": False, "error": "Rollback refused: the file has changed since this patch was applied."}
+        target.write_text(text.replace(new_snippet, old_snippet, 1), encoding="utf-8")
+        record["rolledBack"] = True
+        HEALER_HISTORY.write_text(json.dumps(history, indent=2), encoding="utf-8")
+        return {"ok": True, "rolledBack": True, "patchId": patch_id, "path": record["path"]}
+
+
 def apply_healing_patch(relpath: str, old: str, new: str, permitted: bool = False) -> Dict[str, Any]:
     """Mutating: applies ONLY with permitted=True (set after the user prompt)."""
     if not permitted:
@@ -406,5 +500,12 @@ def apply_healing_patch(relpath: str, old: str, new: str, permitted: bool = Fals
     if text.count(old) != 1:
         return {"ok": False, "error": f"Snippet must occur exactly once in {relpath} (found {text.count(old)})."}
     p.write_text(text.replace(old, new, 1), encoding="utf-8")
-    return {"ok": True, "applied": True, "path": relpath,
+    import uuid as _uuid
+    patch_id = "patch-" + _uuid.uuid4().hex[:8]
+    try:
+        _record_patch(relpath, old, new, patch_id)
+    except Exception:
+        patch_id = None  # applied, but rollback unavailable; surface honestly below
+    return {"ok": True, "applied": True, "path": relpath, "patchId": patch_id,
+            "rollbackAvailable": patch_id is not None,
             "next": "Run verification-before-completion on the affected spec."}
