@@ -129,6 +129,13 @@ type App struct {
 	accessFiles     map[string]int64
 	accessCold      map[string]int64
 	accessLastFlush time.Time
+
+	startedAt    time.Time
+	statsMu      sync.Mutex
+	prevCPU      []uint64
+	prevNet      [2]uint64
+	prevStatsAt  time.Time
+	statsHasPrev bool
 }
 
 func logf(format string, args ...any) {
@@ -162,7 +169,7 @@ func envOr(key, def string) string {
 }
 
 func NewApp(cfg Config) (*App, error) {
-	a := &App{cfg: cfg, attempts: map[string]*attemptRec{}, loginSem: make(chan struct{}, 2), revoked: map[string]int64{}}
+	a := &App{cfg: cfg, startedAt: time.Now(), attempts: map[string]*attemptRec{}, loginSem: make(chan struct{}, 2), revoked: map[string]int64{}}
 	for _, d := range []string{
 		a.authDir(),
 		filepath.Join(cfg.DataDir, "trash"),

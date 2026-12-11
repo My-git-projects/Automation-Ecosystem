@@ -15,7 +15,11 @@
     permTarget: null,
     rolesData: null,
     adminTab: 'users',
-    notesScope: 'personal'
+    notesScope: 'personal',
+    transferActive: false,
+    activeDownloads: 0,
+    lastBandwidthBps: 0,
+    sysPollStarted: false
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -657,9 +661,66 @@
     }).catch(function (err) { toast(err.message, true); });
   });
 
+
+  function fmtDuration(sec) {
+    if (!isFinite(sec) || sec < 0) return '';
+    sec = Math.round(sec);
+    if (sec < 60) return '\u2248 ' + sec + 's';
+    var m = Math.floor(sec/60), ss = sec%60;
+    if (m < 60) return ss ? ('\u2248 ' + m + 'm ' + ss + 's') : ('\u2248 ' + m + 'm');
+    var h = Math.floor(m/60); return '\u2248 ' + h + 'h ' + (m%60) + 'm';
+  }
+  function fmtRate(bps) {
+    if (!bps || bps <= 0) return '';
+    if (bps < 1024*1024) return Math.round(bps/1024) + ' KB/s';
+    return (bps/(1024*1024)).toFixed(1) + ' MB/s';
+  }
+  function fmtUptime(sec) {
+    sec = Math.max(0, Math.floor(sec||0));
+    var d=Math.floor(sec/86400), h=Math.floor((sec%86400)/3600), m=Math.floor((sec%3600)/60);
+    return (d?d+'d ':'')+(h?h+'h ':'')+m+'m';
+  }
+  function renderSystemStats(st) {
+    var el = $('sysStatsList'); if(!el || !st) return;
+    var rows = [];
+    if (st.ramTotalBytes) rows.push(['RAM', fmtSize(st.ramUsedBytes)+' / '+fmtSize(st.ramTotalBytes)]);
+    else rows.push(['RAM','Unavailable']);
+    rows.push(['CPU', (st.cpuPercent!=null ? (Math.round(st.cpuPercent*10)/10)+'%' : '\u2014')]);
+    var down = st.netRxMbps ? (Math.round(st.netRxMbps*10)/10)+' Mbps down' : '0 Mbps down';
+    var up = st.netTxMbps ? (Math.round(st.netTxMbps*10)/10)+' Mbps up' : '0 Mbps up';
+    rows.push(['Network', down+' \u00b7 '+up]);
+    var bps = Math.max((st.netRxMbps||0),(st.netTxMbps||0))*1e6/8;
+    if (bps>0) state.lastBandwidthBps = bps;
+    if (st.uptimeSec!=null) rows.push(['Uptime', fmtUptime(st.uptimeSec)]);
+    rows.push(['Version', st.version||'\u2014']);
+    el.innerHTML = rows.map(function(r){ return '<div class="sys-row"><span>'+esc(r[0])+'</span><strong>'+esc(r[1])+'</strong></div>'; }).join('');
+  }
+  function renderAuditLog(entries) {
+    var card=$('sysLogCard'), el=$('sysLogList'); if(!card||!el) return;
+    if(!has('audit.view')) { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    if(!entries || !entries.length){ el.innerHTML='<p class="muted small">No activity yet.</p>'; return; }
+    el.innerHTML = entries.slice(0,30).map(function(e){
+      return '<div class="sys-log-row"><span class="muted small">'+esc(fmtDate(e.ts))+'</span><strong>'+esc(e.action)+'</strong><span>'+esc(e.actor)+' \u00b7 '+esc(e.target||'')+(e.detail?' \u00b7 '+esc(e.detail):'')+'</span></div>';
+    }).join('');
+  }
+  function loadAuditLogRecent(){
+    if(!has('audit.view')) return;
+    api('/api/admin/audit').then(function(d){ renderAuditLog(d.entries||[]); }).catch(function(){});
+  }
+  function startSystemPolling(){
+    if(state.sysPollStarted) return; state.sysPollStarted=true;
+    setInterval(function(){
+      if(document.hidden) return;
+      if(state.view!=='portal') return;
+      api('/api/status').then(function(st){ renderSystemStats(Object.assign({}, st.stats||{known:false}, {version:st.version})); }).catch(function(){});
+      loadAuditLogRecent();
+    },2000);
+  }
+
   function loadPortal() {
     var canBrowse = has('files.browse');
-    ['storageCard', 'browseWrap', 'shelvesCol'].forEach(function (id) {
+    ['storageCard', 'sysSection', 'browseWrap', 'shelvesCol'].forEach(function (id) {
       var el = $(id);
       if (el) el.classList.toggle('hidden', !canBrowse);
     });
@@ -676,6 +737,9 @@
       } else {
         $('diskText').textContent = 'Disk usage unavailable.';
       }
+      renderSystemStats(Object.assign({}, st.stats||{known:false}, {version:st.version}));
+      loadAuditLogRecent();
+      startSystemPolling();
       renderLinks(st.ecosystem);
       loadWifiCard();
       refreshBellAndBanner();
@@ -907,7 +971,7 @@
       var selectHtml = canSelect ? '<label class="file-select"><input type="checkbox" data-select="' + esc(e.path) + '"' + (state.selected.has(e.path) ? ' checked' : '') + ' aria-label="Select ' + esc(e.name) + '"></label>' : '';
       return '<div class="card file-card' + (state.selected.has(e.path) ? ' selected' : '') + '" data-card-path="' + esc(e.path) + '" data-card-name="' + esc(e.name) + '" data-card-type="' + esc(e.type) + '">' + selectHtml + thumb + menuHtml +
         '<div class="fname">' + esc(e.name) + '</div>' +
-        '<div class="file-card-foot"><div class="fmeta">' + (e.type === 'dir' ? 'Folder' : fmtSize(e.size)) + ' · ' + esc(fmtDate(e.modTime)) + '</div>' + menuBtn + '</div></div>';
+        '<div class="file-card-foot"><div class="fmeta">' + (e.type === 'dir' ? 'Folder' : fmtSize(e.size)) + ' · ' + esc(fmtDate(e.modTime)) + (e.type!=='dir' && state.lastBandwidthBps>0 && e.size ? ' · '+fmtDuration(e.size/state.lastBandwidthBps) : '') + '</div>' + menuBtn + '</div></div>';
     }).join('');
 
     grid.querySelectorAll('[data-menu-btn]').forEach(function (btn) {
@@ -1060,9 +1124,20 @@
     });
   });
 
+  document.addEventListener('click', function(ev){
+    var a = ev.target.closest ? ev.target.closest('a[download]') : null;
+    if(!a) return;
+    state.activeDownloads++; state.transferActive = true;
+    var done=false;
+    var finish=function(){ if(done) return; done=true; state.activeDownloads=Math.max(0,state.activeDownloads-1); if(!state.activeDownloads) state.transferActive=false; };
+    setTimeout(finish, 60000);
+    window.addEventListener('focus', function h(){ finish(); window.removeEventListener('focus',h); });
+  }, true);
   function uploadOne(file, idx, total, destPath, onProgress) {
     var status = $('uploadStatus');
     var lastBucket = -1;
+    var startedAt = Date.now();
+    state.transferActive = true;
     return new Promise(function (resolve, reject) {
       var fd = new FormData();
       fd.append('path', destPath);
@@ -1076,11 +1151,17 @@
         if (bucket === lastBucket) return;
         lastBucket = bucket;
         status.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span>';
+        var etaText='';
+        if(e.lengthComputable && e.loaded>0){
+          var elapsed=(Date.now()-startedAt)/1000;
+          if(elapsed>0.5){ var bps=e.loaded/elapsed; state.lastBandwidthBps=bps; var remain=(e.total-e.loaded)/bps; etaText=' · '+fmtRate(bps)+' · '+fmtDuration(remain)+' left'; }
+        }
         status.lastElementChild.textContent = 'Uploading ' + (idx + 1) + '/' + total + ': ' + file.name +
-          (pct === null ? ' …' : ' (' + pct + '%)');
+          (pct === null ? ' …' : ' (' + pct + '%)') + etaText;
         if (onProgress) onProgress(pct);
       };
       xhr.onload = function () {
+        state.transferActive = false;
         var data = {};
         try { data = JSON.parse(xhr.responseText || '{}'); } catch (err) { /* ignore */ }
         if (xhr.status === 401) { loginRedirect(); reject(new Error('Signed out.')); return; }
@@ -1092,7 +1173,8 @@
         if (xhr.status >= 200 && xhr.status < 300) resolve(data);
         else reject(new Error(data.error || ('Upload failed (' + xhr.status + ')')));
       };
-      xhr.onerror = function () { reject(new Error('Upload failed — connection error.')); };
+      xhr.onerror = function () { state.transferActive = false; reject(new Error('Upload failed — connection error.')); };
+      xhr.onabort = function () { state.transferActive = false; reject(new Error('Upload cancelled.')); };
       xhr.send(fd);
     });
   }
@@ -1308,7 +1390,8 @@
   function updateTrashBulk(total) {
     var n = state.trashSelected.size;
     $('trashSelectedCount').textContent = n ? (n + ' selected') : '';
-    $('trashDeleteAllBtn').disabled = !n;
+    $('trashDeleteAllBtn').disabled = !n || !has('files.permanent_delete');
+    $('trashRestoreBtn').disabled = !n || !has('files.restore');
     var all = $('trashSelectAll');
     all.checked = total > 0 && n === total;
     all.indeterminate = n > 0 && n < total;
@@ -1322,6 +1405,17 @@
     }
     var boxes = document.querySelectorAll('[data-trash-select]').length;
     updateTrashBulk(boxes);
+  });
+
+  $('trashRestoreBtn').addEventListener('click', function () {
+    var ids = Array.from(state.trashSelected);
+    if (!ids.length) return;
+    var chain = Promise.resolve();
+    ids.forEach(function (id) {
+      chain = chain.then(function () { return apiJSON('/api/files/trash/restore', 'POST', { id: id }); });
+    });
+    chain.then(function () { toast('Restored ' + ids.length + ' item(s)'); state.trashSelected.clear(); loadTrash(); loadFiles(state.path); })
+      .catch(function (e) { toast(e.message, true); loadTrash(); });
   });
   $('trashDeleteAllBtn').addEventListener('click', function () {
     var ids = Array.from(state.trashSelected);
@@ -1348,14 +1442,17 @@
         return;
       }
       var canRestore = has('files.restore'), canPurge = has('files.permanent_delete');
-      trashBar.hidden = !canPurge;
+      trashBar.hidden = !(canRestore || canPurge);
       $('trashDeleteAllBtn').disabled = true;
+      $('trashRestoreBtn').disabled = true;
+      $('trashRestoreBtn').hidden = !canRestore;
+      $('trashDeleteAllBtn').hidden = !canPurge;
       $('trashSelectedCount').textContent = '';
       $('trashSelectAll').checked = false;
       $('trashList').innerHTML = '<div class="trash-items">' +
         items.map(function (it) {
           return '<article class="card trash-item">' +
-            (canPurge ? '<label class="trash-select"><input type="checkbox" data-trash-select="' + esc(it.id) + '" aria-label="Select ' + esc(it.name) + '"></label>' : '') +
+            ((canRestore||canPurge) ? '<label class="trash-select"><input type="checkbox" data-trash-select="' + esc(it.id) + '" aria-label="Select ' + esc(it.name) + '"></label>' : '') +
             '<div class="trash-main"><strong>' + esc(it.name) + '</strong>' +
             '<span class="muted small">' + esc(it.originalPath) + ' · ' + esc(it.owner) + ' · ' + fmtSize(it.size) + ' · ' + esc(fmtDate(it.trashedAt)) + '</span></div>' +
             '<div class="trash-row-actions">' +
@@ -1684,7 +1781,7 @@
     if (window.__homeUiVersion) {
       var uiReloading = false;
       setInterval(function () {
-        if (document.hidden || uiReloading) return;
+        if (document.hidden || uiReloading || state.transferActive) return;
         api('/api/ui-version').then(function (data) {
           if (data && data.version && data.version !== window.__homeUiVersion) {
             uiReloading = true;

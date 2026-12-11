@@ -672,3 +672,11 @@ label.field > span.pw-row { display: flex; }
   .trash-row-actions { flex-basis:100%; margin-left:0; }
   .trash-row-actions .trash-action-btn { min-width:0; }
 }
+
+/* p5f-10: server monitor, audit log, transfer visibility */
+.sys-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.sys-row{display:flex;justify-content:space-between;gap:1rem;padding:.35rem 0;border-bottom:1px solid var(--line,rgba(127,127,127,.25))}
+.sys-row:last-child{border-bottom:0}
+.sys-log-row{display:grid;gap:.1rem;padding:.45rem 0;border-bottom:1px solid var(--line,rgba(127,127,127,.25));overflow-wrap:anywhere}
+.sys-log-row:last-child{border-bottom:0}
+@media(max-width:680px){.sys-grid{grid-template-columns:1fr}}

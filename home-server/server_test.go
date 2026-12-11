@@ -465,6 +465,16 @@ func TestLinksStatusAndLockout(t *testing.T) {
 	if eco["online"] != false {
 		t.Fatalf("closed-port ecosystem must report offline: %s", st.raw)
 	}
+	stats, _ := st.body["stats"].(map[string]any)
+	if stats == nil {
+		t.Fatalf("status must include stats: %s", st.raw)
+	}
+	if cpu, ok := stats["cpuPercent"].(float64); !ok || cpu < 0 || cpu > 100 {
+		t.Fatalf("cpuPercent must be 0-100: %v", stats["cpuPercent"])
+	}
+	if up, ok := stats["uptimeSec"].(float64); !ok || up < 0 {
+		t.Fatalf("uptimeSec must be >=0: %v", stats["uptimeSec"])
+	}
 	// Lockout: 5 failures then even the right password is refused.
 	for i := 0; i < 5; i++ {
 		if _, r := e.login(t, "viewer1", "Wrong1!"); r.status != 401 {

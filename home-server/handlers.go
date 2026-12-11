@@ -954,6 +954,7 @@ func (a *App) handleWifiQR(w http.ResponseWriter, r *http.Request) {
 func (a *App) handleStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{
 		"disk":       a.diskStatus(),
+		"stats":      a.systemStats(),
 		"ecosystem":  a.ecosystemOnline(),
 		"serverTime": nowStr(),
 		"version":    "0.1.0",

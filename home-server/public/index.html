@@ -60,6 +60,18 @@
       </div>
     </div>
 
+
+    <div id="sysSection" class="sys-grid" style="margin-top:1rem">
+      <div class="card" id="sysCard">
+        <h3>Server</h3>
+        <div id="sysStatsList"><p class="muted small">Checking server stats…</p></div>
+      </div>
+      <div class="card hidden" id="sysLogCard">
+        <h3>Recent activity</h3>
+        <div id="sysLogList"><p class="muted small">No activity yet.</p></div>
+      </div>
+    </div>
+
     <div id="browseWrap">
       <h2>Browse Cards</h2>
       <div class="grid areas" id="areaGrid"></div>
@@ -141,7 +153,8 @@
     <div class="bulk-bar" id="trashBulkBar" hidden>
       <label class="bulk-select-all"><input type="checkbox" id="trashSelectAll"> Select all</label>
       <span class="muted small" id="trashSelectedCount"></span>
-      <button type="button" class="btn small-btn danger" id="trashDeleteAllBtn">Delete all</button>
+      <button type="button" class="btn small-btn" id="trashRestoreBtn">Restore</button>
+      <button type="button" class="btn small-btn danger" id="trashDeleteAllBtn">Delete forever</button>
     </div>
     <div id="trashList"></div>
   </section>

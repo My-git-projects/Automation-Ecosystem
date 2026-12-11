@@ -257,6 +257,16 @@ console is the recovery path. Stop the service before CLI writes.
   **This is your only copy** — if SMART starts failing, copy the collection
   off the laptop (from the main PC over the LAN) before it dies.
 - Trash lives under `<data>/trash/` until purged by an admin.
+- Server monitor: the Overview shows live RAM (from `/proc/meminfo`), CPU %
+  (delta of `/proc/stat`), network down/up Mbps (delta of `/proc/net/dev`,
+  loopback excluded), uptime, and the recent audit log (`audit.view` only),
+  refreshed every 2s while the Overview is visible. Stats are included in
+  `GET /api/status` under `stats`; on non-Linux they report unavailable.
+  Uploads show live speed + ETA from XHR progress; file cards show an
+  estimated download time from the last observed bandwidth. Minimising the
+  browser / locking the phone does not pause uploads or downloads — only
+  non-essential polling pauses, and the ui-version hard-reload is deferred
+  while a transfer is active.
 
 ## Troubleshooting
 
