@@ -632,7 +632,8 @@ func (a *App) prewarmPreview(abs string) {
 }
 
 func thumbCacheKey(abs string, info os.FileInfo, sizeClass string) string {
-	h := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%d|%s", abs, info.ModTime().UnixNano(), info.Size(), sizeClass)))
+	// "|q2": preview JPEG quality raised 78 -> 88; bump suffix to invalidate stale cache.
+	h := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%d|%s|q2", abs, info.ModTime().UnixNano(), info.Size(), sizeClass)))
 	return hex.EncodeToString(h[:])
 }
 
@@ -672,7 +673,11 @@ func (a *App) generateThumb(srcAbs, cachePath, sizeClass string) error {
 	if err != nil {
 		return err
 	}
-	encErr := jpeg.Encode(out, resized, &jpeg.Options{Quality: 78})
+	quality := 78 // 320px thumbs stay light; 1280px previews get a bit more fidelity
+	if sizeClass == "preview" {
+		quality = 88
+	}
+	encErr := jpeg.Encode(out, resized, &jpeg.Options{Quality: quality})
 	closeErr := out.Close()
 	if encErr != nil {
 		os.Remove(tmp)
