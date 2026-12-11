@@ -689,8 +689,7 @@
     if (st.ramTotalBytes) rows.push(['RAM', fmtSize(st.ramUsedBytes)+' / '+fmtSize(st.ramTotalBytes)]);
     else rows.push(['RAM','Unavailable']);
     rows.push(['CPU', (st.cpuPercent!=null ? (Math.round(st.cpuPercent*10)/10)+'%' : '\u2014')]);
-    rows.push(['Network down', st.netRxMbps ? (Math.round(st.netRxMbps*10)/10)+' Mbps' : '0 Mbps']);
-    rows.push(['Network up', st.netTxMbps ? (Math.round(st.netTxMbps*10)/10)+' Mbps' : '0 Mbps']);
+    rows.push(['Network', '\u2193 ' + (st.netRxMbps ? (Math.round(st.netRxMbps*10)/10)+' Mbps' : '0 Mbps') + ' \u00b7 \u2191 ' + (st.netTxMbps ? (Math.round(st.netTxMbps*10)/10)+' Mbps' : '0 Mbps')]);
     var bps = Math.max((st.netRxMbps||0),(st.netTxMbps||0))*1e6/8;
     if (bps>0) state.lastBandwidthBps = bps;
     if (st.uptimeSec!=null) rows.push(['Uptime', fmtUptime(st.uptimeSec)]);

@@ -265,8 +265,8 @@ console is the recovery path. Stop the service before CLI writes.
   The Server + Recent activity cards are **admin-only by default**; an admin
   can flip the "Show to everyone" toggle in the Server card (persisted in
   `sys-visibility.json`, `PUT /api/settings/sys-visibility`,
-  `settings.manage`) to also show them to all users. Network shows down/up
-  on separate rows; Recent activity pages 5 entries per page.
+  `settings.manage`) to also show them to all users. Network shows
+  "↓ down · ↑ up" on one line; Recent activity pages 5 entries per page.
   Uploads show live speed + ETA from XHR progress; file cards show an
   estimated download time from the last observed bandwidth. Minimising the
   browser / locking the phone does not pause uploads or downloads — only
