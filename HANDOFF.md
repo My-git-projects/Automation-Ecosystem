@@ -1,8 +1,14 @@
 # HANDOFF.md — Live Progress & Session State
 
 ## Last Updated
-- **Date:** December 11, 2026
-- **Last Active Agent:** OpenCode (home-server local demo launcher)
+- **Date:** December 12, 2026
+- **Last Active Agent:** OpenCode (home-server Android app plan — plan only, no build)
+
+## Home Server — Android App Plan (2026-12-12, plan only)
+
+- User asked how to make an Android app for the home-server web app; chose "just want the plan" (declined Capacitor/PWA/native build for now). Full plan: `docs/HOME-SERVER-ANDROID-APP-PLAN.md`. Key verified facts driving it: UI is API-driven (`public/app.js`, `X-Home-App: 1` on all requests incl. login CSRF gate); auth is cookie-only (`home_session` HttpOnly, `auth.go resolveSession` — no Bearer support); no PWA manifest/service worker yet; plain-HTTP LAN by design (blocks PWA-install/TWA until HTTPS exists).
+- Recommendation: Phase 1 Capacitor wrapper of existing `public/` (configurable LAN server URL, cleartext scoped to LAN host, WebView cookie jar reuses session unchanged, file download/upload bridges are the only real work) → Phase 2 share-intent + notification polling → Phase 3 native Compose screens only if UAT justifies. No server change needed for Phases 1–2; optional Bearer fallback in `resolveSession()` documented for a future native client.
+- Exact next step: user approves/rejects plan; if approved, scaffold `home-server/android/` on a new `p`-branch. No code, config, or deploy changes made.
 
 ## Home Server — Local Demo Launcher (2026-12-11)
 
