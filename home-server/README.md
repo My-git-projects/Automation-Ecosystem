@@ -239,9 +239,11 @@ console is the recovery path. Stop the service before CLI writes.
 - Photo thumbnails + previews: generated once (one at a time, ~320px / ~1280px
   JPEG) under `<storage>/thumbs/`, served immutable, LRU-pruned at
   `HOME_THUMB_CACHE_MB`. Legacy `<data>/thumbs/` caches migrate automatically
-  on startup. Newly uploaded images pre-generate their 1280px preview in the
-  background so the preview modal opens instantly. Delete the directory
-  anytime to rebuild.
+  on startup. Newly uploaded images pre-generate thumb + 1280px preview in
+  the background, and opening a folder pre-generates previews for its images
+  (capped), so the preview modal opens instantly — it also shows the cached
+  320px thumb immediately while the 1280px swap is in flight. Delete the
+  directory anytime to rebuild.
 - Favorites + Recently-viewed shelves on the home screen are served from that
   cache. Videos are streamed originals (HTTP Range) — **no transcoding** on
   this CPU. `.webp` previews serve the original file (Go stdlib has no webp

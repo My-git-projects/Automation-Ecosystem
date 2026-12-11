@@ -289,6 +289,7 @@ func (a *App) handleListFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	entries := []fileEntry{}
+	var prewarmPaths []string
 	for _, it := range items {
 		name := it.Name()
 		if strings.HasPrefix(name, ".") {
@@ -299,8 +300,12 @@ func (a *App) handleListFiles(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		entries = append(entries, entryFor(filepath.Join(abs, name), joinLogical(canon, name), fi))
+		if !fi.IsDir() && wantThumb(name) && !strings.EqualFold(filepath.Ext(name), ".webp") && len(prewarmPaths) < 40 {
+			prewarmPaths = append(prewarmPaths, filepath.Join(abs, name))
+		}
 	}
 	sortEntries(entries)
+	a.queuePrewarm(prewarmPaths)
 	truncated := false
 	if len(entries) > 500 {
 		entries = entries[:500]
@@ -564,14 +569,21 @@ func (a *App) migrateThumbCache() {
 func (a *App) ensureThumb(abs string, info os.FileInfo, sizeClass string) (string, error) {
 	key := thumbCacheKey(abs, info, sizeClass)
 	cachePath := filepath.Join(a.thumbDir(), key+".jpg")
+	touchCache := func() {
+		// LRU touch at most once an hour per file: a Chtimes write on every
+		// hit is a needless disk write on the slow HDD for a LAN cache hit.
+		if st, err := os.Stat(cachePath); err == nil && time.Since(st.ModTime()) > time.Hour {
+			_ = os.Chtimes(cachePath, time.Now(), time.Now())
+		}
+	}
 	if _, err := os.Stat(cachePath); err == nil {
-		_ = os.Chtimes(cachePath, time.Now(), time.Now())
+		touchCache()
 		return cachePath, nil
 	}
 	a.thumbMu.Lock()
 	defer a.thumbMu.Unlock()
 	if _, err := os.Stat(cachePath); err == nil {
-		_ = os.Chtimes(cachePath, time.Now(), time.Now())
+		touchCache()
 		return cachePath, nil
 	}
 	if err := a.generateThumb(abs, cachePath, sizeClass); err != nil {
@@ -579,6 +591,25 @@ func (a *App) ensureThumb(abs string, info os.FileInfo, sizeClass string) (strin
 	}
 	a.pruneThumbCache()
 	return cachePath, nil
+}
+
+// queuePrewarm generates 1280px previews in the background for images in a
+// just-listed folder, so opening one is instant. Best-effort, capped, and
+// serialized through the same thumbMu as on-demand generation.
+func (a *App) queuePrewarm(absPaths []string) {
+	if len(absPaths) == 0 {
+		return
+	}
+	paths := append([]string(nil), absPaths...)
+	go func() {
+		for _, abs := range paths {
+			info, err := os.Stat(abs)
+			if err != nil || info.IsDir() {
+				continue
+			}
+			_, _ = a.ensureThumb(abs, info, "preview")
+		}
+	}()
 }
 
 // prewarmPreview best-effort generates the 1280px preview for a newly
@@ -595,6 +626,7 @@ func (a *App) prewarmPreview(abs string) {
 		if err != nil || info.IsDir() {
 			return
 		}
+		_, _ = a.ensureThumb(abs, info, "thumb")
 		_, _ = a.ensureThumb(abs, info, "preview")
 	}()
 }
@@ -717,10 +749,10 @@ func resizeToWidth(src image.Image, targetW int) image.Image {
 				x1 = sw - 1
 			}
 			fx := sx - float64(x0)
-			c00 := colorAt(src, b.Min.X+x0, b.Min.Y+y0)
-			c10 := colorAt(src, b.Min.X+x1, b.Min.Y+y0)
-			c01 := colorAt(src, b.Min.X+x0, b.Min.Y+y1)
-			c11 := colorAt(src, b.Min.X+x1, b.Min.Y+y1)
+			c00 := fastColorAt(src, b.Min.X+x0, b.Min.Y+y0)
+			c10 := fastColorAt(src, b.Min.X+x1, b.Min.Y+y0)
+			c01 := fastColorAt(src, b.Min.X+x0, b.Min.Y+y1)
+			c11 := fastColorAt(src, b.Min.X+x1, b.Min.Y+y1)
 			lerp := func(a, bb, cc, dd uint32) uint32 {
 				top := float64(a)*(1-fx) + float64(bb)*fx
 				bot := float64(cc)*(1-fx) + float64(dd)*fx
@@ -738,6 +770,26 @@ func resizeToWidth(src image.Image, targetW int) image.Image {
 func colorAt(img image.Image, x, y int) [3]uint32 {
 	r, g, b, _ := img.At(x, y).RGBA()
 	return [3]uint32{r, g, b}
+}
+
+// fastColorAt samples pixels without interface At() conversions for the
+// common decoded types (JPEG -> YCbCr, PNG -> RGBA/NRGBA). Falls back to At.
+func fastColorAt(img image.Image, x, y int) [3]uint32 {
+	switch im := img.(type) {
+	case *image.YCbCr:
+		yy := im.YOffset(x, y)
+		cc := im.COffset(x, y)
+		r, g, b := color.YCbCrToRGB(im.Y[yy], im.Cb[cc], im.Cr[cc])
+		return [3]uint32{uint32(r) << 8, uint32(g) << 8, uint32(b) << 8}
+	case *image.RGBA:
+		c := im.RGBAAt(x, y)
+		return [3]uint32{uint32(c.R) << 8, uint32(c.G) << 8, uint32(c.B) << 8}
+	case *image.NRGBA:
+		c := im.NRGBAAt(x, y)
+		return [3]uint32{uint32(c.R) << 8, uint32(c.G) << 8, uint32(c.B) << 8}
+	default:
+		return colorAt(img, x, y)
+	}
 }
 
 var _ = gif.Decode

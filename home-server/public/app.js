@@ -1263,13 +1263,21 @@
     fav.checked = state.favSet.has(p);
     fav.dataset.path = p;
     if (isImage(name)) {
-      body.innerHTML = '<p class="muted">Loading preview…</p>';
+      // Progressive: show the 320px thumb instantly (already in the browser
+      // cache from the grid), then swap in the 1280px preview when ready.
       var img = document.createElement('img');
       img.className = 'preview-img';
       img.alt = name;
-      img.onload = function () { body.replaceChildren(img); };
+      img.onload = function () { if (body.contains(img) || !body.querySelector('.preview-img')) body.replaceChildren(img); };
       img.onerror = function () { body.innerHTML = '<p class="muted">Preview unavailable for this image — use Download.</p>'; };
-      img.src = thumbUrl(p, 'preview');
+      img.src = thumbUrl(p, 'thumb');
+      body.replaceChildren(img);
+      var hi = new Image();
+      hi.onload = function () {
+        if (img.isConnected) { img.src = hi.src; }
+      };
+      hi.onerror = function () { /* keep the 320px thumb on screen */ };
+      hi.src = thumbUrl(p, 'preview');
     } else if (isVideo(name)) {
       body.innerHTML = '<video controls preload="metadata" src="' + esc(contentUrl(p)) + '"></video>';
     } else if (ext === 'pdf') {
