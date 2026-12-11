@@ -78,6 +78,11 @@ def move_file(src, dst):
         os.remove(part)
         raise IOError(f"size mismatch copying {src} -> {dst}")
     os.replace(part, dst)
+    try:
+        st = os.stat(STORAGE)
+        os.chown(dst, st.st_uid, st.st_gid)
+    except OSError:
+        pass
     os.remove(src)
     _log(f"moved {src} -> {dst}")
 

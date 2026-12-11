@@ -61,7 +61,7 @@ $env:HOME_USER_PASSWORD = "Admin1!"
 | `HOME_ADDR` | `0.0.0.0:8080` | Listen address |
 | `HOME_DATA_DIR` | `data` | App state: `auth/`, links, audit log, trash, thumbs, meta |
 | `HOME_STORAGE_DIR` | `<data>/storage` | The collection: `photos/ videos/ docs/ shared/ personal/<user>/` |
-| `HOME_COLD_DIR` | — (tiering off) | Mount point of the main-PC cold share (e.g. `/mnt/cold` ← `\\MAIN-PC\Share\ColdFiles`); enables cold-hit stamps + startup seeding of cold files |
+| `HOME_COLD_DIR` | — (tiering off) | Mount point of the main-PC cold share (e.g. `/mnt/cold` ← `\\MAIN-PC\ColdFiles`); enables cold-hit stamps + startup seeding of cold files |
 | `HOME_ECO_URL` | `http://127.0.0.1:3000` | Main-PC Command Center base (tile seeding + status ping source; the editable UI tile wins when set) |
 | `HOME_THUMB_CACHE_MB` | `2048` | Thumbnail/preview cache cap (LRU-pruned) |
 | `HOME_USER_PASSWORD` | — | CLI password input (else stdin prompt) |
@@ -155,10 +155,15 @@ copy+verify+delete with relative paths preserved (`photos/x.jpg` →
 2. **On the Centrino:**
    ```bash
    apk add cifs-utils
-   sudo mkdir -p /mnt/cold
-   # /etc/fstab (credentials file: mode 0600, owned by root):
-   //MAIN-PC/Share/ColdFiles /mnt/cold cifs credentials=/etc/home-server-smb.cred,uid=home-server,gid=home-server,file_mode=0660,dir_mode=0770,nofail 0 0
-   sudo mount /mnt/cold && touch /mnt/cold/.probe-ok && rm /mnt/cold/.probe-ok
+   mkdir -p /mnt/cold
+   # Credentials file (mode 0600, owned by root) — username=/password= lines.
+   # NOTE (verified live): the Windows account password is required, a
+   # Windows Hello PIN does NOT work for SMB. Alpine's busybox `mount` has
+   # no cifs support, so mount via mount.cifs (not fstab) and persist it
+   # from /etc/rc.local (executable, waits for the LAN peer first):
+   modprobe cifs
+   /usr/sbin/mount.cifs //<MAIN-PC-LAN-IP>/ColdFiles /mnt/cold -o credentials=/etc/home-server-smb.cred,uid=home-server,gid=home-server,file_mode=0660,dir_mode=0770
+   touch /mnt/cold/.probe-ok && rm /mnt/cold/.probe-ok
    ```
 3. **Env:** add `HOME_COLD_DIR=/mnt/cold` and `HOME_COLD_IDLE_DAYS=7`
    (optional) to `/etc/home-server.env`, restart the service. The server
