@@ -486,6 +486,57 @@ def rollback_patch(patch_id: str) -> Dict[str, Any]:
         return {"ok": True, "rolledBack": True, "patchId": patch_id, "path": record["path"]}
 
 
+def verify_patch(patch_id: str, timeout: int = 300) -> Dict[str, Any]:
+    """Phase 6.12: re-run the single patched spec and report pass/fail.
+
+    Shares the suite lock and protected-branch guard with run_test_suite.
+    Works for both applied and rolled-back patches (reports current state).
+    """
+    import os as _os
+    import time as _time
+    if not PATCH_ID_RE.match(patch_id or ""):
+        return {"ok": False, "error": "Invalid patch id."}
+    if not HEALER_HISTORY.exists():
+        return {"ok": False, "error": "No healing patch history found."}
+    try:
+        history = json.loads(HEALER_HISTORY.read_text(encoding="utf-8"))
+    except Exception:
+        return {"ok": False, "error": "Healing patch history is unreadable."}
+    record = next((r for r in history if r.get("patchId") == patch_id), None)
+    if record is None:
+        return {"ok": False, "error": "Unknown patch."}
+    rel = str(record.get("path", "")).replace("\\", "/")
+    target = _test_file(rel)
+    if target is None or not target.exists():
+        return {"ok": False, "error": "Patched file no longer exists under tests/."}
+    import tools as _tools
+    branch = _tools.current_branch()
+    if branch is None or branch.lower() in [b.lower() for b in _tools.load_config().get("protected_branches", [])]:
+        return {"ok": False, "refused": True,
+                "error": f"Refusing to run tests on '{branch}' (protected/unknown branch)."}
+    if not _tools._SUITE_LOCK.acquire(blocking=False):
+        return {"ok": False, "refused": True, "error": "Another suite run is already in progress."}
+    try:
+        env = _os.environ.copy()
+        env["PLAYWRIGHT_HTML_OPEN"] = "never"
+        env["NO_COLOR"] = "1"
+        env["FORCE_COLOR"] = "0"
+        started = _time.time()
+        code, out, timed_out = _tools._run_capture(
+            ["npx", "playwright", "test", f"tests/{rel}", "--reporter=line"],
+            timeout=timeout, env=env)
+        seconds = round(_time.time() - started, 1)
+        passed = (code == 0 and not timed_out)
+        return {"ok": True, "patchId": patch_id, "path": rel,
+                "rolledBack": bool(record.get("rolledBack")),
+                "passed": passed, "exit_code": code, "timed_out": timed_out,
+                "seconds": seconds,
+                "output_tail": _tools._tail(out, 12, 1200),
+                "verdict": ("PASSED" if passed else "TIMED OUT" if timed_out else "FAILED")}
+    finally:
+        _tools._SUITE_LOCK.release()
+
+
 def apply_healing_patch(relpath: str, old: str, new: str, permitted: bool = False) -> Dict[str, Any]:
     """Mutating: applies ONLY with permitted=True (set after the user prompt)."""
     if not permitted:

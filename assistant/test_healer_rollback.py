@@ -40,5 +40,21 @@ class RollbackPatchTest(unittest.TestCase):
                 self.assertIn("already rolled back", res2["error"])
 
 
+class VerifyPatchTest(unittest.TestCase):
+    """Phase 6.12: single-spec verification re-run gating (live run covered manually)."""
+
+    def test_invalid_id_refused(self):
+        self.assertFalse(triage.verify_patch("../../etc/passwd")["ok"])
+
+    def test_unknown_patch_refused(self):
+        res = triage.verify_patch("patch-deadbeef")
+        self.assertFalse(res["ok"])
+        self.assertIn("Unknown patch", res["error"])
+
+    def test_verify_request_defaults_unconfirmed(self):
+        req = server.VerifyRequest(patch_id="patch-deadbeef")
+        self.assertFalse(req.confirmed)
+
+
 if __name__ == "__main__":
     unittest.main()

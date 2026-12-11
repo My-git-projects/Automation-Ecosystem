@@ -174,7 +174,7 @@ function renderEvidenceCards(cases){
   const rollback=document.createElement('button');rollback.type='button';rollback.textContent='Rollback Patch';rollback.disabled=!lastPatchId;
   rollback.title=lastPatchId?('Rollback '+lastPatchId):'Available after a patch is applied';
   rollback.onclick=()=>rollbackPatch(lastPatchId,rollback);
-  btns.append(apply,rollback);
+  btns.append(apply,rollback);const verify=document.createElement('button');verify.type='button';verify.textContent='Verify Patch';verify.disabled=!lastPatchId;verify.title=lastPatchId?('Re-run the patched spec for '+lastPatchId):'Available after a patch is applied';verify.onclick=()=>verifyPatch(lastPatchId,verify);btns.appendChild(verify);
   const note=document.createElement('span');note.className='muted';note.textContent=lastPatchId?('Patch applied ('+lastPatchId+') — rollback available'):'Describes exactly what will change before anything is applied.';
   btns.appendChild(note);body.appendChild(btns);
   grid.append(thumb,body);ev.append(h3,grid);wrap.append(cards,ev);box.appendChild(wrap);
@@ -194,6 +194,23 @@ async function rollbackPatch(patchId,btn){
       else addMsg('error','Rollback failed: '+(data.error||('HTTP '+r.status)));
     }catch(e){d.remove();addMsg('error','Rollback failed: '+e.message)}
     if(btn)btn.disabled=!lastPatchId};
+}
+async function verifyPatch(patchId,btn){
+  if(!patchId)return;if(btn){btn.disabled=true;btn.textContent='Verifying…'}
+  const d=document.createElement('div');d.className='msg notice';
+  const label=document.createElement('span');label.textContent='Re-run the patched spec to verify '+patchId+'? ';
+  const ok=document.createElement('button');ok.type='button';ok.textContent='Confirm Verify';
+  const no=document.createElement('button');no.type='button';no.textContent='Cancel';
+  d.append(label,ok,no);chat.appendChild(d);scrollDown();
+  const reset=()=>{if(btn){btn.disabled=!lastPatchId;btn.textContent='Verify Patch'}};
+  no.onclick=()=>{d.remove();reset()};
+  ok.onclick=async()=>{ok.disabled=true;no.disabled=true;label.textContent='Verifying '+patchId+' (single spec re-run)…';
+    try{const r=await fetch('/api/healer/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({patch_id:patchId,confirmed:true})});
+      const data=await r.json();d.remove();
+      if(data.ok)addMsg('notice','Verification for '+data.path+': '+data.verdict+' ('+data.seconds+'s, exit '+data.exit_code+').'+(data.output_tail?String.fromCharCode(10)+data.output_tail:''));
+      else addMsg('error','Verification failed: '+(data.error||('HTTP '+r.status)));
+    }catch(e){d.remove();addMsg('error','Verification failed: '+e.message)}
+    reset()};
 }
 (function initHome(){
   const g=$('#greet-text');if(g)g.textContent=greeting();

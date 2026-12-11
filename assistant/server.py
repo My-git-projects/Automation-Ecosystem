@@ -699,6 +699,25 @@ async def healer_rollback(req: RollbackRequest, request: Request) -> Dict[str, A
     return await asyncio.to_thread(_triage.rollback_patch, req.patch_id)
 
 
+class VerifyRequest(BaseModel):
+    patch_id: str
+    confirmed: bool = False
+
+
+@app.post("/api/healer/verify")
+async def healer_verify(req: VerifyRequest, request: Request) -> Dict[str, Any]:
+    """Re-run the single patched spec (p6.12). Same-origin + confirmation gated."""
+    origin = request.headers.get("origin") or request.headers.get("referer") or ""
+    host = request.headers.get("host") or ""
+    if not origin or host not in origin:
+        return {"ok": False, "error": "Verify refused: request did not originate from the assistant UI."}
+    if not req.confirmed:
+        return {"ok": False, "confirmation_required": True,
+                "error": "Verification run requires explicit user confirmation first."}
+    import triage as _triage
+    return await asyncio.to_thread(_triage.verify_patch, req.patch_id)
+
+
 @app.post("/api/chat")
 async def chat(req: ChatRequest) -> StreamingResponse:
     async def gen() -> AsyncIterator[str]:
