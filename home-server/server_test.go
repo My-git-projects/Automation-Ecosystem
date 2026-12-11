@@ -1039,6 +1039,59 @@ func TestLinkVisibilityAndWifiShare(t *testing.T) {
 	}
 }
 
+func TestUIVersionChangesOnDataChange(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "Admin1!", false)
+	admin := e.mustLogin(t, "admin1", "Admin1!")
+
+	v0 := e.app.uiVersionNow()
+	if v1 := e.app.uiVersionNow(); v1 != v0 {
+		t.Fatalf("ui version must be stable without changes: %s vs %s", v0, v1)
+	}
+	// Endpoint agrees with the computed version.
+	r := e.req(t, "GET", "/api/ui-version", nil, admin)
+	if r.status != 200 || bodyStr(r, "version") != v0 {
+		t.Fatalf("ui-version endpoint mismatch: %d %s", r.status, r.raw)
+	}
+	// Link visibility flip must change the version (hard-refresh push).
+	cr := e.req(t, "POST", "/api/links", map[string]any{"name": "PortalX", "url": "http://192.168.1.9"}, admin)
+	if cr.status != 201 {
+		t.Fatalf("create link: %d %s", cr.status, cr.raw)
+	}
+	link, _ := cr.body["link"].(map[string]any)
+	id, _ := link["id"].(string)
+	v1 := e.app.uiVersionNow()
+	if v1 == v0 {
+		t.Fatal("ui version must change after link create")
+	}
+	if r := e.req(t, "PUT", "/api/links/"+id, map[string]any{"visibility": "admin"}, admin); r.status != 200 {
+		t.Fatalf("set visibility: %d %s", r.status, r.raw)
+	}
+	if e.app.uiVersionNow() == v1 {
+		t.Fatal("ui version must change after visibility flip")
+	}
+	// Wi-Fi SSID change must change the version; password-only change must not.
+	v2 := e.app.uiVersionNow()
+	if r := e.req(t, "PUT", "/api/settings/wifi", map[string]any{"ssid": "Ansari FAMILY", "password": "Ansariamar8760", "security": "WPA"}, admin); r.status != 200 {
+		t.Fatalf("set wifi: %d %s", r.status, r.raw)
+	}
+	v3 := e.app.uiVersionNow()
+	if v3 == v2 {
+		t.Fatal("ui version must change after wifi SSID set")
+	}
+	if r := e.req(t, "PUT", "/api/settings/wifi", map[string]any{"ssid": "Ansari FAMILY", "password": "DifferentPw1", "security": "WPA"}, admin); r.status != 200 {
+		t.Fatalf("set wifi pw: %d %s", r.status, r.raw)
+	}
+	if e.app.uiVersionNow() != v3 {
+		t.Fatal("ui version must not change on wifi password-only change")
+	}
+	// Served index must embed the current combined version (no reload loop).
+	idx := e.req(t, "GET", "/", nil, admin)
+	if !strings.Contains(string(idx.raw), `name="home-ui-version" content="`+e.app.uiVersionNow()+`"`) {
+		t.Fatalf("index must embed current ui version: %s", idx.raw[:min(200, len(idx.raw))])
+	}
+}
+
 func TestDeleteUserArchivesPersonalFolder(t *testing.T) {
 	e := newTestEnv(t)
 	e.seed(t, "admin1", "admin", "Admin1!", false)

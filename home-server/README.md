@@ -227,7 +227,15 @@ console is the recovery path. Stop the service before CLI writes.
 
 ## Caching
 
-- Portal CSS/JS: `Cache-Control: private, max-age=3600`; login page `no-cache`.
+- Portal CSS/JS: `Cache-Control: private, no-cache` (tiny LAN files,
+  revalidate every load); login page `no-cache`. A UI version — hash of the
+  embedded assets **plus** the UI-driving data (links incl. visibility,
+  Wi-Fi SSID/security, role matrix; Wi-Fi password excluded) — is served at
+  `GET /api/ui-version` and embedded in the served HTML; `app.js` polls it
+  every 30s and hard-reloads any open client when it changes, so deploys
+  and admin data changes (e.g. flipping a link to admin-only) push a hard
+  refresh to all connected devices within ~30s. Asset URLs also carry
+  `?v=<version>` as a belt-and-braces cache buster.
 - Photo thumbnails + previews: generated once (one at a time, ~320px / ~1280px
   JPEG) under `<data>/thumbs/`, served immutable, LRU-pruned at
   `HOME_THUMB_CACHE_MB`. Delete the directory anytime to rebuild.

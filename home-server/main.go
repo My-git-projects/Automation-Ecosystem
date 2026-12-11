@@ -16,7 +16,10 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"mime"
@@ -31,6 +34,60 @@ import (
 
 //go:embed public
 var publicFS embed.FS
+
+// UI version: hash of the embedded UI assets PLUS the dynamic data that
+// drives what the UI shows (links+visibility, Wi-Fi SSID/security, role
+// permission matrix). Changes automatically on every deploy AND on every
+// admin data change, so open clients detect it via GET /api/ui-version
+// (polled by app.js every 30s) and hard-reload — no manual version bumps,
+// no stale-cache support calls. index/login HTML embed the combined hash
+// (substituted at serve time), so the client's baseline matches the poll.
+const uiVersionPlaceholder = "__HOME_UI_VERSION__"
+
+var assetVersion = computeAssetVersion()
+
+func computeAssetVersion() string {
+	h := sha256.New()
+	for _, name := range []string{
+		"index.html", "login.html", "app.js",
+		"styles-day.css", "styles-night.css", "login-day.css", "login-night.css",
+	} {
+		b, err := fs.ReadFile(publicFS, "public/"+name)
+		if err != nil {
+			continue
+		}
+		h.Write([]byte(name))
+		h.Write(b)
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
+
+// uiVersionNow combines the asset hash with the UI-driving data stores.
+// The Wi-Fi password is deliberately excluded (secret; the QR endpoint is
+// already cache-busted per render). Load errors degrade to the asset hash
+// so a corrupt store never breaks the poller.
+func (a *App) uiVersionNow() string {
+	h := sha256.New()
+	h.Write([]byte(assetVersion))
+	if links, err := a.loadLinks(); err == nil {
+		if b, err := json.Marshal(links); err == nil {
+			h.Write(b)
+		}
+	}
+	if s, err := a.loadWifiSettings(); err == nil {
+		b, _ := json.Marshal(struct {
+			SSID     string
+			Security string
+		}{s.SSID, s.Security})
+		h.Write(b)
+	}
+	if roles, err := a.loadRoles(); err == nil {
+		if b, err := json.Marshal(roles); err == nil {
+			h.Write(b)
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
 
 type Config struct {
 	Addr            string
@@ -164,6 +221,9 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true, "app": "home-server", "version": "0.1.0"})
 	})
+	mux.HandleFunc("GET /api/ui-version", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]any{"version": a.uiVersionNow()})
+	})
 	mux.HandleFunc("POST /api/auth/login", a.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", a.handleLogout)
 	mux.HandleFunc("GET /api/auth/me", a.handleMe)
@@ -226,7 +286,7 @@ var mustChangeAllowedPaths = map[string]bool{
 	// /app.js MUST stay allowed: without it the SPA never loads and a
 	// temp-password user can never reach the change-password screen.
 	"/": true, "/index.html": true, "/app.js": true, "/api/auth/me": true,
-	"/api/auth/logout": true, "/api/auth/change-password": true,
+	"/api/auth/logout": true, "/api/auth/change-password": true, "/api/ui-version": true,
 }
 
 func sanitizeNext(raw string) string {
@@ -342,11 +402,17 @@ func (a *App) handleStatic(w http.ResponseWriter, r *http.Request) {
 	if ctype == "" {
 		ctype = "application/octet-stream"
 	}
+	version := a.uiVersionNow()
 	w.Header().Set("Content-Type", ctype)
+	w.Header().Set("X-Home-UI-Version", version)
 	if strings.HasSuffix(name, ".css") || strings.HasSuffix(name, ".js") {
-		w.Header().Set("Cache-Control", "private, max-age=3600")
+		// Revalidate every load: asset URLs also carry ?v=<uiVersion>, but
+		// no-cache guarantees a hard reload after a deploy never serves a
+		// stale shell (files are tiny; this is a LAN app).
+		w.Header().Set("Cache-Control", "private, no-cache")
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
+		b = []byte(strings.ReplaceAll(string(b), uiVersionPlaceholder, version))
 	}
 	_, _ = w.Write(b)
 }

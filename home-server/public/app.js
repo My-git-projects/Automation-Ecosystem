@@ -34,7 +34,7 @@
   function applyTheme(t, persist) {
     document.documentElement.setAttribute('data-theme', t);
     var link = document.getElementById('themeStylesheet');
-    if (link) link.href = '/styles-' + t + '.css';
+    if (link) link.href = '/styles-' + t + '.css?v=' + window.__homeUiVersion;
     if (persist) { try { localStorage.setItem('home-theme', t); } catch (e) {} }
     var btn = document.getElementById('themeToggle');
     if (btn) {
@@ -86,7 +86,7 @@
     if (lastModalTrigger && document.contains(lastModalTrigger)) lastModalTrigger.focus();
   }
   document.addEventListener('keydown', function (e) {
-    var order = ['actionBackdrop', 'previewBackdrop', 'permBackdrop'];
+    var order = ['actionBackdrop', 'previewBackdrop', 'wifiQrBackdrop', 'permBackdrop'];
     var open = null;
     for (var i = 0; i < order.length; i++) {
       var bd = document.getElementById(order[i]);
@@ -709,20 +709,17 @@
       if (!s.configured) return;
       var grid = $('linkGrid');
       if (!grid || grid.querySelector('[data-wifi-share]')) return;
-      grid.insertAdjacentHTML('afterbegin',
+      grid.insertAdjacentHTML('beforeend',
         '<button type="button" class="card tile link-tile" data-wifi-share id="wifiShareTile">' +
         '<span class="area-icon">' + svgIcon('wifi') + '</span>' +
         '<span><h3>Share Wi-Fi</h3><p>Tap to show the QR code for &ldquo;' + esc(s.ssid) + '&rdquo;</p></span></button>');
       var tile = grid.querySelector('[data-wifi-share]');
       if (tile) tile.addEventListener('click', function () {
-        openActionModal({
-          title: 'Join Wi-Fi — ' + s.ssid, confirmLabel: 'Done',
-          build: function (body) {
-            body.innerHTML = '<div style="text-align:center"><img class="wifi-qr" style="width:240px;height:240px" src="/api/settings/wifi-qr.png?t=' + Date.now() + '" alt="QR code to join ' + esc(s.ssid) + '">' +
-              '<p class="muted small">Point a phone camera at the code to join &ldquo;' + esc(s.ssid) + '&rdquo;.</p></div>';
-          },
-          onConfirm: function () {}
-        });
+        $('wifiQrTitle').textContent = 'Join Wi-Fi — ' + s.ssid;
+        $('wifiQrBody').innerHTML =
+          '<img class="wifi-qr" style="width:240px;height:240px" src="/api/settings/wifi-qr.png?t=' + Date.now() + '" alt="QR code to join ' + esc(s.ssid) + '">' +
+          '<p class="muted small">Point a phone camera at the code to join &ldquo;' + esc(s.ssid) + '&rdquo;.</p>';
+        openModal($('wifiQrBackdrop'), $('wifiQrClose'));
       });
     }).catch(function () { /* share tile is progressive enhancement */ });
   }
@@ -1099,6 +1096,13 @@
   });
   $('previewBackdrop').addEventListener('click', function (e) {
     if (e.target === this) $('previewClose').click();
+  });
+  $('wifiQrClose').addEventListener('click', function () {
+    $('wifiQrBody').innerHTML = '';
+    closeModal($('wifiQrBackdrop'));
+  });
+  $('wifiQrBackdrop').addEventListener('click', function (e) {
+    if (e.target === this) $('wifiQrClose').click();
   });
 
   /* ---------------- notepad ---------------- */
@@ -1521,6 +1525,22 @@
     $('tabNotifBtn').hidden = !has('notifications.manage');
     if (has('notifications.read')) {
       setInterval(function () { if (!document.hidden) refreshBellAndBanner(); }, 30000);
+    }
+    /* Hard-refresh push: after a server deploy the UI version changes;
+       poll it and force-reload this client onto the fresh shell/assets
+       (cache-busted URL) instead of serving stale cached code. */
+    if (window.__homeUiVersion) {
+      var uiReloading = false;
+      setInterval(function () {
+        if (document.hidden || uiReloading) return;
+        api('/api/ui-version').then(function (data) {
+          if (data && data.version && data.version !== window.__homeUiVersion) {
+            uiReloading = true;
+            try { localStorage.setItem('home-ui-version', data.version); } catch (e) {}
+            window.location.replace('/?v=' + encodeURIComponent(data.version) + '&_=' + Date.now());
+          }
+        }).catch(function () { /* transient: retry next tick */ });
+      }, 30000);
     }
     $('tabUsersBtn').hidden = !has('users.manage');
     $('tabRolesBtn').hidden = !has('roles.manage');
