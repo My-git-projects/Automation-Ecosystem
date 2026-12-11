@@ -15,7 +15,7 @@ Design decisions (from the planning session):
 - **Auth reuses the Command Center login rules** (`dashboard/phase3/server/auth.js`):
   scrypt hashes (Go implementation is vector-verified compatible with Node's),
   HMAC session cookie 12h, 5-fail/15-min lockout, same username/password rules.
-- **Roles `admin` / `editor` / `viewer` only (MVP)** with editable permission
+- **Roles `admin` / `owner` / `family` only (MVP; legacy editor/viewer names auto-migrate)** with editable permission
   bundles + per-user extra/deny overrides, managed **in the Admin UI**
   (no CLI needed day-to-day). A **last-admin safeguard** rejects any
   users/roles change that would leave no active admin holding
@@ -262,6 +262,11 @@ console is the recovery path. Stop the service before CLI writes.
   loopback excluded), uptime, and the recent audit log (`audit.view` only),
   refreshed every 2s while the Overview is visible. Stats are included in
   `GET /api/status` under `stats`; on non-Linux they report unavailable.
+  The Server + Recent activity cards are **admin-only by default**; an admin
+  can flip the "Show to everyone" toggle in the Server card (persisted in
+  `sys-visibility.json`, `PUT /api/settings/sys-visibility`,
+  `settings.manage`) to also show them to all users. Network shows down/up
+  on separate rows; Recent activity pages 5 entries per page.
   Uploads show live speed + ETA from XHR progress; file cards show an
   estimated download time from the last observed bandwidth. Minimising the
   browser / locking the phone does not pause uploads or downloads — only
