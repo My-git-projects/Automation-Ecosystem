@@ -2,6 +2,7 @@
 # trash, thumbnail cache, uploaded test data)
 /data/
 /storage/
+/staging/
 
 # Build outputs
 /dist/

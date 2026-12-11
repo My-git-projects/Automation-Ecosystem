@@ -289,6 +289,26 @@ console is the recovery path. Stop the service before CLI writes.
 - **Slow first photo preview:** expected — the Centrino decodes one JPEG at a
   time (large images > 40 MP are skipped with "Preview unavailable").
 
+## Staging (build + test locally before going live)
+
+From `home-server\`:
+
+```powershell
+.\staging.ps1            # go vet + go test, build windows binary, seed test users, start staging
+.\staging.ps1 -Smoke     # after start: health/login/status/roles/assets checks
+.\staging.ps1 -Status    # is staging running?
+.\staging.ps1 -Stop      # stop staging
+```
+
+Staging runs on **this PC** at `http://127.0.0.1:8081` (LAN:
+`http://192.168.10.8:8081`) with fully isolated state in
+`home-server\staging\data` + `staging\storage` (gitignored) — it never
+touches Centrino (`192.168.10.9:8080`) or the local demo `data\`.
+Seeded logins (local only): `stageadmin`/`StageAdmin1!` (admin),
+`stageowner`/`StageOwner1!` (owner), `stagefamily`/`StageFamily1!` (family).
+Workflow for every change: build + test in staging first, smoke-test there,
+**then** deploy the linux/386 binary to Centrino.
+
 ## Tests
 
 - Go: `go test ./...` — scrypt vectors (RFC 7914 + Node defaults), auth gate,
