@@ -680,3 +680,5 @@ label.field > span.pw-row { display: flex; }
 .sys-log-row{display:grid;gap:.1rem;padding:.45rem 0;border-bottom:1px solid var(--line,rgba(127,127,127,.25));overflow-wrap:anywhere}
 .sys-log-row:last-child{border-bottom:0}
 @media(max-width:680px){.sys-grid{grid-template-columns:1fr}}
+
+.sys-pager{display:flex;gap:.6rem;align-items:center;margin-top:.6rem}

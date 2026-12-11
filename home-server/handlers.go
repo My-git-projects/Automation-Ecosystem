@@ -451,10 +451,11 @@ func (a *App) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	details := []string{}
 	if body.Role != nil {
-		if cu.Role != *body.Role {
-			details = append(details, fmt.Sprintf("role %s->%s", cu.Role, *body.Role))
+		newRole := normalizeRole(*body.Role)
+		if cu.Role != newRole {
+			details = append(details, fmt.Sprintf("role %s->%s", cu.Role, newRole))
 		}
-		cu.Role = *body.Role
+		cu.Role = newRole
 	}
 	if body.Disabled != nil {
 		if cu.Disabled != *body.Disabled {
@@ -582,9 +583,13 @@ func (a *App) handleGetRoles(w http.ResponseWriter, r *http.Request) {
 }
 
 func validateRoleDefs(in map[string]RoleDef) (RolesStore, error) {
-	out := RolesStore{Version: 3, Roles: map[string]RoleDef{}}
+	out := RolesStore{Version: 4, Roles: map[string]RoleDef{}}
+	// Accept legacy editor/viewer keys and rename them.
+	for k, v := range in {
+		in[normalizeRole(k)] = v
+	}
 	if len(in) != len(roleNames) {
-		return out, badRequest("Exactly the admin, editor and viewer roles are required.")
+		return out, badRequest("Exactly the admin, owner and family roles are required.")
 	}
 	for _, name := range roleNames {
 		def, ok := in[name]
@@ -951,12 +956,37 @@ func (a *App) handleWifiQR(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(png)
 }
 
+func (a *App) handleGetSysVisibility(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, map[string]any{"visibleToAll": a.loadSysVisibility().VisibleToAll})
+}
+
+func (a *App) handlePutSysVisibility(w http.ResponseWriter, r *http.Request) {
+	user, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, user, roles, "settings.manage") {
+		return
+	}
+	var body struct {
+		VisibleToAll bool `json:"visibleToAll"`
+	}
+	if err := decodeJSONBody(r, &body, 16<<10); err != nil {
+		badJSON(w, err)
+		return
+	}
+	if err := a.saveSysVisibility(SystemVisibility{VisibleToAll: body.VisibleToAll}); err != nil {
+		writeErr(w, err)
+		return
+	}
+	a.appendAudit(user.Username, "SYS_VISIBILITY_UPDATED", "server-card", fmt.Sprintf("visibleToAll=%v", body.VisibleToAll))
+	writeJSON(w, 200, map[string]any{"ok": true, "visibleToAll": body.VisibleToAll})
+}
+
 func (a *App) handleStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{
-		"disk":       a.diskStatus(),
-		"stats":      a.systemStats(),
-		"ecosystem":  a.ecosystemOnline(),
-		"serverTime": nowStr(),
-		"version":    "0.1.0",
+		"disk":            a.diskStatus(),
+		"stats":           a.systemStats(),
+		"sysVisibleToAll": a.loadSysVisibility().VisibleToAll,
+		"ecosystem":       a.ecosystemOnline(),
+		"serverTime":      nowStr(),
+		"version":         "0.1.0",
 	})
 }

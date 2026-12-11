@@ -338,6 +338,26 @@ func (a *App) saveWifiSettings(s WifiSettings) error {
 	return writeJSONAtomic(a.settingsPath(), s)
 }
 
+// SystemVisibility controls whether the Overview server monitor + activity
+// card is shown to non-admin users. Default: admins only.
+type SystemVisibility struct {
+	VisibleToAll bool `json:"visibleToAll"`
+}
+
+func (a *App) sysVisibilityPath() string { return filepath.Join(a.cfg.DataDir, "sys-visibility.json") }
+
+func (a *App) loadSysVisibility() SystemVisibility {
+	var v SystemVisibility
+	if err := readJSON(a.sysVisibilityPath(), &v); err != nil {
+		return SystemVisibility{}
+	}
+	return v
+}
+
+func (a *App) saveSysVisibility(v SystemVisibility) error {
+	return writeJSONAtomic(a.sysVisibilityPath(), v)
+}
+
 // wifiPayload builds the standard WIFI: QR string (ZXing format). Field
 // values escape \, ;, ,, " and : with a backslash.
 func wifiPayload(s WifiSettings) string {

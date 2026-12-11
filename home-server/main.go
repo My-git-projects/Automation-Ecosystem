@@ -4,7 +4,7 @@ package main
 // Single static binary (linux/386 target), stdlib only.
 //
 //   home-server                       serve (HOME_ADDR, default 0.0.0.0:8080)
-//   home-server create-user <name> [--role admin|editor|viewer]
+//   home-server create-user <name> [--role admin|owner|family]
 //   home-server set-password <name>
 //   home-server set-role <name> <role>
 //   home-server disable-user|enable-user <name>
@@ -238,6 +238,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/change-password", a.handleChangePassword)
 
 	mux.HandleFunc("GET /api/status", a.handleStatus)
+	mux.HandleFunc("GET /api/settings/sys-visibility", a.handleGetSysVisibility)
+	mux.HandleFunc("PUT /api/settings/sys-visibility", a.handlePutSysVisibility)
 	mux.HandleFunc("GET /api/settings/wifi", a.handleGetWifi)
 	mux.HandleFunc("PUT /api/settings/wifi", a.handlePutWifi)
 	mux.HandleFunc("GET /api/settings/wifi-qr.png", a.handleWifiQR)
@@ -461,10 +463,10 @@ func runCLI(app *App, args []string) int {
 		return 0
 	case "create-user":
 		if len(args) < 2 {
-			fmt.Fprintln(os.Stderr, "usage: home-server create-user <username> [--role admin|editor|viewer]")
+			fmt.Fprintln(os.Stderr, "usage: home-server create-user <username> [--role admin|owner|family]")
 			return 1
 		}
-		role := "editor"
+		role := "owner"
 		for i := 2; i < len(args); i++ {
 			if args[i] == "--role" && i+1 < len(args) {
 				role = args[i+1]
@@ -519,7 +521,7 @@ func runCLI(app *App, args []string) int {
 			if len(args) < 3 || !knownRole(args[2]) {
 				return fail(fmt.Errorf("usage: home-server set-role <username> <admin|editor|viewer>"))
 			}
-			u.Role = args[2]
+			u.Role = normalizeRole(args[2])
 		case "disable-user":
 			u.Disabled = true
 			u.SessionVersion++
@@ -553,7 +555,7 @@ func runCLI(app *App, args []string) int {
 func usage() {
 	fmt.Fprintln(os.Stderr, `Home Server (LAN)
   home-server                          serve HTTP (HOME_ADDR, default 0.0.0.0:8080)
-  home-server create-user <name> [--role admin|editor|viewer]
+  home-server create-user <name> [--role admin|owner|family]
   home-server set-password <name>      (HOME_USER_PASSWORD env or stdin prompt)
   home-server set-role <name> <role>
   home-server disable-user|enable-user <name>

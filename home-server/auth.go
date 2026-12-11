@@ -101,9 +101,23 @@ func permIndex(p string) int {
 	return len(allPermissions)
 }
 
-var roleNames = []string{"admin", "editor", "viewer"}
+var roleNames = []string{"admin", "owner", "family"}
+
+// normalizeRole maps legacy role names (editor/viewer) to the renamed
+// owner/family so pre-rename installs keep working.
+func normalizeRole(r string) string {
+	switch r {
+	case "editor":
+		return "owner"
+	case "viewer":
+		return "family"
+	default:
+		return r
+	}
+}
 
 func knownRole(r string) bool {
+	r = normalizeRole(r)
 	for _, k := range roleNames {
 		if k == r {
 			return true
@@ -113,11 +127,11 @@ func knownRole(r string) bool {
 }
 
 func defaultRoles() RolesStore {
-	editor := []string{"files.browse", "files.download", "files.upload", "files.create_folder", "files.rename", "files.move", "files.delete", "files.restore", "files.pin", "notes.read", "notes.write", "notifications.read"}
-	return RolesStore{Version: 3, Roles: map[string]RoleDef{
+	owner := []string{"files.browse", "files.download", "files.upload", "files.create_folder", "files.rename", "files.move", "files.delete", "files.restore", "files.pin", "notes.read", "notes.write", "notifications.read"}
+	return RolesStore{Version: 4, Roles: map[string]RoleDef{
 		"admin":  {Label: "Admin", Permissions: append([]string{}, allPermissions...)},
-		"editor": {Label: "Editor", Permissions: editor},
-		"viewer": {Label: "Viewer", Permissions: []string{"files.browse", "files.download", "files.pin", "notes.read", "notifications.read"}},
+		"owner":  {Label: "Owner", Permissions: owner},
+		"family": {Label: "Family", Permissions: []string{"files.browse", "files.download", "files.pin", "notes.read", "notifications.read"}},
 	}}
 }
 
@@ -228,7 +242,7 @@ func (u *User) effectivePerms(roles RolesStore) []string {
 		return []string{}
 	}
 	set := map[string]bool{}
-	if def, ok := roles.Roles[u.Role]; ok {
+	if def, ok := roles.Roles[normalizeRole(u.Role)]; ok {
 		for _, p := range def.Permissions {
 			set[p] = true
 		}
@@ -262,7 +276,7 @@ func (u *User) hasPerm(roles RolesStore, perm string) bool {
 			return true
 		}
 	}
-	def, ok := roles.Roles[u.Role]
+	def, ok := roles.Roles[normalizeRole(u.Role)]
 	if !ok {
 		return false
 	}
@@ -343,6 +357,9 @@ func (a *App) loadUsers() (*UsersStore, error) {
 		}
 		logf("WARNING: users store corrupt (%v); recovered from users.json.bak", err)
 		s = bak
+	}
+	for _, u := range s.Users {
+		u.Role = normalizeRole(u.Role)
 	}
 	if s.Users == nil {
 		s.Users = []*User{}
@@ -441,6 +458,22 @@ func (a *App) loadRoles() (RolesStore, error) {
 			addPerm("viewer", "notifications.read")
 		}
 		r.Version = 3
+	}
+	// v3->v4 migration (p5f rename): editor->owner, viewer->family.
+	if r.Version < 4 {
+		if r.Roles != nil {
+			if def, ok := r.Roles["editor"]; ok {
+				def.Label = "Owner"
+				delete(r.Roles, "editor")
+				r.Roles["owner"] = def
+			}
+			if def, ok := r.Roles["viewer"]; ok {
+				def.Label = "Family"
+				delete(r.Roles, "viewer")
+				r.Roles["family"] = def
+			}
+		}
+		r.Version = 4
 	}
 	def := defaultRoles()
 	if r.Roles == nil {
@@ -670,6 +703,7 @@ func (a *App) createUser(actor, username, password, role string, extra, deny []s
 	if err := validatePassword(password); err != nil {
 		return nil, badRequest(err.Error())
 	}
+	role = normalizeRole(role)
 	if !knownRole(role) {
 		return nil, badRequest("Unknown role.")
 	}

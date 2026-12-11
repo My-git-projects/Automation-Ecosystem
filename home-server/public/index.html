@@ -64,11 +64,17 @@
     <div id="sysSection" class="sys-grid" style="margin-top:1rem">
       <div class="card" id="sysCard">
         <h3>Server</h3>
+        <label class="fav-switch" id="sysVisWrap" hidden><input type="checkbox" id="sysVisToggle" aria-label="Show server card to everyone"><span>Show to everyone</span></label>
         <div id="sysStatsList"><p class="muted small">Checking server stats…</p></div>
       </div>
       <div class="card hidden" id="sysLogCard">
         <h3>Recent activity</h3>
         <div id="sysLogList"><p class="muted small">No activity yet.</p></div>
+        <div class="sys-pager" id="sysLogPager" hidden>
+          <button type="button" class="btn small-btn" id="sysLogPrev">Prev</button>
+          <span class="muted small" id="sysLogPageLabel"></span>
+          <button type="button" class="btn small-btn" id="sysLogNext">Next</button>
+        </div>
       </div>
     </div>
 
@@ -193,7 +199,7 @@
             <label class="field"><span>Username (min 5)</span><input type="text" id="newUsername" required></label>
             <label class="field"><span>Temporary password</span><input type="password" id="newPassword" required></label>
             <label class="field"><span>Role</span>
-              <select id="newRole"><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Admin</option></select>
+              <select id="newRole"><option value="family">Family</option><option value="owner">Owner</option><option value="admin">Admin</option></select>
             </label>
             <label class="field"><span>Personal quota MB (0 = unlimited)</span><input type="number" id="newQuota" min="0" value="0"></label>
             <button class="btn primary" type="submit">Create user</button>
@@ -243,7 +249,7 @@
           <label class="field"><span>Message</span><textarea id="ntBody" rows="4" style="width:100%" maxlength="20000" required></textarea></label>
           <div class="inline-form">
             <label class="field"><span>Level</span><select id="ntLevel"><option value="info">Info</option><option value="warn">Warning</option><option value="alert">Alert</option></select></label>
-            <label class="field"><span>Audience</span><select id="ntAudience"><option value="all">Everyone</option><option value="admin">Admins</option><option value="editor">Editors</option><option value="viewer">Viewers</option></select></label>
+            <label class="field"><span>Audience</span><select id="ntAudience"><option value="all">Everyone</option><option value="admin">Admins</option><option value="owner">Owners</option><option value="family">Family</option></select></label>
             <label class="field"><span>Expires after</span><select id="ntExpiry"><option value="0">Never</option><option value="24">24 hours</option><option value="168">7 days</option></select></label>
             <button class="btn primary" type="submit">Broadcast</button>
           </div>

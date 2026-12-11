@@ -709,7 +709,7 @@ func TestWebpThumbRequiresDownload(t *testing.T) {
 	viewer := e.mustLogin(t, "viewer1", "Viewer1!")
 	roles := e.req(t, "GET", "/api/admin/roles", nil, admin)
 	raw := roles.body["roles"].(map[string]any)
-	m := raw["viewer"].(map[string]any)
+	m := raw["family"].(map[string]any)
 	kept := []any{}
 	for _, p := range m["permissions"].([]any) {
 		if p != "files.download" {
@@ -717,7 +717,7 @@ func TestWebpThumbRequiresDownload(t *testing.T) {
 		}
 	}
 	m["permissions"] = kept
-	raw["viewer"] = m
+	raw["family"] = m
 	if r := e.req(t, "PUT", "/api/admin/roles", map[string]any{"roles": raw}, admin); r.status != 200 {
 		t.Fatalf("strip download: %d %s", r.status, r.raw)
 	}
@@ -904,8 +904,8 @@ func TestRolesMigrationV3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if roles.Version != 3 {
-		t.Fatalf("version must migrate to 3, got %d", roles.Version)
+	if roles.Version != 4 {
+		t.Fatalf("version must migrate to 4, got %d", roles.Version)
 	}
 	admin := &User{Username: "xadmin", Role: "admin"}
 	for _, p := range []string{"settings.manage", "notifications.read", "notifications.manage", "notes.read", "notes.write"} {

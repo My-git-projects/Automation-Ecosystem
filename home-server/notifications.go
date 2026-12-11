@@ -13,17 +13,17 @@ import (
 )
 
 type Notification struct {
-	ID        string `json:"id"`
-	Title     string `json:"title"`
-	Body      string `json:"body"`
-	Level     string `json:"level"`    // info | warn | alert
-	Audience  string `json:"audience"` // all | admin | editor | viewer
-	CreatedBy string `json:"createdBy"`
-	CreatedAt string `json:"createdAt"`
-	ExpiresAt string `json:"expiresAt,omitempty"` // RFC3339; empty = never
-	Read      bool   `json:"read,omitempty"`
-	Recipients int   `json:"recipients,omitempty"`
-	ReadCount  int   `json:"readCount,omitempty"`
+	ID         string `json:"id"`
+	Title      string `json:"title"`
+	Body       string `json:"body"`
+	Level      string `json:"level"`    // info | warn | alert
+	Audience   string `json:"audience"` // all | admin | owner | family (editor/viewer accepted as legacy aliases)
+	CreatedBy  string `json:"createdBy"`
+	CreatedAt  string `json:"createdAt"`
+	ExpiresAt  string `json:"expiresAt,omitempty"` // RFC3339; empty = never
+	Read       bool   `json:"read,omitempty"`
+	Recipients int    `json:"recipients,omitempty"`
+	ReadCount  int    `json:"readCount,omitempty"`
 }
 
 type notificationsStore struct {
@@ -35,8 +35,12 @@ type notifReadsStore struct {
 	ReadBy map[string][]string `json:"readBy"` // notification id -> usernames
 }
 
-func (a *App) notificationsPath() string { return a.cfg.DataDir + string(os.PathSeparator) + "notifications.json" }
-func (a *App) notifReadsPath() string    { return a.cfg.DataDir + string(os.PathSeparator) + "notification-reads.json" }
+func (a *App) notificationsPath() string {
+	return a.cfg.DataDir + string(os.PathSeparator) + "notifications.json"
+}
+func (a *App) notifReadsPath() string {
+	return a.cfg.DataDir + string(os.PathSeparator) + "notification-reads.json"
+}
 
 func (a *App) loadNotifications() (*notificationsStore, error) {
 	var s notificationsStore
@@ -88,7 +92,7 @@ func notifExpired(n *Notification) bool {
 }
 
 func notifAudienceMatches(n *Notification, role string) bool {
-	return n.Audience == "all" || n.Audience == role
+	return n.Audience == "all" || normalizeRole(n.Audience) == normalizeRole(role)
 }
 
 func (a *App) recipientCount(audience string) int {
@@ -271,11 +275,11 @@ func (a *App) handleCreateNotification(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Title             string `json:"title"`
-		Body              string `json:"body"`
-		Level             string `json:"level"`
-		Audience          string `json:"audience"`
-		ExpiresInHours    int    `json:"expiresInHours"`
+		Title          string `json:"title"`
+		Body           string `json:"body"`
+		Level          string `json:"level"`
+		Audience       string `json:"audience"`
+		ExpiresInHours int    `json:"expiresInHours"`
 	}
 	if err := decodeJSONBody(r, &body, 64<<10); err != nil {
 		badJSON(w, err)
@@ -302,8 +306,9 @@ func (a *App) handleCreateNotification(w http.ResponseWriter, r *http.Request) {
 	if audience == "" {
 		audience = "all"
 	}
-	if audience != "all" && audience != "admin" && audience != "editor" && audience != "viewer" {
-		writeJSON(w, 400, map[string]any{"error": "Audience must be all, admin, editor or viewer.", "code": "BAD_REQUEST"})
+	audience = normalizeRole(audience)
+	if audience != "all" && audience != "admin" && audience != "owner" && audience != "family" {
+		writeJSON(w, 400, map[string]any{"error": "Audience must be all, admin, owner or family.", "code": "BAD_REQUEST"})
 		return
 	}
 	if body.ExpiresInHours < 0 || body.ExpiresInHours > 24*30 {

@@ -19,7 +19,10 @@
     transferActive: false,
     activeDownloads: 0,
     lastBandwidthBps: 0,
-    sysPollStarted: false
+    sysPollStarted: false,
+    auditEntries: [],
+    auditPage: 0,
+    sysVisibleToAll: false
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -686,9 +689,8 @@
     if (st.ramTotalBytes) rows.push(['RAM', fmtSize(st.ramUsedBytes)+' / '+fmtSize(st.ramTotalBytes)]);
     else rows.push(['RAM','Unavailable']);
     rows.push(['CPU', (st.cpuPercent!=null ? (Math.round(st.cpuPercent*10)/10)+'%' : '\u2014')]);
-    var down = st.netRxMbps ? (Math.round(st.netRxMbps*10)/10)+' Mbps down' : '0 Mbps down';
-    var up = st.netTxMbps ? (Math.round(st.netTxMbps*10)/10)+' Mbps up' : '0 Mbps up';
-    rows.push(['Network', down+' \u00b7 '+up]);
+    rows.push(['Network down', st.netRxMbps ? (Math.round(st.netRxMbps*10)/10)+' Mbps' : '0 Mbps']);
+    rows.push(['Network up', st.netTxMbps ? (Math.round(st.netTxMbps*10)/10)+' Mbps' : '0 Mbps']);
     var bps = Math.max((st.netRxMbps||0),(st.netTxMbps||0))*1e6/8;
     if (bps>0) state.lastBandwidthBps = bps;
     if (st.uptimeSec!=null) rows.push(['Uptime', fmtUptime(st.uptimeSec)]);
@@ -699,15 +701,55 @@
     var card=$('sysLogCard'), el=$('sysLogList'); if(!card||!el) return;
     if(!has('audit.view')) { card.classList.add('hidden'); return; }
     card.classList.remove('hidden');
-    if(!entries || !entries.length){ el.innerHTML='<p class="muted small">No activity yet.</p>'; return; }
-    el.innerHTML = entries.slice(0,30).map(function(e){
-      return '<div class="sys-log-row"><span class="muted small">'+esc(fmtDate(e.ts))+'</span><strong>'+esc(e.action)+'</strong><span>'+esc(e.actor)+' \u00b7 '+esc(e.target||'')+(e.detail?' \u00b7 '+esc(e.detail):'')+'</span></div>';
-    }).join('');
+    if(entries) state.auditEntries = entries;
+    var all = state.auditEntries || [];
+    var perPage = 5;
+    var pages = Math.max(1, Math.ceil(all.length/perPage));
+    if(state.auditPage > pages-1) state.auditPage = pages-1;
+    if(state.auditPage < 0) state.auditPage = 0;
+    var start = state.auditPage*perPage;
+    var pageItems = all.slice(start, start+perPage);
+    if(!pageItems.length){ el.innerHTML='<p class="muted small">No activity yet.</p>'; }
+    else {
+      el.innerHTML = pageItems.map(function(e){
+        return '<div class="sys-log-row"><span class="muted small">'+esc(fmtDate(e.ts))+'</span><strong>'+esc(e.action)+'</strong><span>'+esc(e.actor)+' \u00b7 '+esc(e.target||'')+(e.detail?' \u00b7 '+esc(e.detail):'')+'</span></div>';
+      }).join('');
+    }
+    var pager = $('sysLogPager');
+    if(pager){ pager.hidden = all.length <= perPage; }
+    var lbl = $('sysLogPageLabel'); if(lbl) lbl.textContent = all.length ? ('Page '+(state.auditPage+1)+' of '+pages) : '';
+    var prev = $('sysLogPrev'), next = $('sysLogNext');
+    if(prev) prev.disabled = state.auditPage <= 0;
+    if(next) next.disabled = state.auditPage >= pages-1;
   }
   function loadAuditLogRecent(){
     if(!has('audit.view')) return;
     api('/api/admin/audit').then(function(d){ renderAuditLog(d.entries||[]); }).catch(function(){});
   }
+
+  document.addEventListener('click', function(ev){
+    if(ev.target && ev.target.id==='sysLogPrev'){ state.auditPage=Math.max(0,state.auditPage-1); renderAuditLog(); }
+    if(ev.target && ev.target.id==='sysLogNext'){ state.auditPage++; renderAuditLog(); }
+  });
+  function applySysVisibility(){
+    var sec = $('sysSection'); if(!sec) return;
+    var isAdmin = has('settings.manage');
+    var show = has('files.browse') && (isAdmin || state.sysVisibleToAll);
+    sec.classList.toggle('hidden', !show);
+    var wrap = $('sysVisWrap'), tog = $('sysVisToggle');
+    if(wrap){ wrap.hidden = !isAdmin; }
+    if(tog){ tog.checked = !!state.sysVisibleToAll; }
+  }
+
+  document.addEventListener('change', function(ev){
+    if(!ev.target || ev.target.id!=='sysVisToggle') return;
+    var v = ev.target.checked;
+    apiJSON('/api/settings/sys-visibility','PUT',{visibleToAll:v}).then(function(d){
+      state.sysVisibleToAll = !!d.visibleToAll;
+      toast(v ? 'Server card visible to everyone' : 'Server card is admin-only again');
+      applySysVisibility();
+    }).catch(function(e){ ev.target.checked = !v; toast(e.message,true); });
+  });
   function startSystemPolling(){
     if(state.sysPollStarted) return; state.sysPollStarted=true;
     setInterval(function(){
@@ -720,7 +762,7 @@
 
   function loadPortal() {
     var canBrowse = has('files.browse');
-    ['storageCard', 'sysSection', 'browseWrap', 'shelvesCol'].forEach(function (id) {
+    ['storageCard', 'browseWrap', 'shelvesCol'].forEach(function (id) {
       var el = $(id);
       if (el) el.classList.toggle('hidden', !canBrowse);
     });
@@ -737,6 +779,8 @@
       } else {
         $('diskText').textContent = 'Disk usage unavailable.';
       }
+      state.sysVisibleToAll = !!st.sysVisibleToAll;
+      applySysVisibility();
       renderSystemStats(Object.assign({}, st.stats||{known:false}, {version:st.version}));
       loadAuditLogRecent();
       startSystemPolling();
@@ -1566,7 +1610,7 @@
   function loadUsers() {
     api('/api/admin/users').then(function (data) {
       state.allPerms = data.permissions || [];
-      var roles = data.roles || ['admin', 'editor', 'viewer'];
+      var roles = data.roles || ['admin', 'owner', 'family'];
       $('usersTbody').innerHTML = (data.users || []).map(function (u) {
         var roleOpts = roles.map(function (r) {
           return '<option value="' + esc(r) + '"' + (r === u.role ? ' selected' : '') + '>' + esc(r) + '</option>';
@@ -1703,7 +1747,7 @@
     api('/api/admin/roles').then(function (data) {
       state.rolesData = data;
       state.allPerms = data.permissions || state.allPerms;
-      var names = data.roleNames || ['admin', 'editor', 'viewer'];
+      var names = data.roleNames || ['admin', 'owner', 'family'];
       var perms = state.allPerms;
       var html = '<table><thead><tr><th>Permission</th>' + names.map(function (n) {
         return '<th>' + esc(n) + '</th>';
@@ -1722,7 +1766,7 @@
   $('saveRolesBtn').addEventListener('click', function () {
     if (!state.rolesData) return;
     var roles = {};
-    (state.rolesData.roleNames || ['admin', 'editor', 'viewer']).forEach(function (n) {
+    (state.rolesData.roleNames || ['admin', 'owner', 'family']).forEach(function (n) {
       roles[n] = {
         label: (state.rolesData.roles[n] || {}).label || n,
         permissions: Array.prototype.slice.call(document.querySelectorAll('input[data-role-perm="' + n + '"]:checked')).map(function (i) { return i.value; })
@@ -1733,7 +1777,7 @@
       .catch(function (e) { toast(e.message, true); loadRoles(); });
   });
   $('resetRolesBtn').addEventListener('click', function () {
-    confirmAction('Reset role permissions?', 'All role permission bundles return to the defaults (admin = everything, editor = file management without permanent delete, viewer = browse/download).', 'Reset to defaults', false, function () {
+    confirmAction('Reset role permissions?', 'All role permission bundles return to the defaults (admin = everything, owner = file management without permanent delete, family = browse/download).', 'Reset to defaults', false, function () {
       api('/api/admin/roles/reset', { method: 'POST' })
         .then(function () { toast('Roles reset to defaults'); loadRoles(); })
         .catch(function (e) { toast(e.message, true); });
