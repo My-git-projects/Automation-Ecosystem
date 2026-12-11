@@ -86,6 +86,20 @@
 - Verification: `python -m unittest` (4 suites) **52/52 PASS** (+2 tests: cross-source fingerprint equality, different-title inequality); py_compile clean. Live dedupe proof with real eco data: phase3 case mirrored into a temp latest-run → fingerprints equal, merged `failedCases` = 2 (not 3), classify called once per distinct failure.
 - Replicated: branch `p6.9` created at the `p6.8` tip (`57c24c8`) per convention. Exact next step: Phase 6.9 work on `p6.9` (backlog: BDL triage once runs exist — currently the only open item).
 
+## Phases 6.11–6.17 — Chatbot UI Redesign, Healer Rollback/Verify, Screenshots, Token Auth, Latency (2026-12-11)
+
+Consolidated entry (per-phase entries for 6.11–6.16 were lost when a concurrent session switched the working tree to `p5f`; commits below are the record). Branches: `p6.11` `8e635cc` → `p6.12` `b2f85d3` → `p6.13` `d138f08` → `p6.14` `3646749` → `p6.15` `aaaa278` → `p6.16` `9eacd90` → `p6.17` (this entry).
+
+- **6.11 UI redesign:** sidebar Home + New Chat above AI Triage, pin/recent Chat History (localStorage behind `ChatStore` seam for future server sync), greeting, collapsible Current Run Context bar, evidence cards; healer rollback backend (stored patch + SHA-256, gated `POST /api/healer/rollback`); wake/mic auto-stop-on-silence; agent-skill (security+UX) reviews applied. Staging/Production = disabled visual placeholder.
+- **6.12:** post-patch verification re-run (`triage.verify_patch`, `POST /api/healer/verify`, Verify button) — live round-trip FAILED→rollback→PASSED.
+- **6.13:** real screenshot thumbnails (attachment plumbing latest-run/phase3 → bundle → contained `GET /api/evidence/file` under test-results/reports/dashboard only).
+- **6.14:** per-launch token auth (bughunter+QA consulted): launcher-minted `ASSISTANT_TOKEN`, fragment `#t=` → sessionStorage → `X-Assistant-Token` header; WS subprotocol; minimal public health; Host allowlist 421; LAN bind requires env token + `ASSISTANT_ALLOW_LAN=1`; `ASSISTANT_NO_AUTH=1` dev bypass (loopback only). Bare bookmark = shell loads, APIs 401 by design.
+- **6.15:** fix `[hidden]` CSS override duplicating Home/Triage panes; isolate healer test history writes (removed 12 fake records).
+- **6.16:** readable focused triage diagnosis (humanized titles, run-id date/time, Diagnosis/Evidence/Likely/Next sections, compact other-cases rows) + sidebar context/history cleanup and dedupe.
+- **6.17 (this branch):** latency — measured root cause: Ollama+qwen3 `think:false` leaks reasoning into content (184s for one-line hello). Fixes: `THINK` default **on** (thinking streams to UI Model-notes; warm hello first-answer 59.5s→25.9s, thinking visible ~1.6s), `num_predict` cap 1024, live-flush after `</think>` in legacy path, startup model pre-warm. CPU generation ceiling remains; tool/grounding prompts still ~2 min. **Model cleanup:** removed unused `qwen2.5-coder:3b` (1.9 GB) + `qwen3.5:4b` (3.3 GB) via `ollama rm` after zero-reference grep — ~5.2 GB freed on C. Kept: `qwen3:4b` (chat), `qwen-coder:latest` (patch), `qwen-debug:latest` (triage). Restore: `ollama pull <name>`.
+- Verification across phases: 7 unittest suites **80/80 PASS** (test_auth, test_evidence added); live heal→verify→rollback round-trips; `node --check` clean. Concurrent-session branch switches hit twice (6.5 pattern, again in 6.17) — work salvaged/reapplied and verified on correct branch each time.
+- Exact next step: user UAT `p6.11`–`p6.17` via `assistant\launch-assistant.bat` (8770+, tokenized URL). Remaining Phase A: server-side chat sync (`ChatStore` seam), Staging/Production env wiring, BDL triage once runs exist. UI polish phase deferred until functionality UAT-signoff.
+
 ## Phase 6.9 — Assistant Launcher (never 8765/8766) + UAT Ready (2026-12-11)
 
 - Branch `p6.9` (BDL ignored per user; UAT to be performed by user). **Constraint honored globally:** ports 8765/8766 are occupied on this machine by an unrelated process (PID 25132) and must never be bound by the assistant. `assistant/server.py`: `FORBIDDEN_PORTS = {8765, 8766}` guard remaps `ASSISTANT_PORT` upward (default now 8770).
