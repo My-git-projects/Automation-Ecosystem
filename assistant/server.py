@@ -74,7 +74,10 @@ def _token_file() -> Path:
 NUM_CTX = max(2048, min(8192, int(os.environ.get("ASSISTANT_NUM_CTX", "4096"))))
 # qwen3 "thinking": off by default (faster, no raw reasoning in the reply). ASSISTANT_THINK=1 turns it on;
 # any reasoning the model still returns is shown in a collapsible section instead of the answer.
-THINK = os.environ.get("ASSISTANT_THINK", "0") == "1"
+# p6.17 measured: think=true is FASTER to first answer token than think=false on
+# this Ollama+qwen3 build (39s vs 60-98s) because think=false leaks reasoning into
+# content at full length, while proper thinking streams separately and stops.
+THINK = os.environ.get("ASSISTANT_THINK", "1") == "1"
 MAX_TOOL_ROUNDS = 3
 FITS_4GB_MAX_GB = 3.2  # rough: weights above this tend to spill to CPU on a 4 GB card
 CHARS_PER_TOKEN = 3.5
@@ -162,6 +165,16 @@ async def warm_voice_model() -> None:
             tf.write_text(AUTH_TOKEN, encoding="utf-8")
         except Exception:
             pass  # token file is a launcher-reuse convenience, never fatal
+    # Pre-warm the chat model (p6.17) so the first user message doesn't pay load time.
+    async def _prewarm() -> None:
+        try:
+            async with httpx.AsyncClient(timeout=120) as client:
+                await client.post(f"{OLLAMA_URL}/api/chat", json={
+                    "model": DEFAULT_MODEL, "stream": False, "keep_alive": "10m", "think": False,
+                    "messages": [{"role": "user", "content": "Reply with: ok"}],})
+        except Exception:
+            pass  # warm-up is best-effort; Ollama may simply be offline
+    asyncio.create_task(_prewarm())
     if voice._has_module("faster_whisper"):
         asyncio.create_task(asyncio.to_thread(voice.initialize_whisper))
 
@@ -421,7 +434,10 @@ async def _stream_ollama(
         "messages": messages,
         "stream": True,
         "keep_alive": "10m",
-        "options": {"num_ctx": NUM_CTX, "temperature": 0.3},
+        # num_predict cap (p6.17): this Ollama+qwen3 build leaks reasoning into
+        # content; uncapped generation took 180-200s for one-line answers.
+        # 1024 bounds the worst case while leaving room for reasoning + answer.
+        "options": {"num_ctx": NUM_CTX, "temperature": 0.3, "num_predict": 1024},
     }
     if think is not None:
         payload["think"] = think  # qwen3: false skips the thinking phase (faster, no reasoning dump)
@@ -561,6 +577,7 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                 calls: List[Dict[str, Any]] = []
                 defer_qwen_content = "qwen3" in model.lower() and not send_think
                 qwen_content: List[str] = []
+                qwen_flushed = 0  # chars of post-</think> answer already streamed (p6.17 live flush)
                 try:
                     async for chunk in _stream_ollama(client, model, messages, tool_defs, send_think):
                         msg = chunk.get("message") or {}
@@ -569,12 +586,24 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                         if msg.get("content"):
                             if defer_qwen_content:
                                 qwen_content.append(msg["content"])
+                                # p6.17 live flush: once the reasoning tag closes,
+                                # stream the answer immediately instead of waiting
+                                # for end-of-generation.
+                                joined = "".join(qwen_content)
+                                if "</think>" in joined:
+                                    answer = joined.rsplit("</think>", 1)[-1]
+                                    if len(answer) > qwen_flushed:
+                                        delta = answer[qwen_flushed:]
+                                        qwen_flushed = len(answer)
+                                        text_parts.append(delta)
+                                        reply_text += delta
+                                        yield {"type": "token", "text": delta}
                             else:
                                 text_parts.append(msg["content"])
                                 reply_text += msg["content"]
                                 yield {"type": "token", "text": msg["content"]}
                         calls.extend(msg.get("tool_calls") or [])
-                    if defer_qwen_content:
+                    if defer_qwen_content and not qwen_flushed:
                         content = "".join(qwen_content)
                         # Some Ollama/Qwen builds put reasoning in `content` and only
                         # terminate it with </think>, even when think=false was sent.
