@@ -159,10 +159,14 @@ class HealFlowTest(unittest.TestCase):
         (self.root / "tests").mkdir()
         (self.root / "tests" / "a.spec.ts").write_text("const x = 1;\n", encoding="utf-8")
         self._orig = triage.TESTS_DIR
+        self._orig_healer = (triage.HEALER_DIR, triage.HEALER_HISTORY)
         triage.TESTS_DIR = self.root / "tests"
+        triage.HEALER_DIR = self.root / "healer"
+        triage.HEALER_HISTORY = self.root / "healer-history.json"
 
     def tearDown(self):
         triage.TESTS_DIR = self._orig
+        triage.HEALER_DIR, triage.HEALER_HISTORY = self._orig_healer
         self._tmp.cleanup()
 
     def test_inspect_bounds(self):
