@@ -9,6 +9,7 @@
 - **Mobile (≤680px, both themes):** Files toolbar search full-width row + New folder/Refresh aligned row; ⋯ button fixed in grid menu area (no dark-mode overlap); Trash buttons equal size and table scrolls in-bounds; bottom tabs evenly sized; My Personal duplicate corner-lock removed.
 - Verification: gofmt/vet clean, `go test ./...` PASS (16.9s), `node --check` OK, linux/386 rebuilt 8,036,512 bytes. Commit `847e567` pushed to `p5f`.
 - Exact next step: deploy binary to Centrino (done, migration verified), user UAT on phone/tablet.
+- **Trash cards + folder icons (2026-12-12, commit `39edf4a`, deployed):** Trash items are now aligned cards (checkbox, name/path meta, Restore + Delete forever side-by-side equal buttons on the right / full-width row on mobile) instead of the cramped table action column, under the existing select-all + Delete all bar. Folder cards in Files use the same icons as the Overview area cards (photos=image, videos=video, docs=doc, shared=users, personal=lock; other folders keep the folder icon). Verified live: health 200, served app.js contains `folderIconFor`/`trash-row-actions`.
 - **Whole-card click (2026-12-12, commit `82f843e`, deployed):** clicking anywhere on a file/folder card now opens the folder or previews the file ( ⋯ menu, checkboxes, and buttons keep their own actions). Verified live: health 200, served app.js contains `data-card-path`.
 
 ## Last Updated
