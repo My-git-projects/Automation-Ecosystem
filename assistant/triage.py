@@ -148,7 +148,10 @@ def load_latest_failed_cases(project_id: str = LATEST_RUN_PROJECT) -> List[Dict[
                     "inputs": {},
                     "errorHandling": [],
                     "negative": False,
-                    "attachments": [],
+                    "attachments": [{"name": a.get("name"), "path": a.get("path"),
+                                       "contentType": a.get("contentType")}
+                                      for a in (last.get("attachments") or [])
+                                      if a.get("path")],
                 }
                 out.append({"runId": run_id, "case": case})
     return out
@@ -166,7 +169,9 @@ def evidence_bundle(entry: Dict[str, Any]) -> Dict[str, Any]:
                    for k, v in (case.get("inputs") or {}).items()},
         "errorHandling": case.get("errorHandling") or [],
         "negative": case.get("negative"),
-        "attachments": [(a if isinstance(a, str) else (a or {}).get("name"))
+        "attachments": [({"name": a, "path": None, "contentType": None} if isinstance(a, str)
+                         else {"name": (a or {}).get("name"), "path": (a or {}).get("path"),
+                               "contentType": (a or {}).get("contentType")})
                         for a in (case.get("attachments") or [])],
     }
 
@@ -278,10 +283,11 @@ def triage_failures(project_id: str = "local-sandbox") -> Dict[str, Any]:
     for entry in unique_entries:
         case = entry["case"]
         fp = fingerprint(case)
+        bundle = evidence_bundle(entry)
         if fp in cache and not _is_transient(cache[fp]):
             verdict, cached = cache[fp], True
         else:
-            verdict, cached = classify(evidence_bundle(entry)), False
+            verdict, cached = classify(bundle), False
             if _is_transient(verdict):
                 cache.pop(fp, None)  # evict any stale transient entry; never cache fallbacks
             else:
@@ -289,7 +295,8 @@ def triage_failures(project_id: str = "local-sandbox") -> Dict[str, Any]:
             dirty = True
         verdict = {k: v for k, v in verdict.items() if not k.startswith("_")}
         results.append({"runId": entry.get("runId"), "caseId": case.get("caseId"),
-                        "fingerprint": fp, "fromCache": cached, **verdict})
+                        "fingerprint": fp, "fromCache": cached,
+                        "attachments": bundle.get("attachments") or [], **verdict})
     if dirty:
         _save_cache(cache)
     return {"ok": True, "project": project_id, "model": MODEL,

@@ -259,7 +259,7 @@ class ScopeWideningTest(unittest.TestCase):
             "caseId": "C9", "name": "n", "status": "failed",
             "error": {"message": "boom"}, "inputs": {},
             "attachments": ["shot.png", {"name": "log.txt"}]}})
-        self.assertEqual(b["attachments"], ["shot.png", "log.txt"])
+        self.assertEqual([a["name"] for a in b["attachments"]], ["shot.png", "log.txt"])
 
     def test_transient_verdict_not_cached_and_stale_evicted(self):
         transient = {"classification": "unknown", "confidence": "low", "_transient": True,

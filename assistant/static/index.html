@@ -161,7 +161,7 @@ function renderEvidenceCards(cases){
   const ev=document.createElement('div');ev.className='evcard';ev.style.marginTop='12px';
   const h3=document.createElement('h3');h3.textContent='Live Evidence Inspector Card (Redirected Test Results Data)';
   const grid=document.createElement('div');grid.className='ev-grid';
-  const thumb=document.createElement('div');thumb.className='ev-thumb';thumb.textContent='Failure screenshot'+(c.runId?('\n'+c.runId+' · '+(c.caseId||'')):'\n(no screenshot attached)');
+  const thumb=document.createElement('div');thumb.className='ev-thumb';const shot=(c.attachments||[]).find(a=>a&&a.path&&/\.(png|jpe?g|webp|gif)$/i.test(a.path));if(shot){const img=document.createElement('img');img.alt='Failure screenshot for '+(c.caseId||'case');img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:8px';img.src='/api/evidence/file?path='+encodeURIComponent(shot.path);img.onerror=()=>{thumb.textContent='Screenshot unavailable: '+shot.path};thumb.appendChild(img);thumb.style.padding='0';thumb.title=shot.path}else thumb.textContent='Failure screenshot'+(c.runId?('\n'+c.runId+' · '+(c.caseId||'')):'\n(no screenshot attached)');
   const body=document.createElement('div');body.style.flex='1';body.style.minWidth='240px';
   const line1=document.createElement('div');line1.innerHTML='Script vs Runtime Classified: ';
   const pill=document.createElement('span');pill.className='classpill'+(c.classification==='runtime'?' rt':'');pill.textContent=(c.classification||'unknown').toUpperCase()+' ISSUE'+(c.confidence?' ('+c.confidence+' confidence)':'');

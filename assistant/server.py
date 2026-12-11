@@ -659,6 +659,26 @@ class RollbackRequest(BaseModel):
     confirmed: bool = False
 
 
+EVIDENCE_IMG_DIRS = ("test-results", "reports", "dashboard")
+EVIDENCE_IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+
+
+@app.get("/api/evidence/file")
+async def evidence_file(path: str = Query(..., min_length=1, max_length=500)) -> FileResponse:
+    """Serve a failure screenshot for the triage evidence card (p6.13).
+
+    Contained to image files under test-results/, reports/, or dashboard/
+    inside the repo — everything else is refused."""
+    root = Path(__file__).resolve().parent.parent
+    target = (root / path.replace("\\", "/")).resolve()
+    allowed_roots = [(root / d).resolve() for d in EVIDENCE_IMG_DIRS]
+    if target.suffix.lower() not in EVIDENCE_IMG_EXTS or not target.exists() \
+            or not any(str(target).startswith(str(r) + "\\") or str(target).startswith(str(r) + "/")
+                       for r in allowed_roots):
+        raise HTTPException(404, "Evidence image not found.")
+    return FileResponse(target, headers={"Cache-Control": "private, max-age=300"})
+
+
 @app.get("/api/triage/context")
 async def triage_context(project: str = Query("local-sandbox"), case: Optional[str] = None,
                          run: Optional[str] = None) -> Dict[str, Any]:
