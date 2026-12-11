@@ -8,7 +8,8 @@
 - **Eco tile** now respects "Admins only" visibility (previously bypassed the filter).
 - **Mobile (≤680px, both themes):** Files toolbar search full-width row + New folder/Refresh aligned row; ⋯ button fixed in grid menu area (no dark-mode overlap); Trash buttons equal size and table scrolls in-bounds; bottom tabs evenly sized; My Personal duplicate corner-lock removed.
 - Verification: gofmt/vet clean, `go test ./...` PASS (16.9s), `node --check` OK, linux/386 rebuilt 8,036,512 bytes. Commit `847e567` pushed to `p5f`.
-- Exact next step: deploy binary to Centrino, confirm `/srv/home/thumbs` migration, user UAT on phone/tablet.
+- Exact next step: deploy binary to Centrino (done, migration verified), user UAT on phone/tablet.
+- **Whole-card click (2026-12-12, commit `82f843e`, deployed):** clicking anywhere on a file/folder card now opens the folder or previews the file ( ⋯ menu, checkboxes, and buttons keep their own actions). Verified live: health 200, served app.js contains `data-card-path`.
 
 ## Last Updated
 - **Date:** December 12, 2026
