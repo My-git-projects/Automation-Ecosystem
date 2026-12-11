@@ -662,3 +662,18 @@ label.field > span.pw-row { display: flex; }
 
 /* p5f-8: whole file card clickable */
 .file-card { cursor: pointer; }
+
+/* p5f-9: trash item cards — actions out of the table column, aligned beside Delete all bar */
+.trash-items { display:flex; flex-direction:column; gap:.7rem; }
+.trash-item { display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; padding:.8rem .9rem; }
+.trash-select { display:flex; align-items:center; min-width:44px; min-height:44px; justify-content:center; cursor:pointer; }
+.trash-select input { width:20px; height:20px; cursor:pointer; }
+.trash-main { flex:1 1 220px; min-width:0; }
+.trash-main strong { overflow-wrap:anywhere; }
+.trash-main span { display:block; overflow-wrap:anywhere; }
+.trash-row-actions { display:flex; gap:.5rem; margin-left:auto; }
+.trash-row-actions .trash-action-btn { flex:1 1 0; min-width:132px; min-height:44px; }
+@media (max-width: 680px) {
+  .trash-row-actions { flex-basis:100%; margin-left:0; }
+  .trash-row-actions .trash-action-btn { min-width:0; }
+}

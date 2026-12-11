@@ -289,6 +289,18 @@
     var k = kindFor(name);
     return svgIcon(k.icon, k.cls);
   }
+  function folderIconFor(e) {
+    var seg = (e.path || e.name || '').split('/')[0].toLowerCase();
+    var byName = (e.name || '').toLowerCase();
+    var key = seg;
+    if (key !== 'photos' && key !== 'videos' && key !== 'docs' && key !== 'shared' && key !== 'personal') key = byName;
+    if (key === 'photos' || key === 'photo' || key === 'pictures') return { icon: 'image', cls: 'ic-photo' };
+    if (key === 'videos' || key === 'video' || key === 'movies') return { icon: 'video', cls: 'ic-video' };
+    if (key === 'docs' || key === 'documents' || key === 'doc') return { icon: 'doc', cls: 'ic-doc' };
+    if (key === 'shared') return { icon: 'users', cls: 'ic-shared' };
+    if (key === 'personal') return { icon: 'lock', cls: 'ic-lock' };
+    return { icon: 'folder', cls: 'ic-shared' };
+  }
   function isImage(name) { return ['jpg', 'jpeg', 'png', 'gif', 'webp'].indexOf((name.split('.').pop() || '').toLowerCase()) >= 0; }
   function isVideo(name) { return ['mp4', 'webm', 'mov', 'm4v'].indexOf((name.split('.').pop() || '').toLowerCase()) >= 0; }
 
@@ -866,7 +878,8 @@
       var kind = kindFor(e.name);
       var thumb;
       if (e.type === 'dir') {
-        thumb = '<button type="button" class="thumb" data-open="' + esc(e.path) + '">' + svgIcon('folder', 'ic-shared') + '</button>';
+        var fi = folderIconFor(e);
+        thumb = '<button type="button" class="thumb" data-open="' + esc(e.path) + '">' + svgIcon(fi.icon, fi.cls) + '</button>';
       } else if (isImage(e.name)) {
         thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy"></button>';
       } else if (isVideo(e.name)) {
@@ -1339,14 +1352,17 @@
       $('trashDeleteAllBtn').disabled = true;
       $('trashSelectedCount').textContent = '';
       $('trashSelectAll').checked = false;
-      $('trashList').innerHTML = '<div class="card"><div class="table-scroll"><table><thead><tr><th></th><th>Name</th><th>Original path</th><th>By</th><th>Size</th><th>Deleted</th><th></th></tr></thead><tbody>' +
+      $('trashList').innerHTML = '<div class="trash-items">' +
         items.map(function (it) {
-          return '<tr><td>' + (canPurge ? '<input type="checkbox" data-trash-select="' + esc(it.id) + '" aria-label="Select ' + esc(it.name) + '">' : '') + '</td><td>' + esc(it.name) + '</td><td>' + esc(it.originalPath) + '</td><td>' + esc(it.owner) + '</td><td>' +
-            fmtSize(it.size) + '</td><td>' + esc(fmtDate(it.trashedAt)) + '</td><td><div class="row-actions trash-actions">' +
+          return '<article class="card trash-item">' +
+            (canPurge ? '<label class="trash-select"><input type="checkbox" data-trash-select="' + esc(it.id) + '" aria-label="Select ' + esc(it.name) + '"></label>' : '') +
+            '<div class="trash-main"><strong>' + esc(it.name) + '</strong>' +
+            '<span class="muted small">' + esc(it.originalPath) + ' · ' + esc(it.owner) + ' · ' + fmtSize(it.size) + ' · ' + esc(fmtDate(it.trashedAt)) + '</span></div>' +
+            '<div class="trash-row-actions">' +
             (canRestore ? '<button class="btn small-btn trash-action-btn" data-restore="' + esc(it.id) + '">Restore</button>' : '') +
             (canPurge ? '<button class="btn small-btn danger trash-action-btn" data-purge="' + esc(it.id) + '">Delete forever</button>' : '') +
-            '</div></td></tr>';
-        }).join('') + '</tbody></table></div></div>';
+            '</div></article>';
+        }).join('') + '</div>';
       $('trashList').querySelectorAll('[data-trash-select]').forEach(function (cb) {
         cb.addEventListener('change', function () {
           if (cb.checked) state.trashSelected.add(cb.dataset.trashSelect); else state.trashSelected.delete(cb.dataset.trashSelect);
