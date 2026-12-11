@@ -753,6 +753,42 @@ class RollbackRequest(BaseModel):
     confirmed: bool = False
 
 
+CHAT_HISTORY_PATH = Path(__file__).resolve().parent.parent / "shared-state" / "chat-history.json"
+CHAT_HISTORY_MAX_CHATS = 50
+CHAT_HISTORY_MAX_BYTES = 2 * 1024 * 1024
+
+
+@app.get("/api/chat-history")
+async def get_chat_history() -> Dict[str, Any]:
+    """Server-side chat history (p6.18) — token-authenticated via middleware."""
+    if not CHAT_HISTORY_PATH.exists():
+        return {"chats": []}
+    try:
+        data = json.loads(CHAT_HISTORY_PATH.read_text(encoding="utf-8"))
+        return {"chats": data if isinstance(data, list) else []}
+    except Exception:
+        return {"chats": []}
+
+
+@app.put("/api/chat-history")
+async def put_chat_history(req: Request) -> Dict[str, Any]:
+    body = await req.body()
+    if len(body) > CHAT_HISTORY_MAX_BYTES:
+        return {"ok": False, "error": "Chat history payload too large."}
+    try:
+        data = json.loads(body.decode("utf-8"))
+    except Exception:
+        return {"ok": False, "error": "Invalid JSON."}
+    chats = data.get("chats") if isinstance(data, dict) else None
+    if not isinstance(chats, list):
+        return {"ok": False, "error": "Expected {\"chats\": [...]}."}
+    CHAT_HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = CHAT_HISTORY_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(chats[:CHAT_HISTORY_MAX_CHATS], ensure_ascii=False), encoding="utf-8")
+    tmp.replace(CHAT_HISTORY_PATH)
+    return {"ok": True, "count": len(chats[:CHAT_HISTORY_MAX_CHATS])}
+
+
 EVIDENCE_IMG_DIRS = ("test-results", "reports", "dashboard")
 EVIDENCE_IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 

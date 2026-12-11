@@ -34,3 +34,4 @@ shared-state/triage-cache.json
 /dashboard/phase3/data/auth/
 shared-state/healer/
 shared-state/healer-history.json
+shared-state/chat-history.json

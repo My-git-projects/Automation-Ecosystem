@@ -128,8 +128,18 @@ async function loadProjects(){try{const d=await(await fetch('/api/projects')).js
 // for a server endpoint (multi-device) later only changes this object.
 const ChatStore={
   KEY:'assistant.chats.v1',
-  list(){try{const v=JSON.parse(localStorage.getItem(this.KEY)||'[]');return Array.isArray(v)?v:[]}catch(_){return[]}},
-  saveAll(v){try{const sorted=[...v].sort((a,b)=>(b.pinned-a.pinned)||((b.updatedAt||0)-(a.updatedAt||0)));localStorage.setItem(this.KEY,JSON.stringify(sorted.slice(0,50)))}catch(_){}},
+  _cache:null,_syncTimer:null,
+  async loadFromServer(){
+    try{const r=await fetch('/api/chat-history');if(!r.ok)return;
+      const d=await r.json();const serverChats=Array.isArray(d.chats)?d.chats:[];
+      if(serverChats.length){this._cache=serverChats;try{localStorage.setItem(this.KEY,JSON.stringify(serverChats))}catch(_){}}
+      else if(this._cache&&this._cache.length){this.saveAll(this._cache)} // first sync: upload local
+      renderHistory();
+    }catch(_){/* offline: localStorage cache remains authoritative */}
+  },
+  _pushServer(v){clearTimeout(this._syncTimer);this._syncTimer=setTimeout(()=>{fetch('/api/chat-history',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({chats:v})}).catch(()=>{})},600)},
+  list(){if(this._cache)return this._cache;try{const v=JSON.parse(localStorage.getItem(this.KEY)||'[]');this._cache=Array.isArray(v)?v:[]}catch(_){this._cache=[]}return this._cache},
+  saveAll(v){const sorted=[...v].sort((a,b)=>(b.pinned-a.pinned)||((b.updatedAt||0)-(a.updatedAt||0))).slice(0,50);this._cache=sorted;try{localStorage.setItem(this.KEY,JSON.stringify(sorted))}catch(_){}this._pushServer(sorted)},
   upsert(c){const a=this.list().filter(x=>x.id!==c.id);a.unshift(c);this.saveAll(a);return a},
   get(id){return this.list().find(x=>x.id===id)||null},
   togglePin(id){const a=this.list().map(x=>x.id===id?{...x,pinned:!x.pinned}:x);this.saveAll(a);return a},
@@ -315,6 +325,6 @@ async function verifyPatch(patchId,btn){
   if(nh)nh.onclick=()=>showTab('chat');
   if(nc)nc.onclick=()=>newChat();
   if(nt)nt.onclick=()=>{showTab('triage');if(!panelTriage?.length)run({quick_action:'ai_triage'},'AI Triage')};
-  renderHistory();syncHero();
+  renderHistory();syncHero();ChatStore.loadFromServer();
 })();
 </script></body></html>
