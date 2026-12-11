@@ -654,3 +654,6 @@ label.field > span.pw-row { display: flex; }
 }
 
 .file-card.menu-open { z-index: 20; }
+
+/* p5f-8: whole file card clickable */
+.file-card { cursor: pointer; }

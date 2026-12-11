@@ -892,7 +892,7 @@
       var menuHtml = menuItems ? '<div class="card-menu" role="menu" hidden>' + menuItems + '</div>' : '';
       var canSelect = !topLevel && (has('files.move') || has('files.delete'));
       var selectHtml = canSelect ? '<label class="file-select"><input type="checkbox" data-select="' + esc(e.path) + '"' + (state.selected.has(e.path) ? ' checked' : '') + ' aria-label="Select ' + esc(e.name) + '"></label>' : '';
-      return '<div class="card file-card' + (state.selected.has(e.path) ? ' selected' : '') + '">' + selectHtml + thumb + menuHtml +
+      return '<div class="card file-card' + (state.selected.has(e.path) ? ' selected' : '') + '" data-card-path="' + esc(e.path) + '" data-card-name="' + esc(e.name) + '" data-card-type="' + esc(e.type) + '">' + selectHtml + thumb + menuHtml +
         '<div class="fname">' + esc(e.name) + '</div>' +
         '<div class="file-card-foot"><div class="fmeta">' + (e.type === 'dir' ? 'Folder' : fmtSize(e.size)) + ' · ' + esc(fmtDate(e.modTime)) + '</div>' + menuBtn + '</div></div>';
     }).join('');
@@ -942,6 +942,16 @@
       });
     });
     updateFileBulkBar();
+
+    grid.querySelectorAll('.file-card').forEach(function (card) {
+      card.addEventListener('click', function (ev) {
+        if (ev.target.closest('button, a, input, label, .card-menu, .file-select')) return;
+        var p = card.dataset.cardPath;
+        if (!p && p !== '') return;
+        if (card.dataset.cardType === 'dir') { $('fileSearch').value = ''; loadFiles(p); }
+        else preview(p, card.dataset.cardName);
+      });
+    });
 
     grid.querySelectorAll('[data-open]').forEach(function (b) {
       b.addEventListener('click', function () { $('fileSearch').value = ''; loadFiles(b.dataset.open); });
