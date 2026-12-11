@@ -1,3 +1,5 @@
 home-server/deploy/*.init text eol=lf
 home-server/deploy/*.cron text eol=lf
 home-server/deploy/*.py text eol=lf
+home-server/deploy/*.init text eol=lf
+home-server/deploy/*.sh text eol=lf

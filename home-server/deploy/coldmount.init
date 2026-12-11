@@ -1,0 +1,7 @@
+#!/sbin/openrc-run
+name="Cold share mount (SMB)"
+description="Mounts //192.168.10.8/ColdFiles at /mnt/cold in background with retries"
+command="/usr/local/bin/cold-mount.sh"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+depend() { need net; after home-server; }

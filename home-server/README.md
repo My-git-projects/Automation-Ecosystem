@@ -159,8 +159,13 @@ copy+verify+delete with relative paths preserved (`photos/x.jpg` →
    # Credentials file (mode 0600, owned by root) — username=/password= lines.
    # NOTE (verified live): the Windows account password is required, a
    # Windows Hello PIN does NOT work for SMB. Alpine's busybox `mount` has
-   # no cifs support, so mount via mount.cifs (not fstab) and persist it
-   # from /etc/rc.local (executable, waits for the LAN peer first):
+   # no cifs support, so mount via mount.cifs (not fstab). Persistence is
+   # a dedicated OpenRC service (deploy/coldmount.init + deploy/cold-mount.sh,
+   # installed to /etc/init.d/coldmount + /usr/local/bin/cold-mount.sh,
+   # `rc-update add coldmount default`): it needs `net`, mounts in the
+   # background with retries, and re-checks every 30s — boot never blocks
+   # on it. (rc.local was tried first and abandoned: the foreground mount
+   # can hang boot when DHCP/network isn't ready yet.)
    modprobe cifs
    /usr/sbin/mount.cifs //<MAIN-PC-LAN-IP>/ColdFiles /mnt/cold -o credentials=/etc/home-server-smb.cred,uid=home-server,gid=home-server,file_mode=0660,dir_mode=0770
    touch /mnt/cold/.probe-ok && rm /mnt/cold/.probe-ok
