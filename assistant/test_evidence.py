@@ -22,16 +22,18 @@ class EvidenceFileEndpointTest(unittest.TestCase):
         from fastapi.testclient import TestClient
         import server
         client = TestClient(server.app)
+        h = {"X-Assistant-Token": server.AUTH_TOKEN}
         for bad in ("assistant/server.py", "../HANDOFF.md", "shared-state/session.json",
                     "test-results/../../secret.png"):
-            r = client.get("/api/evidence/file", params={"path": bad})
+            r = client.get("/api/evidence/file", params={"path": bad}, headers=h)
             self.assertEqual(r.status_code, 404, bad)
 
     def test_missing_image_404(self):
         from fastapi.testclient import TestClient
         import server
         client = TestClient(server.app)
-        r = client.get("/api/evidence/file", params={"path": "test-results/nope/missing.png"})
+        h = {"X-Assistant-Token": server.AUTH_TOKEN}
+        r = client.get("/api/evidence/file", params={"path": "test-results/nope/missing.png"}, headers=h)
         self.assertEqual(r.status_code, 404)
 
 

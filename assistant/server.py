@@ -19,6 +19,11 @@ import uuid
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Optional
 
+import hashlib
+import hmac
+import secrets
+from urllib.parse import urlparse
+
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
@@ -42,6 +47,29 @@ FORBIDDEN_PORTS = {8765, 8766}
 PORT = int(os.environ.get("ASSISTANT_PORT", "8770"))
 while PORT in FORBIDDEN_PORTS:
     PORT += 1
+# --- Per-launch token auth (phase 6.14, bughunter+QA reviewed) ---
+# Token comes from ASSISTANT_TOKEN (launcher-generated) or is minted per-process.
+# ASSISTANT_NO_AUTH=1 is a loud dev/test bypass, refused on non-loopback binds.
+NO_AUTH = os.environ.get("ASSISTANT_NO_AUTH") == "1" and HOST in ("127.0.0.1", "localhost", "::1")
+TOKEN_FROM_ENV = bool(os.environ.get("ASSISTANT_TOKEN"))
+AUTH_TOKEN = os.environ.get("ASSISTANT_TOKEN") or secrets.token_urlsafe(32)
+AUTH_TOKEN_HASH = hashlib.sha256(AUTH_TOKEN.encode()).hexdigest()
+TOKEN_ID = AUTH_TOKEN_HASH[:8]
+
+
+def _token_ok(candidate: str) -> bool:
+    if NO_AUTH:
+        return True
+    if not candidate:
+        return False
+    return hmac.compare_digest(hashlib.sha256(candidate.encode()).hexdigest(), AUTH_TOKEN_HASH)
+
+
+def _token_file() -> Path:
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home())
+    return Path(base) / "AutomationAssistant" / "token.txt"
+
+
 # 4 GB VRAM: default to 4K for lower KV-cache pressure; allow an 8K override.
 NUM_CTX = max(2048, min(8192, int(os.environ.get("ASSISTANT_NUM_CTX", "4096"))))
 # qwen3 "thinking": off by default (faster, no raw reasoning in the reply). ASSISTANT_THINK=1 turns it on;
@@ -99,14 +127,51 @@ QUICK_ACTIONS: Dict[str, Dict[str, Any]] = {
 
 app = FastAPI(title="Automation-Ecosystem Assistant", docs_url=None, redoc_url=None)
 LOGGER = logging.getLogger("automation_assistant")
+
+
+@app.middleware("http")
+async def _auth_middleware(request: Request, call_next):
+    # Host allowlist (DNS-rebinding defense-in-depth, applies to every route).
+    host_hdr = (request.headers.get("host") or "").rsplit("@", 1)[-1]
+    hostname = urlparse(f"//{host_hdr}").hostname or ""
+    if hostname not in ("127.0.0.1", "localhost", "::1", "testserver"):
+        return JSONResponse({"detail": "Invalid host."}, status_code=421)
+    path = request.url.path
+    if path == "/" and request.method == "GET":
+        return await call_next(request)
+    if path == "/api/health" and request.method == "GET":
+        if _token_ok(request.headers.get("x-assistant-token") or ""):
+            return await call_next(request)
+        return JSONResponse({"ok": True, "token_id": TOKEN_ID})
+    if not _token_ok(request.headers.get("x-assistant-token") or ""):
+        return JSONResponse({"detail": "Unauthorized: open the assistant via launch-assistant.bat."},
+                            status_code=401)
+    return await call_next(request)
 FILES: Dict[str, Dict[str, Any]] = {}  # file_id -> {id, name, kind, size_bytes, text, notes}
 
 
 @app.on_event("startup")
 async def warm_voice_model() -> None:
     """Warm STT off the event loop so model loading does not delay server startup."""
+    if NO_AUTH:
+        print("[auth] ASSISTANT_NO_AUTH=1: token auth DISABLED (dev/test only).", flush=True)
+    else:
+        try:
+            tf = _token_file()
+            tf.parent.mkdir(parents=True, exist_ok=True)
+            tf.write_text(AUTH_TOKEN, encoding="utf-8")
+        except Exception:
+            pass  # token file is a launcher-reuse convenience, never fatal
     if voice._has_module("faster_whisper"):
         asyncio.create_task(asyncio.to_thread(voice.initialize_whisper))
+
+
+@app.on_event("shutdown")
+async def _remove_token_file() -> None:
+    try:
+        _token_file().unlink(missing_ok=True)
+    except Exception:
+        pass
 
 
 class Msg(BaseModel):
@@ -710,7 +775,7 @@ async def healer_rollback(req: RollbackRequest, request: Request) -> Dict[str, A
     # fetch POSTs; cross-site simple requests carry a foreign Origin -> refuse.
     origin = request.headers.get("origin") or request.headers.get("referer") or ""
     host = request.headers.get("host") or ""
-    if not origin or host not in origin:
+    if not origin or (urlparse(origin).netloc or "") != host:
         return {"ok": False, "error": "Rollback refused: request did not originate from the assistant UI."}
     if not req.confirmed:
         return {"ok": False, "confirmation_required": True,
@@ -729,7 +794,7 @@ async def healer_verify(req: VerifyRequest, request: Request) -> Dict[str, Any]:
     """Re-run the single patched spec (p6.12). Same-origin + confirmation gated."""
     origin = request.headers.get("origin") or request.headers.get("referer") or ""
     host = request.headers.get("host") or ""
-    if not origin or host not in origin:
+    if not origin or (urlparse(origin).netloc or "") != host:
         return {"ok": False, "error": "Verify refused: request did not originate from the assistant UI."}
     if not req.confirmed:
         return {"ok": False, "confirmation_required": True,
@@ -846,8 +911,14 @@ async def control_wake_word(req: WakeRequest) -> Dict[str, Any]:
 
 @app.websocket("/ws/voice")
 async def voice_status_socket(websocket: WebSocket) -> None:
+    # Browser WS cannot set headers; the UI passes the token as the subprotocol.
+    protos = [p.strip() for p in (websocket.headers.get("sec-websocket-protocol") or "").split(",")]
+    candidate = next((p for p in protos if _token_ok(p)), "")
+    if not NO_AUTH and not candidate:
+        await websocket.close(code=4401)
+        return
     try:
-        await websocket.accept()
+        await websocket.accept(subprotocol=candidate or None)
         last_payload = None
         while True:
             payload = {"type": "voice_status", "voice": voice.status(), "wake_listener": voice_listener.listener.snapshot()}
@@ -864,10 +935,10 @@ async def voice_status_socket(websocket: WebSocket) -> None:
 
 
 if __name__ == "__main__":
-    if HOST not in ("127.0.0.1", "localhost", "::1") and os.environ.get("ASSISTANT_ALLOW_LAN") != "1":
+    if HOST not in ("127.0.0.1", "localhost", "::1") and not (os.environ.get("ASSISTANT_ALLOW_LAN") == "1" and TOKEN_FROM_ENV and not NO_AUTH):
         raise SystemExit(
-            f"Refusing to bind ASSISTANT_HOST={HOST!r}: the assistant has no auth and mutates files. "
-            "Use 127.0.0.1 (default) or set ASSISTANT_ALLOW_LAN=1 to override consciously.")
+            f"Refusing to bind ASSISTANT_HOST={HOST!r}: LAN binds require ASSISTANT_ALLOW_LAN=1 AND an explicit ASSISTANT_TOKEN. "
+            "Use 127.0.0.1 (default). Note: token transits LAN in cleartext HTTP - trusted networks only.")
     import uvicorn
 
     uvicorn.run(app, host=HOST, port=PORT, log_level="info")

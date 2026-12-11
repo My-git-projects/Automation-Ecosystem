@@ -1,5 +1,5 @@
 @echo off
-setlocal
+setlocal EnableDelayedExpansion
 REM Automation-Ecosystem AI assistant launcher (phase 6.9).
 REM Ports 8765 and 8766 are NEVER used. Scans 8770..8819 for a healthy
 REM assistant instance or the first free port, then opens the browser.
@@ -20,8 +20,10 @@ for /L %%P in (%BASE_PORT%,1,8819) do (
     if not "%%P"=="8765" if not "%%P"=="8766" (
         curl.exe --silent --fail --max-time 1 "http://127.0.0.1:%%P/api/health" 2>nul | findstr /C:""ok"": true" >nul 2>nul
         if not errorlevel 1 (
+            set "SAVED_TOKEN="
+            if exist "%LOCALAPPDATA%\AutomationAssistant	oken.txt" set /p SAVED_TOKEN=<"%LOCALAPPDATA%\AutomationAssistant	oken.txt"
             echo Assistant is already running at http://127.0.0.1:%%P/
-            start "" "http://127.0.0.1:%%P/"
+            start "" "http://127.0.0.1:%%P/#t=!SAVED_TOKEN!"
             popd
             exit /b 0
         )
@@ -63,6 +65,7 @@ if errorlevel 1 (
 )
 
 :start_assistant
+for /f "delims=" %%T in ('powershell -NoProfile -Command "[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLower()"') do set "ASSISTANT_TOKEN=%%T"
 echo Starting Automation-Ecosystem Assistant at %ASSISTANT_URL% ...
 start "Automation-Ecosystem Assistant Server" /min "%PYTHON%" server.py
 call :wait_for_url "%ASSISTANT_URL%/api/health" 60
@@ -72,7 +75,7 @@ if errorlevel 1 (
 )
 
 echo Assistant is ready at %ASSISTANT_URL%/
-start "" "%ASSISTANT_URL%/"
+start "" "%ASSISTANT_URL%/#t=%ASSISTANT_TOKEN%"
 popd
 exit /b 0
 

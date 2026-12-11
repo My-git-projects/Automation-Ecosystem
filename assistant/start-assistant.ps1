@@ -65,8 +65,9 @@ function Test-PortFree([int]$Port) {
 # Reuse an already-running healthy assistant on a candidate port.
 foreach ($candidate in $candidates) {
     if (Test-AssistantHealth $candidate) {
-        $url = "http://127.0.0.1:$candidate"
-        Write-Host "Assistant is already running at $url. Opening it in your browser."
+        $saved = Get-SavedAssistantToken
+        $url = "http://127.0.0.1:$candidate" + $(if ($saved) { "#t=$saved" } else { '' })
+        Write-Host "Assistant is already running at http://127.0.0.1:$candidate. Opening it in your browser."
         if (-not $NoBrowser) { Start-Process $url }
         return
     }
@@ -79,6 +80,8 @@ $url = "http://127.0.0.1:$port"
 
 Write-Host "Starting Automation-Ecosystem Assistant on $url (ports 8765/8766 never used)…"
 $env:ASSISTANT_PORT = "$port"
+$env:ASSISTANT_TOKEN = New-AssistantToken
+$url = "$url/#t=$env:ASSISTANT_TOKEN"
 $server = Start-Process -FilePath $python -ArgumentList 'server.py' -WorkingDirectory $assistantDir -PassThru -NoNewWindow
 try {
     $deadline = (Get-Date).AddSeconds(60)
