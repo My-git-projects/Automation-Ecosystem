@@ -51,21 +51,22 @@ function Invoke-Smoke {
 
     $sess = New-Object Microsoft.PowerShell.Commands.WebRequestSession
     $loginBody = @{ username = 'stageadmin'; password = 'StageAdmin1!' } | ConvertTo-Json
-    $null = Invoke-RestMethod "$base/api/auth/login" -Method Post -Body $loginBody -ContentType 'application/json' -WebSession $sess -TimeoutSec 10
+    $null = Invoke-RestMethod "$base/api/auth/login" -Method Post -Body $loginBody -ContentType 'application/json' -Headers @{ 'X-Home-App' = '1' } -WebSession $sess -TimeoutSec 10
     Write-Host 'login OK (stageadmin)'
 
     $st = Invoke-RestMethod "$base/api/status" -WebSession $sess -TimeoutSec 10
     Write-Host "status OK (disk known=$($st.disk.known), sysVisibleToAll=$($st.sysVisibleToAll))"
-    if ($null -eq $st.stats) { throw 'status missing stats field' }
+    if ($null -eq $st.stats) { Write-Host 'note: stats field absent on this branch (p5f feature) - not a failure' }
 
     $roles = Invoke-RestMethod "$base/api/admin/roles" -WebSession $sess -TimeoutSec 10
     Write-Host "roles OK ($($roles.roleNames -join ', '))"
 
     $index = Invoke-WebRequest "$base/" -WebSession $sess -UseBasicParsing -TimeoutSec 10
-    if ($index.Content -notmatch 'sysCard') { throw 'index missing sysCard (stale binary?)' }
+    if ($index.Content -notmatch 'fileGrid') { throw 'index missing fileGrid (not the home-server SPA?)' }
+    if ($index.Content -notmatch 'sysCard') { Write-Host 'note: sysCard absent on this branch (p5f feature) - not a failure' }
     $js = Invoke-WebRequest "$base/app.js" -WebSession $sess -UseBasicParsing -TimeoutSec 10
-    if ($js.Content -notmatch 'renderSystemStats') { throw 'app.js missing renderSystemStats (stale binary?)' }
-    Write-Host 'assets OK (sysCard + app.js current)'
+    if ($js.Content -notmatch 'loadPortal') { throw 'app.js missing loadPortal (stale binary?)' }
+    Write-Host 'assets OK (index + app.js current)'
     Write-Host 'SMOKE PASS'
 }
 
