@@ -16,12 +16,13 @@ if not exist "%PYTHON%" (
 )
 
 REM --- reuse a healthy assistant on a candidate port ---
+set "SAVED_TOKEN="
+if exist "%LOCALAPPDATA%\AutomationAssistant\token.txt" set /p SAVED_TOKEN=<"%LOCALAPPDATA%\AutomationAssistant\token.txt"
 for /L %%P in (%BASE_PORT%,1,8819) do (
     if not "%%P"=="8765" if not "%%P"=="8766" (
         curl.exe --silent --fail --max-time 1 "http://127.0.0.1:%%P/api/health" 2>nul | findstr /C:""ok"": true" >nul 2>nul
         if not errorlevel 1 (
-            set "SAVED_TOKEN="
-            if exist "%LOCALAPPDATA%\AutomationAssistant	oken.txt" set /p SAVED_TOKEN=<"%LOCALAPPDATA%\AutomationAssistant	oken.txt"
+            if not defined SAVED_TOKEN echo Warning: no saved token found - the opened page may show locked. Restart the assistant server to refresh it.
             echo Assistant is already running at http://127.0.0.1:%%P/
             start "" "http://127.0.0.1:%%P/#t=!SAVED_TOKEN!"
             popd
@@ -68,7 +69,11 @@ if errorlevel 1 (
 )
 
 :start_assistant
-for /f "delims=" %%T in ('powershell -NoProfile -Command "[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLower()"') do set "ASSISTANT_TOKEN=%%T"
+for /f "delims=" %%T in ('powershell -NoProfile -Command "$r=[Security.Cryptography.RandomNumberGenerator]::Create(); $b=New-Object byte[] 32; $r.GetBytes($b); [BitConverter]::ToString($b).Replace('-','').ToLower()"') do set "ASSISTANT_TOKEN=%%T"
+if not defined ASSISTANT_TOKEN (
+    echo ERROR: could not generate the assistant session token. The browser would open locked.
+    goto fail
+)
 echo Starting Automation-Ecosystem Assistant at %ASSISTANT_URL% ...
 start "Automation-Ecosystem Assistant Server" /min "%PYTHON%" server.py
 call :wait_for_url "%ASSISTANT_URL%/api/health" 60

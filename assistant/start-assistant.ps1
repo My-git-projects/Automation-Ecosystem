@@ -20,6 +20,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+function New-AssistantToken { $rng = [Security.Cryptography.RandomNumberGenerator]::Create(); $bytes = New-Object byte[] 32; $rng.GetBytes($bytes); return [BitConverter]::ToString($bytes).Replace('-', '').ToLower() }
+function Get-SavedAssistantToken { $f = Join-Path $env:LOCALAPPDATA 'AutomationAssistant\token.txt'; if (Test-Path -LiteralPath $f) { return (Get-Content -LiteralPath $f -Raw).Trim() } return '' }
 $assistantDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $python = Join-Path $assistantDir '.venv\Scripts\python.exe'
 $requirements = Join-Path $assistantDir 'requirements.txt'
@@ -93,7 +95,7 @@ try {
     }
     if (-not $ready) { throw "Assistant did not become ready at $url within 60 seconds." }
     if (-not $NoBrowser) { Start-Process $url }
-    Write-Host "Assistant is open at $url. Keep this window open; press Ctrl+C here to stop it."
+    Write-Host "Assistant is open at http://127.0.0.1:$port (tokenized link opened in browser). Keep this window open; press Ctrl+C here to stop it."
     while (-not $server.HasExited) { Start-Sleep -Seconds 1 }
 } finally {
     if ($server -and -not $server.HasExited) {
