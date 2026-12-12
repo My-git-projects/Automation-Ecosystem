@@ -8,3 +8,4 @@
 home-server
 home-server-linux-386
 *.exe
+/staging/

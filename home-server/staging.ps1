@@ -1,0 +1,174 @@
+<# Staging environment for the Home Server — runs on THIS machine (main PC),
+   fully isolated from the live Centrino install (own data/storage dirs,
+   port 8081). Build + smoke-test here first, then deploy to live.
+
+   Usage:
+     .\staging.ps1            # build windows binary, seed users, start staging
+     .\staging.ps1 -Stop      # stop staging
+     .\staging.ps1 -Status    # show staging status (health + pid)
+     .\staging.ps1 -Smoke     # run smoke checks against the running staging
+
+   Staging URL: http://127.0.0.1:8081  (also http://192.168.10.8:8081 on LAN)
+   Staging logins (local only): stageadmin / StageAdmin1!  (admin)
+                                 stageowner  / StageOwner1!   (owner)
+                                 stagefamily / StageFamily1!  (family)
+#>
+param(
+    [switch]$Stop,
+    [switch]$Status,
+    [switch]$Smoke,
+    [switch]$NoBuild
+)
+
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$stageDir = Join-Path $root 'staging'
+$dataDir = Join-Path $stageDir 'data'
+$storageDir = Join-Path $stageDir 'storage'
+$pidFile = Join-Path $stageDir 'staging.pid'
+$logFile = Join-Path $stageDir 'staging.log'
+$port = 8081
+$base = "http://127.0.0.1:$port"
+
+$goCmd = Get-Command go -ErrorAction SilentlyContinue
+$go = if ($goCmd) { $goCmd.Source } else { 'C:\Program Files\Go\bin\go.exe' }
+if (-not (Test-Path $go)) { throw "Go toolchain not found at $go" }
+$exe = Join-Path $root 'dist\home-server-windows-amd64.exe'
+
+function Get-StagingPid {
+    if (Test-Path $pidFile) {
+        $p = (Get-Content $pidFile -Raw).Trim()
+        if ($p -match '^\d+$') { return [int]$p }
+    }
+    return $null
+}
+
+function Invoke-Smoke {
+    Write-Host "== smoke: $base =="
+    $h = Invoke-RestMethod "$base/api/health" -TimeoutSec 5
+    if (-not $h.ok) { throw 'health check failed' }
+    Write-Host "health OK (version $($h.version))"
+
+    $sess = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+    $loginBody = @{ username = 'stageadmin'; password = 'StageAdmin1!' } | ConvertTo-Json
+    $null = Invoke-RestMethod "$base/api/auth/login" -Method Post -Body $loginBody -ContentType 'application/json' -WebSession $sess -TimeoutSec 10
+    Write-Host 'login OK (stageadmin)'
+
+    $st = Invoke-RestMethod "$base/api/status" -WebSession $sess -TimeoutSec 10
+    Write-Host "status OK (disk known=$($st.disk.known), sysVisibleToAll=$($st.sysVisibleToAll))"
+    if ($null -eq $st.stats) { throw 'status missing stats field' }
+
+    $roles = Invoke-RestMethod "$base/api/admin/roles" -WebSession $sess -TimeoutSec 10
+    Write-Host "roles OK ($($roles.roleNames -join ', '))"
+
+    $index = Invoke-WebRequest "$base/" -WebSession $sess -UseBasicParsing -TimeoutSec 10
+    if ($index.Content -notmatch 'sysCard') { throw 'index missing sysCard (stale binary?)' }
+    $js = Invoke-WebRequest "$base/app.js" -WebSession $sess -UseBasicParsing -TimeoutSec 10
+    if ($js.Content -notmatch 'renderSystemStats') { throw 'app.js missing renderSystemStats (stale binary?)' }
+    Write-Host 'assets OK (sysCard + app.js current)'
+    Write-Host 'SMOKE PASS'
+}
+
+if ($Status) {
+    $stagePid = Get-StagingPid
+    if ($stagePid -and (Get-Process -Id $stagePid -ErrorAction SilentlyContinue)) {
+        Write-Host "staging RUNNING pid=$stagePid url=$base"
+        try { Invoke-RestMethod "$base/api/health" -TimeoutSec 3 | Out-Null; Write-Host 'health OK' }
+        catch { Write-Host "health FAILED: $($_.Exception.Message)" }
+    } else {
+        Write-Host 'staging NOT running'
+    }
+    exit 0
+}
+
+if ($Stop) {
+    $stagePid = Get-StagingPid
+    if ($stagePid -and (Get-Process -Id $stagePid -ErrorAction SilentlyContinue)) {
+        Stop-Process -Id $stagePid -Force
+        Write-Host "staging stopped (pid $stagePid)"
+    } else {
+        Write-Host 'staging not running'
+    }
+    Remove-Item $pidFile -ErrorAction SilentlyContinue
+    exit 0
+}
+
+# --- build (skipped with -NoBuild for fast shortcut launches) ---
+if ($NoBuild -and (Test-Path $exe)) {
+    Write-Host '== -NoBuild: skipping vet/test/build, reusing existing binary =='
+} else {
+Push-Location $root
+try {
+    Write-Host '== go vet + test =='
+    & $go vet ./...
+    & $go test ./...
+    Write-Host '== build windows/amd64 (staging binary) =='
+    $env:CGO_ENABLED = '0'; $env:GOOS = 'windows'; $env:GOARCH = 'amd64'
+    New-Item -ItemType Directory -Force -Path (Join-Path $root 'dist') | Out-Null
+    & $go build -trimpath -ldflags '-s -w' -o $exe .
+    if ($LASTEXITCODE -ne 0) { throw 'staging build failed' }
+}
+finally {
+    Pop-Location
+    Remove-Item Env:GOOS, Env:GOARCH -ErrorAction SilentlyContinue
+}
+}
+
+# --- stop any previous staging instance ---
+$oldPid = Get-StagingPid
+if ($oldPid -and (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) {
+    Stop-Process -Id $oldPid -Force
+    Start-Sleep -Milliseconds 500
+    Write-Host "stopped previous staging (pid $oldPid)"
+}
+
+# --- isolated dirs + env ---
+New-Item -ItemType Directory -Force -Path $dataDir, $storageDir | Out-Null
+$env:HOME_ADDR = "127.0.0.1:$port"
+$env:HOME_DATA_DIR = $dataDir
+$env:HOME_STORAGE_DIR = $storageDir
+
+# --- seed staging users (idempotent-ish: skip if users.json already has them) ---
+$usersFile = Join-Path $dataDir 'auth\users.json'
+$seed = @(
+    @{ name = 'stageadmin';  role = 'admin';  pw = 'StageAdmin1!' },
+    @{ name = 'stageowner';  role = 'owner';  pw = 'StageOwner1!' },
+    @{ name = 'stagefamily'; role = 'family'; pw = 'StageFamily1!' }
+)
+foreach ($u in $seed) {
+    $exists = $false
+    if (Test-Path $usersFile) {
+        try { $exists = ((Get-Content $usersFile -Raw) -match "`"username`":\s*`"$($u.name)`"") } catch { $exists = $false }
+    }
+    if (-not $exists) {
+        $env:HOME_USER_PASSWORD = $u.pw
+        & $exe create-user $u.name --role $u.role
+        Write-Host "seeded $($u.name) ($($u.role))"
+    }
+}
+Remove-Item Env:HOME_USER_PASSWORD -ErrorAction SilentlyContinue
+
+# --- start staging (detached, logs to staging.log) ---
+$errLogFile = Join-Path $stageDir 'staging.err.log'
+$proc = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden `
+    -RedirectStandardOutput $logFile -RedirectStandardError $errLogFile
+Set-Content -Path $pidFile -Value $proc.Id
+Write-Host "staging starting pid=$($proc.Id) url=$base"
+Start-Sleep -Seconds 2
+try {
+    Invoke-RestMethod "$base/api/health" -TimeoutSec 5 | Out-Null
+    Write-Host 'staging health OK'
+} catch {
+    Write-Host "staging log tail:"
+    if (Test-Path $logFile) { Get-Content $logFile -Tail 20 }
+    throw "staging did not come up: $($_.Exception.Message)"
+}
+
+if ($Smoke) { Invoke-Smoke }
+
+Write-Host ''
+Write-Host "STAGING LIVE: $base"
+Write-Host '  admin:  stageadmin / StageAdmin1!'
+Write-Host '  owner:  stageowner / StageOwner1!'
+Write-Host '  family: stagefamily / StageFamily1!'
+Write-Host 'Stop with: .\staging.ps1 -Stop   |   Rebuild+restart: .\staging.ps1'
