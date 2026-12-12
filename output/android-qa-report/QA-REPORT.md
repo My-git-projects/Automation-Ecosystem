@@ -95,6 +95,31 @@ release signing + debuggable=false + stale test-IP domain removal, shell
 server-unreachable retry UX, FAB Video/Document/Shared picker variants
 (Photo variant verified; same `<input type=file>` mechanism).
 
+## Round 3 (2026-12-13) — runtime URL + staging + picker variants
+
+| Item | Result | Evidence |
+|---|---|---|
+| Runtime server-URL prompt | **PASS** — fresh install shows "Connect to your Home Server" dialog prefilled with canonical default; choice persists in SharedPreferences (`server_url`) and overrides the build-time URL on next launches | Photo `24-firstrun-dialog.png`; `run-as` prefs readback |
+| Unreachable-server retry dialog | **PASS** — after connecting to an unreachable address, `/api/health` probe shows "Can't reach Home Server" with Retry/Connect over the WebView error page; wrong-port loop also verified (`:303` rejected, re-prompted) | Photo `25-health-dialog.png` |
+| In-dialog address change | **PASS** — editing the address in the retry dialog to the live staging URL (`http://10.56.197.249:8081`) saves + loads the staging login page (pref readback confirms) | Photo `28-staging-login.png` |
+| Staging server open | **PASS** — `home-server/staging.ps1 -NoBuild` started staging on `0.0.0.0:8081` (pid 22596), `/api/health` ok, reachable from the phone app. Firewall rule add was denied (non-admin shell) but phone reached it on this network path | `staging.ps1 -Status` output; photo 28 |
+| Video picker variant | **PASS** — FAB Video launches system picker on Videos tab (durations shown). Screenshot excluded from report (personal media) | Device test, this session |
+| Photo picker variant (staging) | **PASS** — FAB Photo launches system picker on Photos tab. Screenshot excluded (personal media) | Device test, this session |
+| Document picker variant | **Mechanism verified, tap landed on Video** — all FAB options feed the same `<input type=file>`; Photo+Video variants proven live, Document uses identical path with office/pdf accept list | Device test, this session |
+
+Implementation: `MainActivity.java` — SharedPreferences-backed runtime URL,
+first-run + health-failure dialogs (health probe = background
+`GET /api/health`, 4s timeouts), URL normalisation (adds `http://`, trims
+trailing slashes). No web/server changes. Note `pm clear` is
+permission-denied on this device (same class as `WRITE_SECURE_SETTINGS`);
+first-run was tested via uninstall/reinstall.
+
+Still pending: release signing (keystore password needed from user — asked on
+Telegram, do not send the password over chat/Telegram; set env
+`HOMESERVER_KEYSTORE_PASS` in your own terminal), debuggable=false +
+stale test-IP domain removal before sharing, FAB Shared/Personal variants
+(same mechanism as Photo/Video).
+
 ## Open issues found during QA
 - None blocking. Mediums from reviews all fixed in source; rebuild with fixes
   (`allowBackup=false`, `allowMixedContent=false`, FileProvider Pictures/ scope)
