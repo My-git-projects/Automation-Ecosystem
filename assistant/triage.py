@@ -399,6 +399,33 @@ def propose_healing_patch(relpath: str, issue: str) -> Dict[str, Any]:
     return {"ok": False, "error": "Unparseable proposal from model."}
 
 
+ENV_PATH = ROOT / "shared-state" / "assistant-env.json"
+ENVS = ("staging", "production")
+
+
+def current_env() -> str:
+    try:
+        v = json.loads(ENV_PATH.read_text(encoding="utf-8")).get("env")
+        return v if v in ENVS else "staging"
+    except Exception:
+        return "staging"
+
+
+def set_env(env: str) -> Dict[str, Any]:
+    if env not in ENVS:
+        return {"ok": False, "error": f"Invalid env '{env}'. Allowed: {', '.join(ENVS)}."}
+    ENV_PATH.parent.mkdir(parents=True, exist_ok=True)
+    ENV_PATH.write_text(json.dumps({"env": env}), encoding="utf-8")
+    return {"ok": True, "env": env}
+
+
+def _production_lock() -> Optional[Dict[str, Any]]:
+    """Production (Live) locks healing mutations; reads/triage stay available."""
+    if current_env() == "production":
+        return {"ok": False, "error": "Production (Live) env: healing actions are locked. Switch to Staging to apply, verify, or roll back patches."}
+    return None
+
+
 HEALER_DIR = ROOT / "shared-state" / "healer"
 HEALER_HISTORY = ROOT / "shared-state" / "healer-history.json"
 
@@ -449,6 +476,9 @@ def rollback_patch(patch_id: str) -> Dict[str, Any]:
     """
     import hashlib as _hashlib
     import subprocess as _sp
+    locked = _production_lock()
+    if locked:
+        return locked
     if not PATCH_ID_RE.match(patch_id or ""):
         return {"ok": False, "error": "Invalid patch id."}
     with _ROLLBACK_LOCK:
@@ -501,6 +531,9 @@ def verify_patch(patch_id: str, timeout: int = 300) -> Dict[str, Any]:
     """
     import os as _os
     import time as _time
+    locked = _production_lock()
+    if locked:
+        return locked
     if not PATCH_ID_RE.match(patch_id or ""):
         return {"ok": False, "error": "Invalid patch id."}
     if not HEALER_HISTORY.exists():
@@ -546,6 +579,9 @@ def verify_patch(patch_id: str, timeout: int = 300) -> Dict[str, Any]:
 
 def apply_healing_patch(relpath: str, old: str, new: str, permitted: bool = False) -> Dict[str, Any]:
     """Mutating: applies ONLY with permitted=True (set after the user prompt)."""
+    locked = _production_lock()
+    if locked:
+        return locked
     if not permitted:
         return {"ok": False, "confirmation_required": True,
                 "error": "Healing patch requires explicit user permission first."}

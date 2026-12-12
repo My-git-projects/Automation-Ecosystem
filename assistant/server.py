@@ -753,6 +753,27 @@ class RollbackRequest(BaseModel):
     confirmed: bool = False
 
 
+ENV_PATH = Path(__file__).resolve().parent.parent / "shared-state" / "assistant-env.json"
+
+
+@app.get("/api/env")
+async def get_env() -> Dict[str, Any]:
+    import triage as _triage
+    _triage.ENV_PATH = ENV_PATH
+    return {"ok": True, "env": _triage.current_env(), "allowed": list(_triage.ENVS)}
+
+
+@app.put("/api/env")
+async def put_env(req: Request) -> Dict[str, Any]:
+    import triage as _triage
+    _triage.ENV_PATH = ENV_PATH
+    try:
+        env = (await req.json()).get("env")
+    except Exception:
+        return {"ok": False, "error": "Invalid JSON."}
+    return _triage.set_env(str(env or ""))
+
+
 CHAT_HISTORY_PATH = Path(__file__).resolve().parent.parent / "shared-state" / "chat-history.json"
 CHAT_HISTORY_MAX_CHATS = 50
 CHAT_HISTORY_MAX_BYTES = 2 * 1024 * 1024
