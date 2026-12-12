@@ -79,6 +79,22 @@ Recommend the Appium spec use `setValue` (which bypasses keyboard autocapitalise
    (depends on item 2).
 9. **Commit** — scaffold + HANDOFF + this report; awaiting user Telegram approval.
 
+## Round 2 (2026-12-13) — pending items closed
+
+| Item | Result | Evidence |
+|---|---|---|
+| Upload picker flow | **PASS** — FAB menu (Upload here/Photo/Video/Document/Shared/Personal) opens; Photo launches system picker; selected test `qa.png` uploaded into Videos (226 KB, thumbnail) | Photos `12-fab-menu.png`, `13-photo-picker.png`, `15-upload-result.png` |
+| Cross-platform verify | **PASS** — server API `GET /api/files?path=videos` returns `videos/qa.png` (231858 bytes) | API response this session |
+| Day theme | **PASS** — theme toggle renders light theme correctly on device | Photo `14-day-theme.png` |
+| Reduced motion | **PASS** — adb `settings put` blocked (`WRITE_SECURE_SETTINGS` denied on this device, same as agent finding #3); verified via CDP `Emulation.setEmulatedMedia`: media matches, all animations `none/0s`, animated-element count 0 | CDP probe output this session |
+| File preview | **PASS** — thumbnail tap opens preview modal with Download/Close | Photo `17-file-preview.png` |
+| Download bridge | **IMPLEMENTED + PASS** — before: blob/anchor download silently did nothing (no file saved). Added native `DownloadListener` in `MainActivity.java` (DownloadManager + WebView cookies → `Download/HomeServer/`). Verified byte-exact: `qa.png` 231858 bytes downloaded; filename corrected from `content.png` by parsing `path=` query param | `/sdcard/Download/HomeServer/qa.png` on device; logcat cookieLen=160 during dev (log line removed in final build) |
+
+Still pending after Round 2: runtime-configurable server URL (build-time only),
+release signing + debuggable=false + stale test-IP domain removal, shell
+server-unreachable retry UX, FAB Video/Document/Shared picker variants
+(Photo variant verified; same `<input type=file>` mechanism).
+
 ## Open issues found during QA
 - None blocking. Mediums from reviews all fixed in source; rebuild with fixes
   (`allowBackup=false`, `allowMixedContent=false`, FileProvider Pictures/ scope)
