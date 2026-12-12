@@ -437,7 +437,9 @@ async def _stream_ollama(
         # num_predict cap (p6.17): this Ollama+qwen3 build leaks reasoning into
         # content; uncapped generation took 180-200s for one-line answers.
         # 1024 bounds the worst case while leaving room for reasoning + answer.
-        "options": {"num_ctx": NUM_CTX, "temperature": 0.3, "num_predict": 1024},
+        # num_gpu=999 (p6.26 measured): forces full GPU offload on the 4 GB GTX
+        # 1650 Ti — baseline was a 38%CPU/62%GPU split at 13 tok/s; full GPU = 47 tok/s.
+        "options": {"num_ctx": NUM_CTX, "temperature": 0.3, "num_predict": 1024, "num_gpu": 999},
     }
     if think is not None:
         payload["think"] = think  # qwen3: false skips the thinking phase (faster, no reasoning dump)

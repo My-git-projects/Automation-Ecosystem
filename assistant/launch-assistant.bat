@@ -56,7 +56,10 @@ if not defined OLLAMA_EXE (
     goto fail
 )
 
-echo Starting local Ollama server...
+echo Starting local Ollama server (p6.26 GPU tuning: flash-attention, 1 loaded model)...
+set "OLLAMA_FLASH_ATTENTION=1"
+set "OLLAMA_MAX_LOADED_MODELS=1"
+set "OLLAMA_KEEP_ALIVE=10m"
 start "Ollama Local Server" /min "%OLLAMA_EXE%" serve
 call :wait_for_url "%OLLAMA_API%" 60
 if errorlevel 1 (

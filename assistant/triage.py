@@ -237,7 +237,7 @@ def classify(bundle: Dict[str, Any]) -> Dict[str, Any]:
             # think=False: qwen-debug otherwise spends unbounded time in
             # reasoning and blows the timeout (verified live in phase 6.3).
             json={"model": MODEL, "stream": False, "think": False,
-                  "options": {"num_predict": 768},
+                  "options": {"num_predict": 768, "num_gpu": 999},
                   "messages": [{"role": "user", "content": _PROMPT + json.dumps(bundle)}]},
             timeout=180,
         )
@@ -380,7 +380,7 @@ def propose_healing_patch(relpath: str, issue: str) -> Dict[str, Any]:
     try:
         resp = httpx.post(
             f"{OLLAMA_URL}/api/chat",
-            json={"model": HEAL_MODEL, "stream": False,
+            json={"model": HEAL_MODEL, "stream": False, "options": {"num_predict": 1024, "num_gpu": 999},
                   "messages": [{"role": "user", "content":
                                 "Propose a minimal test-code fix. Reply ONLY with JSON "
                                 "{\"old\":\"<exact existing snippet>\",\"new\":\"<replacement>\","
