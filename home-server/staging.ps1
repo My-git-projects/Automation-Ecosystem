@@ -125,7 +125,7 @@ if ($oldPid -and (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) {
 
 # --- isolated dirs + env ---
 New-Item -ItemType Directory -Force -Path $dataDir, $storageDir | Out-Null
-$env:HOME_ADDR = "127.0.0.1:$port"
+$env:HOME_ADDR = "0.0.0.0:$port"   # LAN-accessible (phone/tablet can reach http://192.168.10.8:8081)
 $env:HOME_DATA_DIR = $dataDir
 $env:HOME_STORAGE_DIR = $storageDir
 
@@ -148,6 +148,16 @@ foreach ($u in $seed) {
     }
 }
 Remove-Item Env:HOME_USER_PASSWORD -ErrorAction SilentlyContinue
+
+# --- allow LAN access through Windows Firewall (best-effort; needs admin once) ---
+try {
+    if (-not (Get-NetFirewallRule -DisplayName 'Home Server Staging 8081' -ErrorAction SilentlyContinue)) {
+        New-NetFirewallRule -DisplayName 'Home Server Staging 8081' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port -Profile Private -ErrorAction Stop | Out-Null
+        Write-Host "firewall: incoming TCP $port allowed on Private networks (phones/tablets can connect)"
+    }
+} catch {
+    Write-Host "firewall: could not add rule automatically ($($_.Exception.Message)) - allow port $port inbound manually if phones cannot connect"
+}
 
 # --- start staging (detached, logs to staging.log) ---
 $errLogFile = Join-Path $stageDir 'staging.err.log'
