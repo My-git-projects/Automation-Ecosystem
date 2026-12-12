@@ -52,7 +52,8 @@ body[data-view="triage"] .sidebar section:not(.hist-sec),body[data-view="triage"
 body[data-view="triage"] #nav-newchat,body[data-view="triage"] #nav-triage{display:none!important}
 body[data-view="triage"] #nav-home-triage{display:flex!important}
 body[data-view="chat"] #nav-home-triage,body[data-view="home"] #nav-home-triage{display:none!important}
-body[data-view="triage"] .voice-sys,body[data-view="chat"] .voice-sys{display:none!important}
+body[data-view="triage"] .voice-sys{display:none!important}
+body[data-view="chat"] .scope-sec{display:none!important}
 .hist{gap:2px}
 .hist-row{padding:5px 8px;font-size:11.5px;gap:5px}
 .hist-row .t{font-size:11.5px}
@@ -96,8 +97,8 @@ button{border-radius:10px}
  <nav><button class="navbtn primary" id="nav-newchat" type="button">+ New Chat</button><button class="navbtn" id="nav-home-triage" type="button" hidden>⌂ Home</button><button class="navbtn" id="nav-triage" type="button" aria-pressed="false">&#10022; AI Triage<span class="sp"></span><span class="dot" title="Triage workspace"></span></button></nav>
  <section class="chrome-hide"><p class="label">Context &middot; <span id="ctx-run-label">No run open</span></p><div id="ctx-mini" class="muted">Open a run from Automation Ecosystem, or run AI Triage, to see its context here.</div></section>
  <section class="hist-sec"><p class="label">📌 Pinned Chats</p><div id="hist-pinned" class="hist"></div><p class="label" style="margin-top:12px">Previous Chats</p><div id="hist-recent" class="hist"></div></section>
- <section class="chrome-hide"><p class="label">Project scope</p><select id="project" aria-label="Project"><option value="all">All projects</option></select></section>
- <section class="chrome-hide"><p class="label">Attached context <span id="file-count"></span></p><div id="attach-list" class="attach-list"><span class="muted">No files attached</span></div></section>
+ <section class="chrome-hide scope-sec"><p class="label">Project scope</p><select id="project" aria-label="Project"><option value="all">All projects</option></select></section>
+ <section class="chrome-hide scope-sec"><p class="label">Attached context <span id="file-count"></span></p><div id="attach-list" class="attach-list"><span class="muted">No files attached</span></div></section>
   <section class="voice-sys"><p class="label">Voice &amp; System</p><div class="voice-controls"><button id="wake-toggle" type="button" aria-pressed="false" title="Toggle wake word (say hey_jarvis)">🎙 Voice · Off</button><button id="tts-toggle" class="icon-btn" type="button" aria-pressed="false" title="Toggle spoken replies" aria-label="Toggle spoken replies">🔇</button><button id="web-toggle" class="icon-btn" type="button" aria-pressed="false" title="Web search (GenAI): allow realtime search for general questions" aria-label="Toggle web search">🌐</button></div><span id="voice-note" class="muted voice-note" title="">Checking microphone and voice models…</span></section>
  <div class="side-bottom"><button id="clear">Clear conversation</button></div>
 </aside>
@@ -320,7 +321,7 @@ function renderHistory(){
   pinned.innerHTML='';recent.innerHTML='';
   const view=document.body.dataset.view||'home';
   const curChat=currentChatId?ChatStore.get(currentChatId):null;
-  const inTriageChat=view==='triage'||isTriageChat(curChat)||!!focusedCase;
+  const inTriageChat=view==='triage'||isTriageChat(curChat)||(!curChat&&isTriageChat({title:'',messages:history}));
   const filtered=inTriageChat?all.filter(isTriageChat):all.filter(c=>!isTriageChat(c));
   const pins=filtered.filter(c=>c.pinned),recs=filtered.filter(c=>!c.pinned);
   if(!pins.length)pinned.innerHTML='<span class="muted">'+(view==='triage'?'No pinned triage chats yet.':'No pinned chats yet — pin one with 📍.')+'</span>';
@@ -347,7 +348,7 @@ function newChat(){
   const tt=$('#top-title');if(tt)tt.textContent='Chatbot Workspace';
   showTab('chat');
 }
-function syncHero(){const h=$('#home-hero');if(h)h.hidden=history.length>0;document.body.dataset.view=$('#triage-panel').hidden?(history.length?'chat':'home'):'triage';const _vs=$('#view-subtitle');if(_vs&&$('#triage-panel').hidden)_vs.textContent=history.length?'Chat':'Home'}
+function syncHero(){const h=$('#home-hero');if(h)h.hidden=history.length>0;const ch=$('#suggest-chips');if(ch)ch.style.display=history.length?'none':'';document.body.dataset.view=$('#triage-panel').hidden?(history.length?'chat':'home'):'triage';const _vs=$('#view-subtitle');if(_vs&&$('#triage-panel').hidden)_vs.textContent=history.length?'Chat':'Home'}
 function syncContextSection(c){
   const sec=document.querySelector('#ctx-mini')?.closest('section');
   if(sec)sec.style.display=c?'':'none';

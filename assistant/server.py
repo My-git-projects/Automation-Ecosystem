@@ -89,7 +89,8 @@ TOOL_INTENT_RE = re.compile(
     r"check\s+(?:the\s+)?status|current\s+status|list\s+(?:android\s+)?devices|"
     r"latest\s+report|last\s+run|append\s+(?:a\s+)?note|"
     r"triage|failed\s+cases?|why\s+did\s+.{0,30}fail|inspect\s+(?:the\s+)?script|healing\s+patch|heal\s+(?:the\s+)?test|"
-    r"how\s+(?:do|can)\s+i|faq|home[-\s]?server|centrino|search\s+(?:the\s+)?web|look\s+up\s+online|latest\s+news)\b",
+    r"how\s+(?:do|can)\s+i|faq|home[-\s]?server|centrino|search\s+(?:the\s+)?web|look\s+up\s+online|latest\s+news|"
+    r"weather|forecast|current\s+(?:time|date|temperature)|today'?s\s+(?:news|weather)|stock\s+price|who\s+won)\b",
     re.I,
 )
 GROUNDING_RE = re.compile(
@@ -439,7 +440,10 @@ async def _stream_ollama(
         # 1024 bounds the worst case while leaving room for reasoning + answer.
         # num_gpu=999 (p6.26 measured): forces full GPU offload on the 4 GB GTX
         # 1650 Ti — baseline was a 38%CPU/62%GPU split at 13 tok/s; full GPU = 47 tok/s.
-        "options": {"num_ctx": NUM_CTX, "temperature": 0.3, "num_predict": 1024, "num_gpu": 999},
+        # Cap must leave room for reasoning + answer/tool-call when thinking is on
+        # (1024 was fully consumed by thinking on tool prompts -> empty replies, p6.30).
+        "options": {"num_ctx": NUM_CTX, "temperature": 0.3,
+                    "num_predict": 2048 if think else 1024, "num_gpu": 999},
     }
     if think is not None:
         payload["think"] = think  # qwen3: false skips the thinking phase (faster, no reasoning dump)
@@ -538,6 +542,11 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
         yield {"type": "context", "files": report}
 
     system = SYSTEM_PROMPT
+    if "search_web" in _confirmed_tools(req):
+        # UI GenAI toggle (p6.28/p6.30): user pre-consented to realtime search.
+        system += ("\nWeb search is ENABLED for this request (user toggle on): for realtime or "
+                   "public-information questions (weather, news, current time/events), call "
+                   "search_web with a concise query instead of saying you have no access.")
     proj = next((p for p in _catalog_projects() if p["id"] == req.project), None)
     if proj:
         system += f" Selected project: {proj['name']} ({proj['id']})."
