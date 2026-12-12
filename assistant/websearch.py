@@ -106,4 +106,5 @@ def search_web(query: str, opt_in: bool = False) -> Dict[str, Any]:
         result = asyncio.run(_mcp_search(q))
         return result
     except Exception as exc:
-        return {"ok": False, "error": f"External lookup failed ({type(exc).__name__})."}
+        hint = " Run: pip install mcp (in the assistant venv)." if type(exc).__name__ == "ModuleNotFoundError" else ""
+        return {"ok": False, "error": f"External lookup failed ({type(exc).__name__}).{hint}"}

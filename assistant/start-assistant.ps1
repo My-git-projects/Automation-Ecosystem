@@ -35,7 +35,7 @@ if (-not (Test-Path -LiteralPath $python)) {
 }
 
 Set-Location -LiteralPath $assistantDir
-$modules = @('fastapi','uvicorn','websockets','httpx','pydantic','pypdf','openpyxl','docx','xlrd','faster_whisper','av','openwakeword','sounddevice','numpy','piper')
+$modules = @('fastapi','uvicorn','websockets','httpx','pydantic','pypdf','openpyxl','docx','xlrd','faster_whisper','av','openwakeword','sounddevice','numpy','piper','mcp')
 $namesLiteral = '[' + (($modules | ForEach-Object { "'$_'" }) -join ',') + ']'
 $probe = "import importlib.util as u; names=$namesLiteral; print(' '.join(n for n in names if u.find_spec(n) is None))"
 $probeOut = & $python -c $probe

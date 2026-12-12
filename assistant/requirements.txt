@@ -13,3 +13,4 @@ openwakeword
 sounddevice
 numpy
 piper-tts
+mcp
