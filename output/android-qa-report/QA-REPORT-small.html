@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Home Server Android App — QA UI Photo Report</title>
+<style>
+body{font-family:system-ui,-apple-system,sans-serif;margin:24px;color:#17202a;line-height:1.45}
+h1{font-size:22px}h2{font-size:17px;margin-top:26px;border-bottom:1px solid #ccc;padding-bottom:4px}
+h3{font-size:15px}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:13px}
+th,td{border:1px solid #bbb;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#eef2f7}
+.pass{color:#137333;font-weight:700}
+img.shot{width:100%;max-width:520px;border:1px solid #ccc;border-radius:8px;display:block;margin:8px auto}
+figure{text-align:center;margin:16px 0;page-break-inside:avoid}
+figcaption{font-size:13px;color:#444}
+code{background:#f0f0f0;padding:1px 4px;border-radius:3px;font-size:12px}
+.small{font-size:12px;color:#555}
+</style></head><body>
+<h1>Home Server Android App — QA UI Photo Report</h1>
+<p><strong>Date:</strong> 2026-12-12 (continuous build window — FINAL, all QA agents reported)<br>
+<strong>Device:</strong> DN2101, Android 13 (SDK 33), USB debugging, same LAN<br>
+<strong>Server:</strong> local demo <code>home-server</code> on dev PC, <code>http://10.56.197.249:3033</code>, <code>/api/health</code> ok<br>
+<strong>App:</strong> <code>com.family.homeserver</code> debug APK (Capacitor 6 shell over existing web UI), Gradle <code>assembleDebug</code> BUILD SUCCESSFUL, installed via <code>adb install -r</code><br>
+<strong>Commit:</strong> <code>3410ea9</code> on branch <code>p6.33</code></p>
+
+<h2>Built so far</h2>
+<table>
+<tr><th style="width:55%">Item</th><th>Evidence</th></tr>
+<tr><td>Android SDK command-line tools installed (<code>%LOCALAPPDATA%\Android\Sdk</code>: platform-tools, android-34, build-tools 34.0.0)</td><td>sdkmanager 12.0, licenses accepted</td></tr>
+<tr><td>Capacitor scaffold <code>home-server/android/</code> (config, fallback shell, generated Android platform)</td><td><code>npx cap add android</code> + <code>cap sync</code> OK</td></tr>
+<tr><td>Cleartext scoped to LAN hosts only (<code>network_security_config.xml</code>, base-config denied)</td><td>Security review approve-with-nits</td></tr>
+<tr><td>Debug APK compiles, installs, launches on real device</td><td>BUILD SUCCESSFUL (82 tasks); adb install Success</td></tr>
+<tr><td>Login screen renders (night theme, validation rules list)</td><td>Photo 01 — <span class="pass">PASS</span></td></tr>
+<tr><td>Login validation ticks live as fields are typed (all 4 rules green)</td><td>Photo 02 — <span class="pass">PASS</span> (tester-input caveat below)</td></tr>
+<tr><td>Admin login → Overview/portal (greeting, Ecosystem tile online, Storage, Browse Cards, upload FAB, bottom tab bar)</td><td>Photo 08 — <span class="pass">PASS</span></td></tr>
+<tr><td>Files screen (search, New folder, Refresh, folder cards)</td><td>Photo 06 — <span class="pass">PASS</span></td></tr>
+<tr><td>Notepad screen (Personal/Shared tabs, search, New note, empty state)</td><td>Photo 07 — <span class="pass">PASS</span></td></tr>
+<tr><td>Portal scroll + Home Wi-Fi card render logged-in</td><td>Photo 03 — <span class="pass">PASS</span></td></tr>
+<tr><td>Logout returns to login screen</td><td>Photos 09/11 + agent <code>08-after-logout.png</code> — <span class="pass">PASS</span></td></tr>
+<tr><td>code-reviewer verdict</td><td><strong>Approve-with-nits</strong> — H1/H2 fixed in docs, M2 fixed</td></tr>
+<tr><td>security-reviewer verdict</td><td><strong>Approve-with-nits</strong> — M1/M2/M3 fixed in source (rebuilt), L1 documented</td></tr>
+</table>
+
+<h2>Photos</h2>
+<figure><img class="shot" src="img-small/01-login.jpg"><figcaption>01 — Login screen (night theme) — PASS</figcaption></figure>
+<figure><img class="shot" src="img-small/02-filled.jpg"><figcaption>02 — Login validation rules all green while typing — PASS (tester-input caveat below)</figcaption></figure>
+<figure><img class="shot" src="img-small/08-overview-top.jpg"><figcaption>08 — Overview top: greeting, Ecosystem online, Storage, Browse Cards — PASS</figcaption></figure>
+<figure><img class="shot" src="img-small/06-files.jpg"><figcaption>06 — Files list with folders (photos/videos/docs/shared) — PASS</figcaption></figure>
+<figure><img class="shot" src="img-small/07-notepad.jpg"><figcaption>07 — Notepad Personal tab, empty state — PASS</figcaption></figure>
+<figure><img class="shot" src="img-small/03-portal.jpg"><figcaption>03 — Portal scrolled: My Personal, Home Wi-Fi card, FAB, bottom tabs — PASS</figcaption></figure>
+<figure><img class="shot" src="img-small/spec-02-portal.jpg"><figcaption>Agent spec — portal after admin login — PASS</figcaption></figure>
+<figure><img class="shot" src="img-small/spec-03-files.jpg"><figcaption>Agent spec — Files screen — PASS</figcaption></figure>
+<figure><img class="shot" src="img-small/spec-04-notepad.jpg"><figcaption>Agent spec — Notepad screen — PASS</figcaption></figure>
+
+<h3>Tester-input caveat (not an app defect)</h3>
+<p>Automated <code>adb input text</code> on this device (Microsoft SwiftKey) capitalises the username's first letter (<code>Admin</code>) and cannot reliably produce <code>!</code> (shift+1 → <code>(</code>), so manual adb-typed login could not complete. Login was instead completed by the android-automation-engineer's Appium session (portal photos above are the logged-in proof) and form behaviour was additionally exercised via WebView DevTools (CDP). Recommend the Appium spec use <code>setValue</code> (bypasses keyboard autocapitalise) — which is what the delivered spec does.</p>
+
+<h2>android-automation-engineer — PASS (3/3 specs, 26.5s)</h2>
+<ul>
+<li>Spec: <code>tests/android-functional/home-server-app.spec.cjs</code> + <code>wdio.conf.cjs</code> (runner installed locally <code>--no-save</code>; root <code>package.json</code> untouched — decision pending on promoting wdio packages to root devDeps).</li>
+<li>Tests: (1) launch + login screen, (2) admin login → portal, (3) Files → Notepad → logout. Credentials from env <code>HOMESERVER_ADMIN_USER/PASS</code> else the gitignored demo file — never hardcoded/printed.</li>
+<li>Key locator finding: native accessibility-id locators do <strong>not</strong> work for this app (uiautomator shows one opaque <code>id/webview</code> node) — effective locators are CSS selectors in WebView context (<code>#username</code>, <code>#password</code>, <code>#submitBtn</code>).</li>
+<li>Env fixes found by agent: pre-existing Appium lacked <code>ANDROID_HOME</code> (restarted with it set — left running), driver-scoped chromedriver flag, manually fetched chromedriver 158 (device WebView ≠ Chrome-for-Testing). No app defects found.</li>
+</ul>
+
+<h2>Pending</h2>
+<ol>
+<li><strong>Commit</strong> — DONE: <code>3410ea9</code> on <code>p6.33</code> (user Telegram Approve tap verified).</li>
+<li><strong>Upload flow on device</strong> — FAB Photo/Video/Document pickers + share-intent (Phase 2); FAB button renders, picker exercise not yet done.</li>
+<li><strong>File preview/download bridge</strong> — WebView download interception to device storage/external viewer (Phase 1 bridge item, not yet implemented).</li>
+<li><strong>Runtime-configurable server URL</strong> — currently build-time (<code>HOME_SERVER_URL</code>); first-run prompt is Phase 2. Canonical default <code>192.168.10.8:8080</code>; device-verified build used demo override <code>10.56.197.249:3033</code>.</li>
+<li><strong>Shell error/retry UX</strong> — unreachable server shows generic WebView error (observed <code>ERR_ADDRESS_UNREACHABLE</code> before demo server started); tap-to-retry is Phase 2.</li>
+<li><strong>Release build</strong> — signing config, <code>debuggable false</code>, remove stale test-IP domain from network security config before any sharing.</li>
+<li><strong>Day-theme + reduced-motion device pass</strong> — themes exist in web CSS; device day-theme/reduced-motion screenshots not yet captured.</li>
+<li><strong>Cross-platform orchestrator scenario</strong> — Android upload → verify on web (depends on item 2).</li>
+</ol>
+
+<h2>Open issues found during QA</h2>
+<p>None blocking. Mediums from reviews all fixed in source; rebuild with fixes (<code>allowBackup=false</code>, <code>allowMixedContent=false</code>, FileProvider Pictures/ scope) BUILD SUCCESSFUL and reinstalled before photo capture.</p>
+<p class="small">Generated 2026-12-12 from output/android-qa-report/QA-REPORT.md + device screenshots (DN2101, Android 13). Demo credentials intentionally omitted.</p>
+</body></html>
