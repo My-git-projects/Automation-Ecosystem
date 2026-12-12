@@ -1,0 +1,1 @@
+{"name":"home-server-android","version":"0.1.0","private":true,"scripts":{"cap:sync":"npx cap sync android","build:android":"npx cap sync android && cd android && gradlew.bat assembleDebug"},"dependencies":{"@capacitor/android":"^6.2.4","@capacitor/cli":"^6.2.4","@capacitor/core":"^6.2.4"}}
