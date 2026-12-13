@@ -23,8 +23,26 @@
     });
   };
   var has = function (p) { return state.perms.has(p); };
-  var contentUrl = function (p) { return '/api/files/content?path=' + encodeURIComponent(p); };
-  var thumbUrl = function (p, size) { return '/api/files/thumb?path=' + encodeURIComponent(p) + '&size=' + (size || 'thumb'); };
+
+  /* API base: empty on the website (same-origin relative paths). In the
+     bundled Android app the native ServerConfig plugin supplies the
+     configured server URL and all API calls go there cross-origin. */
+  var API_BASE = '';
+  var apiBaseReady = (function () {
+    try {
+      var plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ServerConfig;
+      if (plugin && typeof plugin.getServerUrl === 'function') {
+        return plugin.getServerUrl().then(function (r) {
+          if (r && r.url) API_BASE = String(r.url).replace(/\/+$/, '');
+        }).catch(function () { /* keep relative */ });
+      }
+    } catch (e) { /* not in the app shell */ }
+    return Promise.resolve();
+  })();
+  var apiUrl = function (p) { return API_BASE + p; };
+
+  var contentUrl = function (p) { return apiUrl('/api/files/content?path=' + encodeURIComponent(p)); };
+  var thumbUrl = function (p, size) { return apiUrl('/api/files/thumb?path=' + encodeURIComponent(p) + '&size=' + (size || 'thumb')); };
 
   /* Day (neo-brutalist) / night (glass) theme toggle — choice persists
      per browser in localStorage; first visit follows prefers-color-scheme
@@ -65,8 +83,29 @@
     t.classList.toggle('error', !!isError);
     t.classList.toggle('success', !isError);
     t.classList.add('show');
+    if (t.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      t.animate(isError ? [
+        { opacity: 0, transform: 'translateX(-50%) translateY(16px) scale(0.96)' },
+        { opacity: 1, offset: 0.35, transform: 'translateX(-50%) translateY(0) scale(1.04)' },
+        { offset: 0.55, transform: 'translateX(calc(-50% + 5px)) translateY(0) scale(1)' },
+        { offset: 0.72, transform: 'translateX(calc(-50% - 4px)) translateY(0) scale(1)' },
+        { offset: 0.88, transform: 'translateX(calc(-50% + 2px)) translateY(0) scale(1)' },
+        { transform: 'translateX(-50%) translateY(0) scale(1)' }
+      ] : [
+        { opacity: 0, transform: 'translateX(-50%) translateY(16px) scale(0.96)' },
+        { opacity: 1, transform: 'translateX(-50%) translateY(0) scale(1)' }
+      ], { duration: isError ? 380 : 220, easing: 'ease-out' });
+    }
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3400);
+  }
+
+  function animateOut(el) {
+    if (!el || !el.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+    return el.animate([
+      { opacity: 1, transform: 'scale(1)' },
+      { opacity: 0, transform: 'scale(0.95) translateY(6px)' }
+    ], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.catch(function () {});
   }
 
   /* -------- modal helpers: focus in, trap, Escape, restore (exam U-X3) -------- */
@@ -200,26 +239,52 @@
     location.replace('/login.html?next=' + encodeURIComponent(next));
   }
 
+  function handleApiResponse(status, ok, data, path) {
+    if (status === 401 && path.indexOf('/api/auth/') !== 0) { loginRedirect(); throw new Error('Signed out.'); }
+    if (status === 403 && data.code === 'PASSWORD_CHANGE_REQUIRED') {
+      showView('profile');
+      toast('You must change your password first.', true);
+      throw new Error(data.error);
+    }
+    if (!ok) {
+      var e = new Error(data.error || ('Request failed (' + status + ')'));
+      e.status = status; e.code = data.code;
+      throw e;
+    }
+    return data;
+  }
+
+  function nativeApiPlugin() {
+    try {
+      var p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ApiProxy;
+      return (p && typeof p.fetchNative === 'function') ? p : null;
+    } catch (e) { return null; }
+  }
+
   function api(path, opts) {
     opts = opts || {};
     var headers = Object.assign({}, opts.headers || {});
     headers['X-Home-App'] = '1';
-    var init = { method: opts.method || 'GET', headers: headers, credentials: 'same-origin' };
+    var plugin = nativeApiPlugin();
+    if (plugin) {
+      // Bundled Android app: native transport (interception cannot forward
+      // POST bodies). Body is a JSON string for all api() callers.
+      return plugin.fetchNative({
+        method: opts.method || 'GET',
+        path: path,
+        headers: headers,
+        body: opts.body !== undefined ? opts.body : null
+      }).then(function (res) {
+        var data = {};
+        try { data = JSON.parse(res.body || '{}'); } catch (e) { /* ignore */ }
+        return handleApiResponse(res.status, res.status >= 200 && res.status < 300, data, path);
+      });
+    }
+    var init = { method: opts.method || 'GET', headers: headers, credentials: 'include' };
     if (opts.body !== undefined) init.body = opts.body;
-    return fetch(path, init).then(function (r) {
+    return apiBaseReady.then(function () { return fetch(apiUrl(path), init); }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (data) {
-        if (r.status === 401 && path.indexOf('/api/auth/') !== 0) { loginRedirect(); throw new Error('Signed out.'); }
-        if (r.status === 403 && data.code === 'PASSWORD_CHANGE_REQUIRED') {
-          showView('profile');
-          toast('You must change your password first.', true);
-          throw new Error(data.error);
-        }
-        if (!r.ok) {
-          var e = new Error(data.error || ('Request failed (' + r.status + ')'));
-          e.status = r.status; e.code = data.code;
-          throw e;
-        }
-        return data;
+        return handleApiResponse(r.status, r.ok, data, path);
       });
     });
   }
@@ -308,6 +373,13 @@
     ['portal', 'files', 'notes', 'trash', 'admin', 'profile'].forEach(function (v) {
       $('view-' + v).hidden = v !== name;
     });
+    var section = $('view-' + name);
+    if (section && section.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      section.animate([
+        { opacity: 0, transform: 'translateY(6px)' },
+        { opacity: 1, transform: 'translateY(0)' }
+      ], { duration: 180, easing: 'ease-out' });
+    }
     document.querySelectorAll('#mainNav button, .bottom-nav [data-view]').forEach(function (b) {
       b.classList.toggle('active', b.dataset.view === name);
     });
@@ -534,6 +606,7 @@
   });
 
   /* -------- broadcast notifications (p5f) -------- */
+  var lastUnread = 0, lastBannerId = null;
   function refreshBellAndBanner() {
     var wrap = $('bellWrap'), badge = $('bellBadge');
     if (!has('notifications.read')) {
@@ -550,10 +623,26 @@
         badge.textContent = unread > 99 ? '99+' : String(unread);
         badge.classList.toggle('hidden', unread === 0);
       }
+      if (unread > lastUnread) {
+        [[badge, 'pop'], [bellBtn, 'wiggle']].forEach(function (pair) {
+          if (!pair[0]) return;
+          pair[0].classList.remove(pair[1]);
+          void pair[0].offsetWidth;
+          pair[0].classList.add(pair[1]);
+          pair[0].addEventListener('animationend', function () { pair[0].classList.remove(pair[1]); }, { once: true });
+        });
+      }
+      lastUnread = unread;
       var banner = $('portalBanner');
       var top = (data.notifications || []).filter(function (n) { return !n.read && (n.level === 'warn' || n.level === 'alert'); })[0];
       if (banner && top) {
         banner.className = 'card portal-banner-' + top.level;
+        if (top.id !== lastBannerId) {
+          lastBannerId = top.id;
+          banner.style.animation = 'none';
+          void banner.offsetWidth;
+          banner.style.animation = '';
+        }
         banner.innerHTML = '<strong>' + esc(top.title) + '</strong> <span class="muted small">— ' + esc(top.body) + '</span> ' +
           '<button type="button" class="btn small-btn" data-banner-dismiss="' + esc(top.id) + '" style="margin-left:0.5rem">Dismiss</button>';
         banner.querySelector('[data-banner-dismiss]').addEventListener('click', function () {
@@ -562,9 +651,16 @@
             .catch(function (e) { toast(e.message, true); });
         });
       } else if (banner) {
+        lastBannerId = null;
         banner.classList.add('hidden');
       }
     }).catch(function () { /* bell stays as-is on transient errors */ });
+  }
+
+  function startNotifStream() {
+    if (!('EventSource' in window)) return;
+    var es = new EventSource(apiUrl('/api/notifications/stream'), { withCredentials: true });
+    es.addEventListener('changed', function () { refreshBellAndBanner(); });
   }
 
   function renderNotifList(notifs) {
@@ -940,8 +1036,9 @@
       b.addEventListener('click', function () {
         var target = b.dataset.delete;
         confirmAction('Move to trash?', 'You can restore it from Trash.', 'Move to trash', false, function () {
-          apiJSON('/api/files/trash', 'POST', { paths: [target] })
-            .then(function () { toast('Moved to trash'); loadFiles(state.path); })
+          animateOut(b.closest('.file-card')).then(function () {
+            return apiJSON('/api/files/trash', 'POST', { paths: [target] });
+          }).then(function () { toast('Moved to trash'); loadFiles(state.path); })
             .catch(function (e) { toast(e.message, true); });
         });
       });
@@ -974,7 +1071,75 @@
     });
   });
 
+  /* Bundled Android app: stream the file to the native plugin in chunks
+     (interception cannot forward multipart bodies). Plugin reassembles a
+     real multipart POST. Website path below uses XHR unchanged. */
+  function uploadOneNative(plugin, file, idx, total, destPath, onProgress) {
+    var status = $('uploadStatus');
+    function setProgress(pct) {
+      if (!status.querySelector('.up-fill')) {
+        status.innerHTML = '<span class="spinner" aria-hidden="true"></span><span class="up-label"></span><span class="up-bar"><span class="up-fill"></span></span>';
+      }
+      status.querySelector('.up-label').textContent = 'Uploading ' + (idx + 1) + '/' + total + ': ' + file.name + ': ' + pct + '%';
+      status.querySelector('.up-fill').style.width = pct + '%';
+      if (onProgress) onProgress(pct);
+    }
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      function fail(msg) { if (!settled) { settled = true; reject(new Error(msg)); } }
+      plugin.beginUpload({ path: destPath, filename: file.name }).then(function () {
+        var CHUNK = 256 * 1024;
+        var offset = 0;
+        function nextChunk() {
+          if (offset >= file.size) {
+            plugin.finishUpload().then(function (res) {
+              if (settled) return;
+              var data = {};
+              try { data = JSON.parse(res.body || '{}'); } catch (e) { /* ignore */ }
+              if (res.status === 401) { loginRedirect(); fail('Signed out.'); return; }
+              if (res.status === 403 && data.code === 'PASSWORD_CHANGE_REQUIRED') {
+                showView('profile');
+                fail(data.error || 'You must change your password first.');
+                return;
+              }
+              if (res.status >= 200 && res.status < 300) { settled = true; resolve(data); }
+              else fail(data.error || ('Upload failed (' + res.status + ')'));
+            }).catch(function (e) { fail('Upload failed — connection error.'); });
+            return;
+          }
+          var slice = file.slice(offset, offset + CHUNK);
+          var reader = new FileReader();
+          reader.onload = function () {
+            var dataUrl = String(reader.result || '');
+            var base64 = dataUrl.indexOf(',') >= 0 ? dataUrl.slice(dataUrl.indexOf(',') + 1) : dataUrl;
+            plugin.appendUpload({ data: base64 }).then(function () {
+              offset += slice.size;
+              setProgress(file.size ? Math.round((offset / file.size) * 100) : 100);
+              nextChunk();
+            }).catch(function () { fail('Upload failed — connection error.'); });
+          };
+          reader.onerror = function () { fail('Upload failed — could not read file.'); };
+          reader.readAsDataURL(slice);
+        }
+        if (file.size === 0) {
+          plugin.finishUpload().then(function (res) {
+            var data = {};
+            try { data = JSON.parse(res.body || '{}'); } catch (e) { /* ignore */ }
+            if (res.status >= 200 && res.status < 300) { settled = true; resolve(data); }
+            else fail(data.error || ('Upload failed (' + res.status + ')'));
+          }).catch(function () { fail('Upload failed — connection error.'); });
+        } else {
+          nextChunk();
+        }
+      }).catch(function () { fail('Upload failed — connection error.'); });
+    });
+  }
+
   function uploadOne(file, idx, total, destPath, onProgress) {
+    var nativePlugin = nativeApiPlugin();
+    if (nativePlugin && typeof nativePlugin.beginUpload === 'function') {
+      return uploadOneNative(nativePlugin, file, idx, total, destPath, onProgress);
+    }
     var status = $('uploadStatus');
     var lastBucket = -1;
     return new Promise(function (resolve, reject) {
@@ -982,16 +1147,20 @@
       fd.append('path', destPath);
       fd.append('file', file);
       var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/files/upload');
+      xhr.open('POST', apiUrl('/api/files/upload'));
+      xhr.withCredentials = true;
       xhr.setRequestHeader('X-Home-App', '1');
       xhr.upload.onprogress = function (e) {
         var pct = e.lengthComputable ? Math.round((e.loaded / Math.max(1, e.total)) * 100) : null;
         var bucket = pct === null ? -2 : Math.floor(pct / 5); // throttle status/AT updates
         if (bucket === lastBucket) return;
         lastBucket = bucket;
-        status.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span>';
-        status.lastElementChild.textContent = 'Uploading ' + (idx + 1) + '/' + total + ': ' + file.name +
+        if (!status.querySelector('.up-fill')) {
+          status.innerHTML = '<span class="spinner" aria-hidden="true"></span><span class="up-label"></span><span class="up-bar"><span class="up-fill"></span></span>';
+        }
+        status.querySelector('.up-label').textContent = 'Uploading ' + (idx + 1) + '/' + total + ': ' + file.name +
           (pct === null ? ' …' : ' (' + pct + '%)');
+        status.querySelector('.up-fill').style.width = (pct === null ? 0 : pct) + '%';
         if (onProgress) onProgress(pct);
       };
       xhr.onload = function () {
@@ -1059,7 +1228,7 @@
       body.innerHTML = '<iframe title="PDF preview" src="' + esc(contentUrl(p)) + '"></iframe>';
     } else if (['txt', 'md', 'json', 'log', 'csv', 'js', 'css', 'xml', 'yml', 'yaml'].indexOf(ext) >= 0) {
       body.innerHTML = '<p class="muted">Loading text preview…</p>';
-      fetch(contentUrl(p), { headers: { 'X-Home-App': '1' } })
+      fetch(contentUrl(p), { headers: { 'X-Home-App': '1' }, credentials: 'include' })
         .then(function (r) {
           if (!r.body || !r.body.getReader) return r.text().then(function (t) { return { text: t, truncated: false }; });
           var reader = r.body.getReader();
@@ -1520,6 +1689,7 @@
     setNavHidden('notes', !has('notes.read'));
     $('tabNotifBtn').hidden = !has('notifications.manage');
     if (has('notifications.read')) {
+      if (!data.user.mustChangePassword) startNotifStream();
       setInterval(function () { if (!document.hidden) refreshBellAndBanner(); }, 30000);
     }
     $('tabUsersBtn').hidden = !has('users.manage');

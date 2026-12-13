@@ -1,9 +1,11 @@
-// Home Server Android (Capacitor shell).
-// Server URL is build-time configurable: set HOME_SERVER_URL before `npx cap sync android`.
-// Default matches the Centrino LAN address used in HANDOFF UAT notes.
+// Home Server Android (Capacitor). The web UI is BUNDLED in the APK
+// (www/, synced from ../public via sync-www.ps1) and loads locally — the app
+// is the application, not a launcher for the remote website. It talks to the
+// user-configured server's API cross-origin (runtime URL from
+// SharedPreferences via ServerConfigPlugin; first-run/health dialogs in
+// MainActivity). Default Centrino LAN address: http://192.168.10.10:8080.
 // NOTE: plain HTTP is LAN-only by design (see docs/HOME-SERVER-ANDROID-APP-PLAN.md);
-// AndroidManifest cleartext is scoped to this host in network_security_config.xml.
-const serverUrl = process.env.HOME_SERVER_URL || 'http://192.168.10.8:8080';
+// network_security_config.xml scopes cleartext to the known LAN hosts.
 
 /** @type {import('@capacitor/cli').CapacitorConfig} */
 const config = {
@@ -11,12 +13,13 @@ const config = {
   appName: 'Home Server',
   webDir: 'www',
   server: {
-    url: serverUrl,
-    cleartext: true,
+    // http scheme keeps the app origin same-scheme as the LAN API endpoints
+    // (no mixed-content blocking of fetch/XHR to http://192.168.x.x).
+    androidScheme: 'http',
   },
   android: {
-    // Security review 2026-12-12: mixed content is unnecessary (app origin is
-    // plain-HTTP LAN by design) and would weaken a future HTTPS upgrade path.
+    // Mixed content stays blocked; the bundled origin is http and API calls
+    // go to http LAN hosts, so no mixed-content exception is needed.
     allowMixedContent: false,
   },
 };

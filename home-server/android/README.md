@@ -63,3 +63,15 @@ Signing keystore + `keystore.properties` are local-only and gitignored
 ## Status
 Scaffold + first APK build: see HANDOFF.md (2026-12-12 Android entry).
 Device UAT checklist: plan doc §5.
+
+## Bundled-app architecture (2026-12-13)
+
+The web UI ships INSIDE the APK (www/ synced from ../public via sync-www.ps1
+then assets copied to android/app/src/main/assets/public; capacitor.config has
+no server.url, androidScheme=http). The app is not a remote-site launcher:
+MainActivity's ApiProxyWebViewClient forwards /api/* GETs to the configured
+server and ApiProxyPlugin carries JSON POSTs (incl. login) + chunked uploads
+natively (Chromium interception cannot expose POST bodies). Cookies are held
+natively under the server origin. Runtime server URL still set via first-run/
+health dialogs (SharedPreferences); saving reloads the bundled app.
+

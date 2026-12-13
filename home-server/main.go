@@ -72,6 +72,9 @@ type App struct {
 	accessFiles     map[string]int64
 	accessCold      map[string]int64
 	accessLastFlush time.Time
+
+	notifMu   sync.Mutex
+	notifSubs map[chan struct{}]struct{} // SSE subscribers (see notifications.go)
 }
 
 func logf(format string, args ...any) {
@@ -174,6 +177,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("PUT /api/settings/wifi", a.handlePutWifi)
 	mux.HandleFunc("GET /api/settings/wifi-qr.png", a.handleWifiQR)
 	mux.HandleFunc("GET /api/notifications", a.handleListNotifications)
+	mux.HandleFunc("GET /api/notifications/stream", a.handleNotificationsStream)
 	mux.HandleFunc("POST /api/notifications/{id}/read", a.handleMarkNotificationRead)
 	mux.HandleFunc("POST /api/notifications/read-all", a.handleMarkAllNotificationsRead)
 	mux.HandleFunc("GET /api/admin/notifications", a.handleAdminListNotifications)
@@ -213,7 +217,38 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/files/pinned", a.handlePinned)
 
 	mux.HandleFunc("/", a.handleStatic)
-	return a.gate(mux)
+	return a.cors(a.gate(mux))
+}
+
+// cors allows the bundled Android app (Capacitor origin) to call the API
+// cross-origin with credentials. Only the known app origins are echoed;
+// browser same-origin requests are unaffected. Preflight (OPTIONS) is
+// answered here, before the auth gate.
+var corsAllowedOrigins = map[string]bool{
+	"https://localhost":      true,
+	"http://localhost":       true,
+	"capacitor://localhost":  true,
+	"ionic://localhost":      true,
+}
+
+func (a *App) cors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if corsAllowedOrigins[origin] {
+			h := w.Header()
+			h.Set("Access-Control-Allow-Origin", origin)
+			h.Set("Access-Control-Allow-Credentials", "true")
+			h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+			h.Set("Access-Control-Allow-Headers", "Content-Type, X-Home-App")
+			h.Set("Access-Control-Max-Age", "86400")
+			h.Add("Vary", "Origin")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 var publicStaticPaths = map[string]bool{

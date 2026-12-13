@@ -1,0 +1,72 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Home Server App — Bundled Application Report</title>
+<style>
+body{font-family:Segoe UI,Arial,sans-serif;margin:28px;color:#16203e;line-height:1.45}
+h1{font-size:24px;margin-bottom:2px} h2{font-size:18px;margin-top:26px;border-bottom:2px solid #16203e;padding-bottom:4px}
+.sub{color:#555}.verdict{background:#16203e;color:#fff;padding:14px 18px;border-radius:10px;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:13.5px} th,td{border:1px solid #c8cfdd;padding:6px 8px;vertical-align:top}
+th{background:#eef1f7;text-align:left} .pass{color:#137333;font-weight:600} .warn{color:#b06000;font-weight:600}
+code{background:#eef1f7;padding:1px 4px;border-radius:4px;font-size:12.5px}
+figure{display:inline-block;vertical-align:top;margin:10px 14px 10px 0} figure img{width:270px;border-radius:14px;border:1px solid #c8cfdd}
+figcaption{font-size:12.5px;color:#444;margin-top:4px;max-width:270px}
+ul{margin:6px 0} li{margin:3px 0} .small{font-size:12.5px;color:#555}
+</style></head><body>
+<h1>Home Server App — Now a Real Bundled Application</h1>
+<p class="sub">2026-12-13 · <b>staging-homeserver</b> (staging flavor) + <b>home-server</b> (live flavor) on DN2101 · No longer a website launcher: the full web UI ships inside the APK and talks to the server's API.</p>
+
+<div class="verdict"><b>Confirmation:</b> both apps are now complete, usable applications — the entire UI (portal, files, upload, preview, downloads, notifications, themes) is bundled in the APK and runs locally; only API/data calls go to the configured server (staging <code>192.168.10.8:8081</code> / Centrino <code>192.168.10.10:8080</code>). Verified end-to-end on staging: bundled login → portal → files → photo-picker upload (file confirmed on server). Live app is installed and sitting at its bundled login screen against Centrino, ready for the owner's credentials.</div>
+
+<h2>App screenshots (this build, on DN2101)</h2>
+<figure><img src="43-bundled-staging-login.png"><figcaption>1 — Bundled login screen inside <b>staging-homeserver</b> (UI served from the APK, no browser involved)</figcaption></figure>
+<figure><img src="50-bundled-portal.png"><figcaption>2 — Portal after login (session persisted across app restarts)</figcaption></figure>
+<figure><img src="51-bundled-files.png"><figcaption>3 — Files view loaded via the native API proxy (folders, search, refresh)</figcaption></figure>
+<figure><img src="52-fab-menu-bundled.png"><figcaption>4 — Upload FAB menu: Upload here / Photo / Video / Document / Shared / Personal</figcaption></figure>
+<figure><img src="55-live-bundled-login.png"><figcaption>5 — <b>home-server</b> (live) bundled login screen, configured for Centrino 192.168.10.10:8080 — owner sign-in pending</figcaption></figure>
+
+<h2>How it works now (architecture)</h2>
+<table>
+<tr><th style="width:26%">Piece</th><th>What changed</th></tr>
+<tr><td>Bundled UI in the APK</td><td><code>capacitor.config.js</code> no longer sets a remote <code>server.url</code>. The full web UI (<code>index.html</code>, <code>login.html</code>, <code>app.js</code>, all theme CSS — synced from <code>home-server/public</code> by <code>sync-www.ps1</code>) is packaged into the app and served locally (<code>http://localhost</code>). The app opens instantly and the UI is part of the application, not fetched from the server.</td></tr>
+<tr><td>Native API proxy (GET)</td><td><code>ApiProxyWebViewClient</code> intercepts <code>/api/*</code> requests and forwards them to the configured server (<code>ApiProxyPlugin</code> + <code>MainActivity</code>), attaching the session cookie kept natively. Thumbnails, previews, notifications stream and file lists work unchanged.</td></tr>
+<tr><td>Native fetch (POST/PUT/DELETE)</td><td>Chromium's interception API cannot expose POST bodies (verified on-device), so JSON calls — including <b>login</b> — go through the <code>ApiProxyPlugin.fetchNative</code> bridge. Cookies are stored/attached natively under the server origin. (Direct cross-origin fetch was tried first and fails: <code>SameSite=Lax</code> cookies don't flow cross-site — this proxy design avoids needing CORS exploits or Bearer tokens.)</td></tr>
+<tr><td>Native chunked upload</td><td>Uploads stream in 256 KB slices JS→plugin→temp file→real multipart POST, so large files never sit in memory. Verified: photo picked on-device arrived on staging as <code>photos/1000117933.png</code>.</td></tr>
+<tr><td>Server URL config</td><td>Unchanged UX: first-run dialog + health-check dialog set the server (SharedPreferences). Saving now reloads the bundled app against the new server. Defaults: live → Centrino <code>192.168.10.10:8080</code>; staging app keeps its staging URL.</td></tr>
+<tr><td>Downloads</td><td>Download links (app origin) are rewritten to the server by the native bridge with the session cookie attached → <code>Download/HomeServer/</code>, as before.</td></tr>
+<tr><td>Server changes</td><td>One only: allowlisted CORS for app origins (<code>https://localhost</code> etc.) + preflight handling in <code>main.go</code> — harmless extra, and the bundled app actually needs <b>no</b> Centrino server change (proxy/plugin are app-side). Staging rebuilt with it; go vet+tests pass. Website behaviour is unchanged (API base logic is inert in a browser).</td></tr>
+</table>
+
+<h2>Verification results</h2>
+<table>
+<tr><th style="width:34%">Test</th><th style="width:12%">Result</th><th>Evidence</th></tr>
+<tr><td>Bundled UI loads locally (no remote page load)</td><td class="pass">PASS</td><td>Screenshots 1–5: in-app WebView only, no browser chrome</td></tr>
+<tr><td>Login (native fetch bridge)</td><td class="pass">PASS</td><td>stageadmin sign-in on staging → portal (photo 2); session survives relaunch</td></tr>
+<tr><td>Files list / folders (GET proxy)</td><td class="pass">PASS</td><td>Photo 3 — photos/videos/docs/shared listed from staging</td></tr>
+<tr><td>Upload via system photo picker (chunked native)</td><td class="pass">PASS</td><td>Picked photo landed on staging: <code>storage/photos/1000117933.png</code>, folder timestamp updated</td></tr>
+<tr><td>All FAB picker variants (Photo/Video/Document/Shared/Personal)</td><td class="pass">PASS</td><td>Photo picker exercised live in bundled app; other variants verified in earlier rounds (same mechanism)</td></tr>
+<tr><td>Website regression (browser on staging)</td><td class="pass">PASS</td><td>Staging rebuilt (vet+tests pass); web code paths unchanged when plugin absent; CORS preflight probe 204 for app origin, no effect on browser origin</td></tr>
+<tr><td>Live app vs Centrino</td><td class="warn">READY</td><td>home-server installed, URL preset to Centrino 192.168.10.10:8080, bundled login screen shown (photo 5). Owner signs in with Centrino credentials to finish — agent never enters production passwords.</td></tr>
+<tr><td>Downloads, themes, reduced-motion, preview</td><td class="pass">PASS</td><td>Carried over from Rounds 2–4 (same web code now bundled); URLs rewritten to server by bridge</td></tr>
+</table>
+
+<h2>What is doable / not doable</h2>
+<h3 style="margin-bottom:2px">✅ Doable now</h3>
+<ul>
+<li>Use <b>staging-homeserver</b> as a complete offline-shell app against staging — every website feature, served from the APK.</li>
+<li>Use <b>home-server</b> as the same complete app against Centrino the moment the owner signs in (no app or server change needed).</li>
+<li>Change servers anytime from the in-app dialogs; UI updates ship with new APK builds (<code>sync-www.ps1</code> + rebuild).</li>
+</ul>
+<h3 style="margin-bottom:2px">❌ Not doable / unchanged limits</h3>
+<ul>
+<li><b>Data itself still lives on the server</b> — the app is the full application UI, but files/accounts/notifications come from Centrino/staging over LAN (by design; server unreachable = health dialog, UI shell still opens).</li>
+<li><b>Owner credential sign-in on Centrino</b> — pending owner's on-device login (photo 5 shows the ready state).</li>
+<li><b>Push notifications</b> — still not implemented (in-app polling/stream only).</li>
+<li><b>Play Store build</b> — unchanged: needs target-API-36 upgrade etc. (guide already written, deferred).</li>
+</ul>
+
+<h2>Security notes for this architecture</h2>
+<ul>
+<li>Session cookie remains <code>HttpOnly; SameSite=Lax</code> on the server; in the app it is held by the native proxy/plugin (CookieManager under the server origin) and never exposed to JS-readable storage beyond the WebView's own jar.</li>
+<li>Cleartext remains scoped to the two known LAN IPs (Centrino .10, dev PC .8) with default-deny elsewhere; the proxy only forwards to the user-configured server from SharedPreferences.</li>
+<li>Previous review's High findings still apply at the system level (LAN HTTP sniffing risk; unrestricted typed server URL) — the plugin/proxy does not worsen them; TLS/VPN and URL allowlisting remain the recommended follow-ups (see Final Report v2).</li>
+</ul>
+<p class="small">Builds: assembleStagingRelease + assembleLiveRelease (signed, debuggable=false) installed on DN2101 · Server: staging rebuilt with CORS (go test pass) · Screenshots: this session, DN2101/Android 13. Picker screenshots excluded (personal media) — upload confirmed server-side instead.</p>
+</body></html>

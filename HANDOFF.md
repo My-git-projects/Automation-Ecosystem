@@ -845,3 +845,10 @@ s requested for user-managed PDF conversion: `Automation_Ecosystem_Project_Journ
 
 - Addendum: Centrino found at 192.168.10.10:8080 (user recalled .9; subnet scan: .10 answers home-server /api/health). network_security_config updated: added 192.168.10.10, removed stale 10.56.197.249 (kept 192.168.10.8 staging). Both variants rebuilt+reinstalled. Live app URL set to Centrino; login page loads from phone (photo 42). Credential login on Centrino NOT done (owner on-device step; no prod passwords via agent). PDF regenerated v2.
 
+
+## Bundled Android app (2026-12-13)
+
+- Reworked from remote-URL shell to bundled application: web UI (../public) synced into APK (sync-www.ps1 + manual asset copy because cap sync broken by corrupted android/node_modules minimatch - refresh npm install sometime). capacitor.config: no server.url, androidScheme http. MainActivity no longer loadUrl(server); bundled app loads locally, ServerConfigPlugin returns '' (relative mode).
+- Transport: ApiProxyWebViewClient (BridgeWebViewClient subclass) proxies GET /api/* to configured server with native cookie jar; ApiProxyPlugin.fetchNative carries JSON POST/PUT/DELETE (Chromium interception has no POST body access - verified), chunked begin/append/finishUpload streams multipart uploads. app.js api() + uploadOne + login.html branch to plugin when present; website unchanged. Server: CORS allowlist for app origins in main.go (staging rebuilt, tests pass; Centrino needs no change).
+- Verified on staging: bundled login->portal (session persists), Files via proxy, photo-picker chunked upload landed storage/photos/1000117933.png. Live flavor rebuilt+installed, URL preset Centrino 192.168.10.10:8080, bundled login screen ready for owner credentials. Report: output/android-qa-report/BUNDLED-APP-REPORT.html + HomeServer-Bundled-App-Report.pdf.
+

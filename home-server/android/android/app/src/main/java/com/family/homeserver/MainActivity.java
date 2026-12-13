@@ -2,34 +2,53 @@ package com.family.homeserver;
 
 import android.app.AlertDialog;
 import android.app.DownloadManager;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.text.InputType;
+import android.os.Build;
 import android.webkit.CookieManager;
 import android.webkit.URLUtil;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.Toast;
 
+import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebViewClient;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 public class MainActivity extends BridgeActivity {
 
-    private static final String PREFS = "homeserver";
-    private static final String KEY_SERVER_URL = "server_url";
-    // Canonical Centrino LAN default (project-local override per docs/HOME-SERVER-ANDROID-APP-PLAN.md).
-    // The build-time baked URL (capacitor.config server.url) is only a fallback.
-    private static final String DEFAULT_SERVER_URL = "http://192.168.10.8:8080";
+    static final String PREFS = "homeserver";
+    static final String KEY_SERVER_URL = "server_url";
+    // Centrino LAN default (verified 2026-12-13 at 192.168.10.10:8080).
+    // The web UI is bundled in the APK; this URL is only the API base the
+    // bundled app talks to (exposed via ServerConfigPlugin).
+    private static final String DEFAULT_SERVER_URL = "http://192.168.10.10:8080";
 
     private boolean downloadListenerRegistered = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(ServerConfigPlugin.class);
+        registerPlugin(ApiProxyPlugin.class);
         super.onCreate(savedInstanceState);
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().setWebViewClient(new ApiProxyWebViewClient(getBridge()));
+        }
         registerDownloadListener();
         initServerUrl();
     }
@@ -43,6 +62,14 @@ public class MainActivity extends BridgeActivity {
         if (!downloadListenerRegistered && getBridge() != null && getBridge().getWebView() != null) {
             downloadListenerRegistered = true;
             getBridge().getWebView().setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+                // Bundled-app downloads carry the app origin (http://localhost);
+                // rewrite to the configured server, keeping the session cookie
+                // (stored under the app origin by the API proxy).
+                String serverBase = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_SERVER_URL, "");
+                if (url.startsWith("http://localhost/") && serverBase != null && !serverBase.isEmpty()) {
+                    url = serverBase + url.substring("http://localhost".length());
+                }
+                String cookies = CookieManager.getInstance().getCookie(url);
                 String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
                 // Server serves files via /api/files/content?path=<dir>/<name>, so
                 // guessFileName yields "content.png". Prefer the real basename.
@@ -54,7 +81,6 @@ public class MainActivity extends BridgeActivity {
                     }
                 } catch (Exception ignored) { }
                 DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-                String cookies = CookieManager.getInstance().getCookie(url);
                 if (cookies != null) {
                     request.addRequestHeader("Cookie", cookies);
                 }
@@ -72,36 +98,38 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    // Runtime server URL (Phase 3, 2026-12-13): first run asks for the server
-    // address (replaces rebuild-to-change-IP); the choice persists in
-    // SharedPreferences and overrides the build-time baked URL. A background
-    // /api/health probe shows a Retry/Change dialog when unreachable, instead
-    // of the bare WebView error page.
+    // Runtime server URL (Phase 3, 2026-12-13; bundled-assets rework
+    // 2026-12-13): the web UI ships inside the APK and loads locally — it is
+    // NOT loaded from the server. First run asks for the server address; the
+    // choice persists in SharedPreferences and is exposed to the bundled JS
+    // via ServerConfigPlugin as the API base. A background /api/health probe
+    // shows a Retry/Change dialog when unreachable. Changing the URL
+    // reloads the bundled app so it re-reads the plugin value.
     private void initServerUrl() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String saved = prefs.getString(KEY_SERVER_URL, null);
         if (saved == null || saved.isEmpty()) {
             showServerDialog(DEFAULT_SERVER_URL, "Connect to your Home Server",
-                    "Enter the server address (example: http://192.168.10.8:8080). "
+                    "Enter the server address (example: http://192.168.10.10:8080). "
                             + "Leave as-is if you are not sure; you can change it later by clearing app storage.",
                     (url) -> {
                         saveAndLoad(url);
                     });
         } else {
-            applyServerUrl(saved);
+            checkHealth(saved);
         }
     }
 
     private void saveAndLoad(String url) {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_SERVER_URL, url).apply();
-        applyServerUrl(url);
+        reloadBundledApp();
+        checkHealth(url);
     }
 
-    private void applyServerUrl(String url) {
+    private void reloadBundledApp() {
         if (getBridge() != null && getBridge().getWebView() != null) {
-            getBridge().getWebView().loadUrl(url);
+            getBridge().getWebView().reload();
         }
-        checkHealth(url);
     }
 
     private void checkHealth(String baseUrl) {
@@ -118,7 +146,7 @@ public class MainActivity extends BridgeActivity {
             if (!ok) {
                 runOnUiThread(() -> showServerDialog(baseUrl, "Can't reach Home Server",
                         "No response from " + baseUrl + ".\nCheck the server is on and the phone is on the same Wi-Fi, then retry or change the address.",
-                        (url) -> saveAndLoad(url), () -> applyServerUrl(baseUrl)));
+                        (url) -> saveAndLoad(url), () -> { reloadBundledApp(); checkHealth(baseUrl); }));
             }
         }).start();
     }
@@ -152,5 +180,104 @@ public class MainActivity extends BridgeActivity {
         }
         builder.setCancelable(false);
         builder.show();
+    }
+
+    // API proxy (bundled-assets mode): the web UI is served from the APK
+    // (app origin http://localhost) and calls relative /api/* paths. Those
+    // requests are forwarded here to the configured server with the session
+    // cookie (kept under the app origin in CookieManager). This keeps the
+    // page same-origin from its own perspective — fetch/XHR/img/EventSource
+    // and the SameSite=Lax session cookie all behave exactly as on the
+    // website, without needing CORS or Bearer tokens. Static assets are
+    // served locally by Capacitor (superclass) and never proxied.
+    static class ApiProxyWebViewClient extends BridgeWebViewClient {
+
+        ApiProxyWebViewClient(Bridge bridge) {
+            super(bridge);
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            if (uri == null || !"localhost".equals(uri.getHost())
+                    || uri.getPath() == null || !uri.getPath().startsWith("/api/")) {
+                return super.shouldInterceptRequest(view, request);
+            }
+            return proxy(view.getContext(), request, uri);
+        }
+
+        // getPostBodyInputStream() is not on the public WebResourceRequest
+        // interface (hidden API on the WebView provider impl); reflect it.
+        private static InputStream postBody(WebResourceRequest request) {
+            try {
+                return (InputStream) request.getClass().getMethod("getPostBodyInputStream").invoke(request);
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
+
+        private WebResourceResponse proxy(android.content.Context ctx, WebResourceRequest request, Uri uri) {
+            String base = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .getString(KEY_SERVER_URL, "");
+            if (base == null || base.isEmpty()) return null;
+            HttpURLConnection conn = null;
+            try {
+                String target = base + uri.getPath()
+                        + (uri.getEncodedQuery() != null ? "?" + uri.getEncodedQuery() : "");
+                conn = (HttpURLConnection) new URL(target).openConnection();
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(0); // long-lived streams (SSE, video)
+                conn.setInstanceFollowRedirects(false);
+                conn.setRequestMethod(request.getMethod());
+                for (Map.Entry<String, String> h : request.getRequestHeaders().entrySet()) {
+                    String k = h.getKey();
+                    if (k.equalsIgnoreCase("Host") || k.equalsIgnoreCase("Content-Length")
+                            || k.equalsIgnoreCase("Cookie")) continue;
+                    conn.setRequestProperty(k, h.getValue());
+                }
+                String cookie = CookieManager.getInstance().getCookie(base);
+                if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
+                InputStream body = postBody(request);
+                if (body != null && !"GET".equalsIgnoreCase(request.getMethod())
+                        && !"HEAD".equalsIgnoreCase(request.getMethod())) {
+                    conn.setChunkedStreamingMode(8192);
+                    try (OutputStream out = conn.getOutputStream()) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = body.read(buf)) != -1) out.write(buf, 0, n);
+                    }
+                }
+                int status = conn.getResponseCode();
+                // Persist session cookies under the app origin.
+                List<String> setCookies = conn.getHeaderFields().get("Set-Cookie");
+                if (setCookies != null) {
+                    for (String sc : setCookies) CookieManager.getInstance().setCookie(base, sc);
+                }
+                Map<String, String> headers = new HashMap<>();
+                for (Map.Entry<String, List<String>> e : conn.getHeaderFields().entrySet()) {
+                    if (e.getKey() != null && !e.getValue().isEmpty()
+                            && !e.getKey().equalsIgnoreCase("Transfer-Encoding")) {
+                        headers.put(e.getKey(), e.getValue().get(0));
+                    }
+                }
+                String reason = conn.getResponseMessage() == null ? "" : conn.getResponseMessage();
+                InputStream stream = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                if (stream == null) stream = new ByteArrayInputStream(new byte[0]);
+                String mime = conn.getContentType();
+                String type = mime;
+                String encoding = "utf-8";
+                if (mime != null && mime.contains(";")) {
+                    String[] parts = mime.split(";", 2);
+                    type = parts[0].trim();
+                    for (String p : parts[1].split(";")) {
+                        String t = p.trim();
+                        if (t.toLowerCase().startsWith("charset=")) encoding = t.substring(8);
+                    }
+                }
+                return new WebResourceResponse(type, encoding, status, reason, headers, stream);
+            } catch (Exception ignored) {
+                return null; // WebView surfaces its network error page; health dialog covers UX
+            }
+        }
     }
 }

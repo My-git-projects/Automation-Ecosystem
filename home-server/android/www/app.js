@@ -1,0 +1,1705 @@
+/* Home Server frontend — vanilla JS, no build step. */
+(function () {
+  'use strict';
+
+  var state = {
+    me: null,
+    perms: new Set(),
+    view: 'portal',
+    path: '',
+    entries: [],
+    favSet: new Set(),
+    allPerms: [],
+    permTarget: null,
+    rolesData: null,
+    adminTab: 'users',
+    notesScope: 'personal'
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var has = function (p) { return state.perms.has(p); };
+
+  /* API base: empty on the website (same-origin relative paths). In the
+     bundled Android app the native ServerConfig plugin supplies the
+     configured server URL and all API calls go there cross-origin. */
+  var API_BASE = '';
+  var apiBaseReady = (function () {
+    try {
+      var plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ServerConfig;
+      if (plugin && typeof plugin.getServerUrl === 'function') {
+        return plugin.getServerUrl().then(function (r) {
+          if (r && r.url) API_BASE = String(r.url).replace(/\/+$/, '');
+        }).catch(function () { /* keep relative */ });
+      }
+    } catch (e) { /* not in the app shell */ }
+    return Promise.resolve();
+  })();
+  var apiUrl = function (p) { return API_BASE + p; };
+
+  var contentUrl = function (p) { return apiUrl('/api/files/content?path=' + encodeURIComponent(p)); };
+  var thumbUrl = function (p, size) { return apiUrl('/api/files/thumb?path=' + encodeURIComponent(p) + '&size=' + (size || 'thumb')); };
+
+  /* Day (neo-brutalist) / night (glass) theme toggle — choice persists
+     per browser in localStorage; first visit follows prefers-color-scheme
+     (handled by the inline head script setting window.__homeTheme). */
+  var SUN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  var MOON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  function applyTheme(t, persist) {
+    document.documentElement.setAttribute('data-theme', t);
+    var link = document.getElementById('themeStylesheet');
+    if (link) link.href = '/styles-' + t + '.css';
+    if (persist) { try { localStorage.setItem('home-theme', t); } catch (e) {} }
+    var btn = document.getElementById('themeToggle');
+    if (btn) {
+      var night = t === 'night';
+      btn.innerHTML = night ? SUN_SVG : MOON_SVG;
+      btn.setAttribute('aria-pressed', night ? 'true' : 'false');
+      var label = night ? 'Switch to day mode' : 'Switch to night mode';
+      btn.setAttribute('aria-label', label);
+      btn.title = label;
+    }
+    window.__homeTheme = t;
+  }
+  (function initThemeToggle() {
+    var btn = document.getElementById('themeToggle');
+    if (!btn) return;
+    applyTheme(window.__homeTheme === 'night' ? 'night' : 'day', false);
+    btn.addEventListener('click', function () {
+      applyTheme(window.__homeTheme === 'night' ? 'day' : 'night', true);
+    });
+  })();
+
+  var toastTimer = null;
+  function toast(msg, isError) {
+    var t = $('toast');
+    var hasMark = /^[✓⚠!]/.test(msg);
+    t.textContent = (hasMark ? '' : (isError ? '\u26A0 ' : '\u2713 ')) + msg;
+    t.setAttribute('role', isError ? 'alert' : 'status');
+    t.classList.toggle('error', !!isError);
+    t.classList.toggle('success', !isError);
+    t.classList.add('show');
+    if (t.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      t.animate(isError ? [
+        { opacity: 0, transform: 'translateX(-50%) translateY(16px) scale(0.96)' },
+        { opacity: 1, offset: 0.35, transform: 'translateX(-50%) translateY(0) scale(1.04)' },
+        { offset: 0.55, transform: 'translateX(calc(-50% + 5px)) translateY(0) scale(1)' },
+        { offset: 0.72, transform: 'translateX(calc(-50% - 4px)) translateY(0) scale(1)' },
+        { offset: 0.88, transform: 'translateX(calc(-50% + 2px)) translateY(0) scale(1)' },
+        { transform: 'translateX(-50%) translateY(0) scale(1)' }
+      ] : [
+        { opacity: 0, transform: 'translateX(-50%) translateY(16px) scale(0.96)' },
+        { opacity: 1, transform: 'translateX(-50%) translateY(0) scale(1)' }
+      ], { duration: isError ? 380 : 220, easing: 'ease-out' });
+    }
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3400);
+  }
+
+  function animateOut(el) {
+    if (!el || !el.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+    return el.animate([
+      { opacity: 1, transform: 'scale(1)' },
+      { opacity: 0, transform: 'scale(0.95) translateY(6px)' }
+    ], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.catch(function () {});
+  }
+
+  /* -------- modal helpers: focus in, trap, Escape, restore (exam U-X3) -------- */
+  var lastModalTrigger = null;
+  function modalFocusables(container) {
+    return Array.prototype.slice.call(container.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter(function (el) { return el.offsetParent !== null; });
+  }
+  function openModal(backdrop, focusEl) {
+    lastModalTrigger = document.activeElement;
+    backdrop.classList.add('open');
+    var t = focusEl || backdrop.querySelector('input, button');
+    if (t) t.focus();
+  }
+  function closeModal(backdrop) {
+    backdrop.classList.remove('open');
+    if (lastModalTrigger && document.contains(lastModalTrigger)) lastModalTrigger.focus();
+  }
+  document.addEventListener('keydown', function (e) {
+    var order = ['actionBackdrop', 'previewBackdrop', 'permBackdrop'];
+    var open = null;
+    for (var i = 0; i < order.length; i++) {
+      var bd = document.getElementById(order[i]);
+      if (bd && bd.classList.contains('open')) { open = bd; break; }
+    }
+    if (!open) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (open.id === 'previewBackdrop') { $('previewBody').innerHTML = ''; }
+      closeModal(open);
+      return;
+    }
+    if (e.key === 'Tab') {
+      var items = modalFocusables(open);
+      if (!items.length) return;
+      var first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+
+  /* -------- generic action modal: replaces prompt()/confirm() (exam U-X1) -------- */
+  var actionOnConfirm = null;
+  function setActionError(msg) {
+    var e = $('actionError');
+    if (msg) { e.textContent = msg; e.classList.remove('hidden'); } else { e.classList.add('hidden'); }
+  }
+  function openActionModal(opts) {
+    $('actionTitle').textContent = opts.title;
+    var body = $('actionBody');
+    body.innerHTML = '';
+    if (opts.build) opts.build(body);
+    setActionError('');
+    var confirmBtn = $('actionConfirm');
+    confirmBtn.textContent = opts.confirmLabel || 'Confirm';
+    confirmBtn.className = 'btn ' + (opts.danger ? 'danger' : 'primary');
+    confirmBtn.disabled = !!opts.confirmDisabled;
+    actionOnConfirm = opts.onConfirm || null;
+    var first = body.querySelector('input') || confirmBtn;
+    openModal($('actionBackdrop'), first);
+  }
+  function closeActionModal() { closeModal($('actionBackdrop')); }
+  $('actionForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!actionOnConfirm) { closeActionModal(); return; }
+    var r = actionOnConfirm($('actionBody'));
+    if (r === false) return; // validation failed; modal stays open
+    closeActionModal();
+  });
+  $('actionCancel').addEventListener('click', closeActionModal);
+  $('actionBackdrop').addEventListener('click', function (e) { if (e.target === this) closeActionModal(); });
+  function confirmAction(title, message, confirmLabel, danger, onConfirm) {
+    openActionModal({
+      title: title, confirmLabel: confirmLabel, danger: danger,
+      build: function (body) {
+        var p = document.createElement('p');
+        p.className = 'muted';
+        p.textContent = message;
+        body.appendChild(p);
+      },
+      onConfirm: function () { onConfirm(); }
+    });
+  }
+  function logicalParentStr(p) {
+    var i = p.lastIndexOf('/');
+    return i < 0 ? '' : p.slice(0, i);
+  }
+  function openMovePicker(fromPath) {
+    var picker = { path: logicalParentStr(fromPath) };
+    openActionModal({
+      title: 'Move file',
+      confirmLabel: 'Move here',
+      build: function (body) {
+        body.innerHTML = '<p class="muted small">Destination folder: <strong id="moveCurrent"></strong></p>' +
+          '<div id="moveDirList" style="display:flex;flex-direction:column;gap:0.4rem;max-height:260px;overflow:auto"></div>';
+        renderMoveDirs();
+      },
+      onConfirm: function () {
+        if (!picker.path || picker.path === 'personal') { setActionError('Pick a folder inside an area.'); return false; }
+        apiJSON('/api/files/move', 'POST', { from: fromPath, toDir: picker.path })
+          .then(function () { toast('Moved'); loadFiles(state.path); })
+          .catch(function (e) { toast(e.message, true); });
+      }
+    });
+    function renderMoveDirs() {
+      var label = $('moveCurrent');
+      var list = $('moveDirList');
+      if (!label || !list) return;
+      label.textContent = picker.path || 'Home — choose an area';
+      $('actionConfirm').disabled = !picker.path || picker.path === 'personal';
+      api('/api/files?path=' + encodeURIComponent(picker.path)).then(function (data) {
+        var dirs = (data.entries || []).filter(function (en) { return en.type === 'dir'; });
+        var html = '';
+        if (picker.path) html += '<button type="button" class="btn small-btn" data-move-up="1" style="justify-content:flex-start">Up one level</button>';
+        html += dirs.map(function (d) {
+          return '<button type="button" class="btn small-btn" data-move-dir="' + esc(d.path) + '" style="justify-content:flex-start">' + svgIcon('folder') + esc(d.name) + '</button>';
+        }).join('');
+        if (!dirs.length) html += '<p class="muted small">No subfolders here.</p>';
+        list.innerHTML = html;
+        list.querySelectorAll('[data-move-dir]').forEach(function (b) {
+          b.addEventListener('click', function () { picker.path = b.dataset.moveDir; renderMoveDirs(); });
+        });
+        var up = list.querySelector('[data-move-up]');
+        if (up) up.addEventListener('click', function () { picker.path = logicalParentStr(picker.path); renderMoveDirs(); });
+      }).catch(function (e) { setActionError(e.message); });
+    }
+  }
+
+  function loginRedirect() {
+    var next = location.pathname + location.search;
+    location.replace('/login.html?next=' + encodeURIComponent(next));
+  }
+
+  function handleApiResponse(status, ok, data, path) {
+    if (status === 401 && path.indexOf('/api/auth/') !== 0) { loginRedirect(); throw new Error('Signed out.'); }
+    if (status === 403 && data.code === 'PASSWORD_CHANGE_REQUIRED') {
+      showView('profile');
+      toast('You must change your password first.', true);
+      throw new Error(data.error);
+    }
+    if (!ok) {
+      var e = new Error(data.error || ('Request failed (' + status + ')'));
+      e.status = status; e.code = data.code;
+      throw e;
+    }
+    return data;
+  }
+
+  function nativeApiPlugin() {
+    try {
+      var p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ApiProxy;
+      return (p && typeof p.fetchNative === 'function') ? p : null;
+    } catch (e) { return null; }
+  }
+
+  function api(path, opts) {
+    opts = opts || {};
+    var headers = Object.assign({}, opts.headers || {});
+    headers['X-Home-App'] = '1';
+    var plugin = nativeApiPlugin();
+    if (plugin) {
+      // Bundled Android app: native transport (interception cannot forward
+      // POST bodies). Body is a JSON string for all api() callers.
+      return plugin.fetchNative({
+        method: opts.method || 'GET',
+        path: path,
+        headers: headers,
+        body: opts.body !== undefined ? opts.body : null
+      }).then(function (res) {
+        var data = {};
+        try { data = JSON.parse(res.body || '{}'); } catch (e) { /* ignore */ }
+        return handleApiResponse(res.status, res.status >= 200 && res.status < 300, data, path);
+      });
+    }
+    var init = { method: opts.method || 'GET', headers: headers, credentials: 'include' };
+    if (opts.body !== undefined) init.body = opts.body;
+    return apiBaseReady.then(function () { return fetch(apiUrl(path), init); }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        return handleApiResponse(r.status, r.ok, data, path);
+      });
+    });
+  }
+  function apiJSON(path, method, obj) {
+    return api(path, { method: method, headers: { 'Content-Type': 'application/json' }, body: obj ? JSON.stringify(obj) : undefined });
+  }
+
+  function fmtSize(bytes) {
+    if (bytes == null) return '';
+    var units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var i = 0, v = bytes;
+    while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+    return (i === 0 ? String(Math.round(v)) : v.toFixed(v >= 100 ? 0 : 1)) + ' ' + units[i];
+  }
+  function fmtDate(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    return isNaN(d) ? iso : d.toLocaleString();
+  }
+  var ICON_PATHS = {
+    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+    video: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m10 9.5 5 2.5-5 2.5z" fill="currentColor" stroke="none"/>',
+    doc: '<path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/><path d="M9 12h6M9 16h6"/>',
+    pdf: '<path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/><text x="9" y="17" font-size="5.2" fill="currentColor" stroke="none" font-weight="700">PDF</text>',
+    music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    archive: '<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/>',
+    lock: '<rect x="4.5" y="11" width="15" height="9.5" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="15.7" r="1.3" fill="currentColor" stroke="none"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.4 3.3-5 6.5-5s5.8 1.6 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.6M18.6 15.4c1.6.7 2.6 2.1 3 4.6"/>',
+    flask: '<path d="M9.5 3h5"/><path d="M10.5 3v5.2L4.8 18a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3L13.5 8.2V3"/><path d="M7.8 14.5h8.4"/>',
+    pin: '<path d="M12 21.5s-6.8-5.4-6.8-10.8a6.8 6.8 0 0 1 13.6 0C18.8 16.1 12 21.5 12 21.5z"/><circle cx="12" cy="10.5" r="2.4"/>',
+    download: '<path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.6 3.6a2.1 2.1 0 0 1 3 3L7.5 18.7 3.5 19.7l1-4z"/>',
+    move: '<path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/>',
+    trash: '<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>',
+    more: '<circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7.1l1.7-1.7"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    home2: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
+    sparkle: '<path d="M12 2l2.1 7.9L22 12l-7.9 2.1L12 22l-2.1-7.9L2 12l7.9-2.1z" fill="currentColor" stroke="none"/>',
+    upload: '<path d="M12 16V4"/><path d="m6.5 9.5 5.5-5.5 5.5 5.5"/><path d="M4 20h16"/>',
+    wifi: '<path d="M2.5 9a15 15 0 0 1 19 0"/><path d="M5.5 12.5a10.5 10.5 0 0 1 13 0"/><path d="M8.6 15.8a6 6 0 0 1 6.8 0"/><circle cx="12" cy="19.4" r="1.1" fill="currentColor" stroke="none"/>'
+  };
+  function svgIcon(name, cls) {
+    cls = cls || '';
+    return '<svg class="ic ' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_PATHS[name] || ICON_PATHS.doc) + '</svg>';
+  }
+  function kindFor(name) {
+    var ext = (name.split('.').pop() || '').toLowerCase();
+    if (['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v'].indexOf(ext) >= 0) return { icon: 'video', cls: 'ic-video' };
+    if (['mp3', 'wav', 'flac', 'ogg'].indexOf(ext) >= 0) return { icon: 'music', cls: 'ic-video' };
+    if (ext === 'pdf') return { icon: 'pdf', cls: '' };
+    if (['zip', 'rar', '7z', 'tar', 'gz'].indexOf(ext) >= 0) return { icon: 'archive', cls: 'ic-shared' };
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].indexOf(ext) >= 0) return { icon: 'image', cls: 'ic-photo' };
+    return { icon: 'doc', cls: 'ic-doc' };
+  }
+  function iconFor(name) {
+    var k = kindFor(name);
+    return svgIcon(k.icon, k.cls);
+  }
+  function isImage(name) { return ['jpg', 'jpeg', 'png', 'gif', 'webp'].indexOf((name.split('.').pop() || '').toLowerCase()) >= 0; }
+  function isVideo(name) { return ['mp4', 'webm', 'mov', 'm4v'].indexOf((name.split('.').pop() || '').toLowerCase()) >= 0; }
+
+  /* ---------------- navigation ---------------- */
+  function setNavHidden(view, hidden) {
+    document.querySelectorAll('[data-view="' + view + '"]').forEach(function (el) { el.hidden = hidden; });
+  }
+
+  function canAccessView(name) {
+    if (name === 'files') return has('files.browse');
+    if (name === 'notes') return has('notes.read');
+    if (name === 'trash') return has('files.delete') || has('files.restore') || has('files.permanent_delete');
+    if (name === 'admin') return has('users.manage') || has('roles.manage') || has('audit.view') || has('notifications.manage');
+    return true; // portal, profile
+  }
+
+  function showView(name) {
+    if (!canAccessView(name)) {
+      toast('You do not have access to that section.', true);
+      name = 'portal';
+    }
+    state.view = name;
+    updateFabVisibility();
+    ['portal', 'files', 'notes', 'trash', 'admin', 'profile'].forEach(function (v) {
+      $('view-' + v).hidden = v !== name;
+    });
+    var section = $('view-' + name);
+    if (section && section.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      section.animate([
+        { opacity: 0, transform: 'translateY(6px)' },
+        { opacity: 1, transform: 'translateY(0)' }
+      ], { duration: 180, easing: 'ease-out' });
+    }
+    document.querySelectorAll('#mainNav button, .bottom-nav [data-view]').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.view === name);
+    });
+    if (name === 'portal') loadPortal();
+    if (name === 'notes') loadNotesList();
+    if (name === 'files') loadFiles(state.path);
+    if (name === 'trash') loadTrash();
+    if (name === 'admin') {
+      if (state.adminTab === 'users' && !has('users.manage')) {
+        state.adminTab = has('roles.manage') ? 'roles' : 'notif';
+      }
+      loadAdminTab(state.adminTab);
+    }
+  }
+  document.querySelectorAll('#mainNav button').forEach(function (b) {
+    b.addEventListener('click', function () { showView(b.dataset.view); });
+  });
+  document.querySelectorAll('.bottom-nav [data-view]').forEach(function (b) {
+    b.addEventListener('click', function () { showView(b.dataset.view); });
+  });
+
+  $('logoutBtn').addEventListener('click', function () {
+    api('/api/auth/logout', { method: 'POST' }).catch(function () {}).then(function () {
+      location.replace('/login.html');
+    });
+  });
+
+  /* ---------------- portal ---------------- */
+  function ecoTileHTML(link, eco) {
+    var online = eco && eco.online;
+    var target = (link.url || '').replace(/\/+$/, '') + '/login.html';
+    return '<a class="eco-tile" href="' + esc(target) + '" target="_blank" rel="noopener">' +
+      '<span class="eco-head"><span class="eco-icon">' + svgIcon('flask') + '</span><h3>Automation Ecosystem</h3></span>' +
+      '<span class="eco-text">' +
+      '<span class="eco-status-line"><span class="status-dot' + (online ? ' on' : '') + '"></span>' +
+      (online ? 'Command Center is online' : 'Command Center is offline — start it on the main PC') + '</span>' +
+      '<p>Run tests on the main PC → opens its sign-in page</p></span></a>';
+  }
+
+  function openLinkEditor(link) {
+    openActionModal({
+      title: 'Edit link', confirmLabel: 'Save link',
+      build: function (body) {
+        body.innerHTML =
+          '<label class="field"><span>Name</span><input type="text" id="lnName" maxlength="60" value="' + esc(link.name || '') + '" required></label>' +
+          '<label class="field"><span>URL</span><input type="url" id="lnUrl" value="' + esc(link.url || '') + '" required></label>' +
+          '<label class="field"><span>Description</span><input type="text" id="lnDesc" maxlength="140" value="' + esc(link.desc || '') + '"></label>' +
+          '<div class="inline-form">' +
+          '<label class="field"><span>Emoji</span><input type="text" id="lnEmoji" maxlength="4" value="' + esc(link.emoji || '') + '"></label>' +
+          '<label class="field"><span>Kind</span><select id="lnKind"><option value="link"' + (link.kind !== 'ecosystem' ? ' selected' : '') + '>Link</option><option value="ecosystem"' + (link.kind === 'ecosystem' ? ' selected' : '') + '>Automation Ecosystem</option></select></label>' +
+          '<label class="field"><span>Who can see it</span><select id="lnVisibility"><option value="all"' + (link.visibility !== 'admin' ? ' selected' : '') + '>Everyone signed in</option><option value="admin"' + (link.visibility === 'admin' ? ' selected' : '') + '>Admins only</option></select></label>' +
+          '</div>';
+      },
+      onConfirm: function (body) {
+        var name = body.querySelector('#lnName').value.trim();
+        var url = body.querySelector('#lnUrl').value.trim();
+        if (!name || !url) { setActionError('Name and URL are required.'); return false; }
+        apiJSON('/api/links/' + encodeURIComponent(link.id), 'PUT', {
+          name: name, url: url,
+          desc: body.querySelector('#lnDesc').value,
+          emoji: body.querySelector('#lnEmoji').value,
+          kind: body.querySelector('#lnKind').value,
+          visibility: body.querySelector('#lnVisibility') ? body.querySelector('#lnVisibility').value : 'all'
+        }).then(function () { toast('Link updated'); loadPortal(); })
+          .catch(function (e) { toast(e.message, true); });
+      }
+    });
+  }
+
+  function loadWifiCard() {
+    var card = $('wifiCard');
+    if (!card) return;
+    if (!has('settings.manage')) { card.classList.add('hidden'); card.innerHTML = ''; return; }
+    card.classList.remove('hidden');
+    api('/api/settings/wifi').then(function (s) {
+      if (!s.configured) {
+        card.innerHTML = '<h3 style="margin-top:0">Home Wi-Fi</h3>' +
+          '<p class="muted small">Share your Wi-Fi with a QR code guests can scan. Only admins see this card.</p>' +
+          '<form id="wifiSetupForm"><div class="inline-form">' +
+          '<label class="field"><span>SSID (network name)</span><input type="text" id="wifiSsid" required maxlength="32"></label>' +
+          '<label class="field"><span>Password</span><input type="password" id="wifiPw"></label>' +
+          '<label class="field"><span>Security</span><select id="wifiSec"><option value="WPA">WPA/WPA2</option><option value="WEP">WEP</option><option value="nopass">No password</option></select></label>' +
+          '<button class="btn primary" type="submit">Save &amp; show QR</button></div></form>';
+        $('wifiSetupForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          apiJSON('/api/settings/wifi', 'PUT', { ssid: $('wifiSsid').value, password: $('wifiPw').value, security: $('wifiSec').value })
+            .then(function () { toast('Wi-Fi settings saved'); loadWifiCard(); })
+            .catch(function (err) { toast(err.message, true); });
+        });
+        return;
+      }
+      card.innerHTML = '<h3 style="margin-top:0">Home Wi-Fi</h3><div class="wifi-body">' +
+        '<img class="wifi-qr" src="/api/settings/wifi-qr.png?t=' + Date.now() + '" alt="QR code to join ' + esc(s.ssid) + '">' +
+        '<div class="wifi-info"><strong>' + esc(s.ssid) + '</strong><span class="muted small">' + esc(s.security) + '</span>' +
+        '<span id="wifiPwText" class="muted small">Password hidden</span>' +
+        '<div class="row-actions"><button type="button" class="btn small-btn" id="wifiRevealBtn">Reveal password</button>' +
+        '<button type="button" class="btn small-btn" id="wifiCopyBtn">Copy password</button>' +
+        '<button type="button" class="btn small-btn" id="wifiEditBtn">Edit</button></div>' +
+        '<span class="muted small">Point a phone camera at the code to join this Wi-Fi.</span></div></div>';
+      var cachedPw = null, revealed = false;
+      function fetchPw() {
+        if (cachedPw !== null) return Promise.resolve(cachedPw);
+        return api('/api/settings/wifi?reveal=1').then(function (r) { cachedPw = r.password || ''; return cachedPw; });
+      }
+      $('wifiRevealBtn').addEventListener('click', function () {
+        if (revealed) {
+          revealed = false;
+          $('wifiPwText').textContent = 'Password hidden';
+          this.textContent = 'Reveal password';
+          return;
+        }
+        fetchPw().then(function (pw) {
+          revealed = true;
+          $('wifiPwText').textContent = 'Password: ' + (pw || '(none)');
+          $('wifiRevealBtn').textContent = 'Hide password';
+        }).catch(function (e) { toast(e.message, true); });
+      });
+      $('wifiCopyBtn').addEventListener('click', function () {
+        fetchPw().then(function (pw) {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(pw).then(function () { toast('Wi-Fi password copied'); },
+              function () { toast('Copy failed — use Reveal to read it.', true); });
+          } else {
+            openActionModal({
+              title: 'Wi-Fi password', confirmLabel: 'Done',
+              build: function (body) {
+                body.innerHTML = '<label class="field"><span>Password (copy manually)</span><input type="text" id="actionInput" readonly value="' + esc(pw) + '"></label>';
+                setTimeout(function () { var i = body.querySelector('#actionInput'); if (i) i.select(); }, 50);
+              },
+              onConfirm: function () {}
+            });
+          }
+        }).catch(function (e) { toast(e.message, true); });
+      });
+      $('wifiEditBtn').addEventListener('click', function () {
+        fetchPw().then(function (pw) {
+          openActionModal({
+            title: 'Edit Wi-Fi', confirmLabel: 'Save',
+            build: function (body) {
+              body.innerHTML =
+                '<label class="field"><span>SSID (network name)</span><input type="text" id="ewSsid" maxlength="32" value="' + esc(s.ssid) + '" required></label>' +
+                '<label class="field"><span>Password</span><input type="password" id="ewPw" value="' + esc(pw) + '"></label>' +
+                '<label class="field"><span>Security</span><select id="ewSec"><option value="WPA"' + (s.security === 'WPA' ? ' selected' : '') + '>WPA/WPA2</option><option value="WEP"' + (s.security === 'WEP' ? ' selected' : '') + '>WEP</option><option value="nopass"' + (s.security === 'nopass' ? ' selected' : '') + '>No password</option></select></label>';
+            },
+            onConfirm: function (body) {
+              apiJSON('/api/settings/wifi', 'PUT', {
+                ssid: body.querySelector('#ewSsid').value,
+                password: body.querySelector('#ewPw').value,
+                security: body.querySelector('#ewSec').value
+              }).then(function () { toast('Wi-Fi settings saved'); loadWifiCard(); })
+                .catch(function (e) { toast(e.message, true); });
+            }
+          });
+        }).catch(function (e) { toast(e.message, true); });
+      });
+    }).catch(function () { card.classList.add('hidden'); });
+  }
+
+  /* -------- upload FAB (p5f): replaces per-card + toolbar upload buttons -------- */
+  var fabOpen = false;
+  function updateFabVisibility() {
+    var wrap = $('uploadFabWrap');
+    if (!wrap) return;
+    var show = has('files.upload') && (state.view === 'portal' || state.view === 'files');
+    wrap.classList.toggle('hidden', !show);
+    if (!show) closeFab();
+  }
+  function closeFab() {
+    fabOpen = false;
+    var menu = $('fabMenu'), wrap = $('uploadFabWrap'), btn = $('uploadFab');
+    if (menu) menu.classList.add('hidden');
+    if (wrap) wrap.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+  function pickFiles(dest, accept) {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    if (accept) input.accept = accept;
+    input.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      if (!files.length) return;
+      uploadFilesTo(dest, files, function () {
+        if (state.view === 'files') loadFiles(state.path); else loadPortal();
+      });
+    });
+    input.click();
+  }
+  function renderFabMenu() {
+    var opts = [];
+    if (state.view === 'files') opts.push({ label: 'Upload here', icon: 'upload', dest: state.path, accept: '' });
+    opts.push({ label: 'Photo', icon: 'image', dest: 'photos', accept: 'image/*' });
+    opts.push({ label: 'Video', icon: 'video', dest: 'videos', accept: 'video/*' });
+    opts.push({ label: 'Document', icon: 'doc', dest: 'docs', accept: '.pdf,.txt,.md,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip' });
+    opts.push({ label: 'Shared file', icon: 'users', dest: 'shared', accept: '' });
+    opts.push({ label: 'Personal file', icon: 'lock', dest: 'personal/' + state.me.username, accept: '' });
+    $('fabMenu').innerHTML = opts.map(function (o) {
+      return '<button type="button" class="btn fab-opt" role="menuitem" data-fab-dest="' + esc(o.dest) + '" data-fab-accept="' + esc(o.accept) + '">' + svgIcon(o.icon) + esc(o.label) + '</button>';
+    }).join('');
+    $('fabMenu').querySelectorAll('[data-fab-dest]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var dest = b.dataset.fabDest, accept = b.dataset.fabAccept;
+        closeFab();
+        pickFiles(dest, accept);
+      });
+    });
+  }
+  $('uploadFab').addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    if (fabOpen) { closeFab(); return; }
+    renderFabMenu();
+    fabOpen = true;
+    $('fabMenu').classList.remove('hidden');
+    $('uploadFabWrap').classList.add('open');
+    $('uploadFab').setAttribute('aria-expanded', 'true');
+    var first = $('fabMenu').querySelector('button');
+    if (first) first.focus();
+  });
+  document.addEventListener('click', function (e) {
+    if (fabOpen && !e.target.closest('#uploadFabWrap')) closeFab();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && fabOpen) { closeFab(); $('uploadFab').focus(); }
+  });
+
+  /* -------- broadcast notifications (p5f) -------- */
+  var lastUnread = 0, lastBannerId = null;
+  function refreshBellAndBanner() {
+    var wrap = $('bellWrap'), badge = $('bellBadge');
+    if (!has('notifications.read')) {
+      if (wrap) wrap.classList.add('hidden');
+      var b0 = $('portalBanner'); if (b0) b0.classList.add('hidden');
+      return;
+    }
+    if (wrap) wrap.classList.remove('hidden');
+    api('/api/notifications').then(function (data) {
+      var unread = data.unread || 0;
+      var bellBtn = $('bellBtn');
+      if (bellBtn) bellBtn.classList.toggle('has-unread', unread > 0);
+      if (badge) {
+        badge.textContent = unread > 99 ? '99+' : String(unread);
+        badge.classList.toggle('hidden', unread === 0);
+      }
+      if (unread > lastUnread) {
+        [[badge, 'pop'], [bellBtn, 'wiggle']].forEach(function (pair) {
+          if (!pair[0]) return;
+          pair[0].classList.remove(pair[1]);
+          void pair[0].offsetWidth;
+          pair[0].classList.add(pair[1]);
+          pair[0].addEventListener('animationend', function () { pair[0].classList.remove(pair[1]); }, { once: true });
+        });
+      }
+      lastUnread = unread;
+      var banner = $('portalBanner');
+      var top = (data.notifications || []).filter(function (n) { return !n.read && (n.level === 'warn' || n.level === 'alert'); })[0];
+      if (banner && top) {
+        banner.className = 'card portal-banner-' + top.level;
+        if (top.id !== lastBannerId) {
+          lastBannerId = top.id;
+          banner.style.animation = 'none';
+          void banner.offsetWidth;
+          banner.style.animation = '';
+        }
+        banner.innerHTML = '<strong>' + esc(top.title) + '</strong> <span class="muted small">— ' + esc(top.body) + '</span> ' +
+          '<button type="button" class="btn small-btn" data-banner-dismiss="' + esc(top.id) + '" style="margin-left:0.5rem">Dismiss</button>';
+        banner.querySelector('[data-banner-dismiss]').addEventListener('click', function () {
+          api('/api/notifications/' + encodeURIComponent(top.id) + '/read', { method: 'POST' })
+            .then(function () { refreshBellAndBanner(); })
+            .catch(function (e) { toast(e.message, true); });
+        });
+      } else if (banner) {
+        lastBannerId = null;
+        banner.classList.add('hidden');
+      }
+    }).catch(function () { /* bell stays as-is on transient errors */ });
+  }
+
+  function startNotifStream() {
+    if (!('EventSource' in window)) return;
+    var es = new EventSource(apiUrl('/api/notifications/stream'), { withCredentials: true });
+    es.addEventListener('changed', function () { refreshBellAndBanner(); });
+  }
+
+  function renderNotifList(notifs) {
+    var list = $('notifList');
+    if (!notifs.length) { list.innerHTML = '<p class="muted small">No notifications.</p>'; return; }
+    list.innerHTML = notifs.map(function (n) {
+      return '<div class="notif-item level-' + esc(n.level) + (n.read ? '' : ' unread') + '" data-notif-id="' + esc(n.id) + '" tabindex="0" role="button" aria-label="' + esc(n.title) + '">' +
+        '<div class="notif-title">' + esc(n.title) + (n.read ? '' : ' <span class="muted small">(new)</span>') + '</div>' +
+        '<div>' + esc(n.body || '') + '</div>' +
+        '<div class="notif-meta">' + esc(n.level) + ' · from ' + esc(n.createdBy) + ' · ' + esc(fmtDate(n.createdAt)) + '</div></div>';
+    }).join('');
+    list.querySelectorAll('[data-notif-id]').forEach(function (el) {
+      function act() {
+        api('/api/notifications/' + encodeURIComponent(el.dataset.notifId) + '/read', { method: 'POST' })
+          .then(function () { return api('/api/notifications'); })
+          .then(function (data) { renderNotifList(data.notifications || []); refreshBellAndBanner(); })
+          .catch(function (e) { toast(e.message, true); });
+      }
+      el.addEventListener('click', act);
+      el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); act(); } });
+    });
+  }
+  function openNotifPanel() {
+    api('/api/notifications').then(function (data) {
+      renderNotifList(data.notifications || []);
+      openModal($('notifBackdrop'), $('notifMarkAll'));
+      refreshBellAndBanner();
+    }).catch(function (e) { toast(e.message, true); });
+  }
+  $('bellBtn').addEventListener('click', openNotifPanel);
+  $('notifClose').addEventListener('click', function () { closeModal($('notifBackdrop')); });
+  $('notifBackdrop').addEventListener('click', function (e) { if (e.target === this) closeModal(this); });
+  $('notifMarkAll').addEventListener('click', function () {
+    api('/api/notifications/read-all', { method: 'POST' })
+      .then(function () { return api('/api/notifications'); })
+      .then(function (data) { renderNotifList(data.notifications || []); refreshBellAndBanner(); })
+      .catch(function (e) { toast(e.message, true); });
+  });
+
+  function loadAdminNotifs() {
+    api('/api/admin/notifications').then(function (data) {
+      var list = data.notifications || [];
+      $('notifAdminList').innerHTML = list.length ? list.map(function (n) {
+        return '<div class="notif-item"><div class="notif-title">' + esc(n.title) + '</div>' +
+          '<div>' + esc(n.body || '') + '</div>' +
+          '<div class="notif-meta">' + esc(n.level) + ' · to ' + esc(n.audience) + ' (' + (n.recipients || 0) + ' users, ' + (n.readCount || 0) + ' read) · by ' + esc(n.createdBy) + ' · ' + esc(fmtDate(n.createdAt)) + (n.expiresAt ? ' · expires ' + esc(fmtDate(n.expiresAt)) : '') + '</div>' +
+          '<div class="row-actions" style="margin-top:0.4rem"><button type="button" class="btn small-btn danger" data-notif-delete="' + esc(n.id) + '">Delete</button></div></div>';
+      }).join('') : '<p class="muted small">No broadcasts yet.</p>';
+      $('notifAdminList').querySelectorAll('[data-notif-delete]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          confirmAction('Delete broadcast?', 'It disappears from everyone\u2019s notification panel immediately.', 'Delete', true, function () {
+            api('/api/admin/notifications/' + encodeURIComponent(b.dataset.notifDelete), { method: 'DELETE' })
+              .then(function () { toast('Broadcast deleted'); loadAdminNotifs(); refreshBellAndBanner(); })
+              .catch(function (e) { toast(e.message, true); });
+          });
+        });
+      });
+    }).catch(function (e) { toast(e.message, true); });
+  }
+  $('broadcastForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    apiJSON('/api/admin/notifications', 'POST', {
+      title: $('ntTitle').value, body: $('ntBody').value,
+      level: $('ntLevel').value, audience: $('ntAudience').value,
+      expiresInHours: parseInt($('ntExpiry').value || '0', 10) || 0
+    }).then(function (r) {
+      toast('Broadcast sent to ' + (r.notification ? r.notification.recipients : 'users') + ' user(s)');
+      e.target.reset();
+      loadAdminNotifs();
+      refreshBellAndBanner();
+    }).catch(function (err) { toast(err.message, true); });
+  });
+
+  function loadPortal() {
+    var canBrowse = has('files.browse');
+    ['storageCard', 'browseWrap', 'shelvesCol'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.classList.toggle('hidden', !canBrowse);
+    });
+    api('/api/status').then(function (st) {
+      var hr = new Date().getHours();
+      var greetWord = hr < 12 ? 'Good morning' : (hr < 18 ? 'Good afternoon' : 'Good evening');
+      $('greeting').innerHTML = greetWord + ', ' + esc(state.me.username) + '.<span class="sparkle" aria-hidden="true">' + svgIcon('sparkle') + '</span>';
+      if (st.disk && st.disk.known) {
+        var pct = st.disk.percent;
+        $('diskBar').style.width = pct + '%';
+        $('diskBarWrap').classList.toggle('warn', pct >= 85);
+        $('diskText').textContent = fmtSize(st.disk.usedBytes) + ' used of ' + fmtSize(st.disk.totalBytes) +
+          ' (' + pct + '%) · ' + fmtSize(st.disk.freeBytes) + ' free' + (pct >= 85 ? ' — space is running low!' : '');
+      } else {
+        $('diskText').textContent = 'Disk usage unavailable.';
+      }
+      renderLinks(st.ecosystem);
+      loadWifiCard();
+      refreshBellAndBanner();
+    }).catch(function () {});
+
+    api('/api/files/pinned').then(function (data) {
+      state.favSet = new Set((data.entries || []).map(function (e) { return e.path; }));
+      renderShelf($('favShelf'), data.entries || [], 'Nothing pinned yet — pin photos from Files.');
+      renderShelf($('recentShelf'), data.recent || [], 'Nothing viewed yet.');
+    }).catch(function () {});
+
+    var areas = [
+      { name: 'photos', label: 'Photos', icon: 'image', cls: 'ic-photo', desc: 'Family photos' },
+      { name: 'videos', label: 'Videos', icon: 'video', cls: 'ic-video', desc: 'Family videos' },
+      { name: 'docs', label: 'Documents', icon: 'doc', cls: 'ic-doc', desc: 'Documents & PDFs' },
+      { name: 'shared', label: 'Shared', icon: 'users', cls: 'ic-shared', desc: 'Shared with everyone' },
+      { name: 'personal/' + state.me.username, label: 'My Personal', icon: 'lock', cls: 'ic-lock', desc: 'Only you (and admins)', lock: true }
+    ];
+    $('areaGrid').innerHTML = areas.map(function (a) {
+      return '<div class="card tile area-card" tabindex="0" role="button" aria-label="Open ' + esc(a.label) + '" data-area="' + esc(a.name) + '">' +
+        (a.lock ? '<span class="corner-lock">' + svgIcon('lock') + '</span>' : '') +
+        '<span class="area-icon ' + a.cls + '">' + svgIcon(a.icon) + '</span><h3>' + esc(a.label) + '</h3><p>' + esc(a.desc) + '</p></div>';
+    }).join('');
+    $('areaGrid').querySelectorAll('[data-area]').forEach(function (b) {
+      b.addEventListener('click', function () { state.path = b.dataset.area; var fs = $('fileSearch'); if (fs) fs.value = ''; showView('files'); });
+      b.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); b.click(); }
+      });
+    });
+    // (Quick upload now lives on the floating + button — see FAB below.)
+  }
+
+  function renderShelf(el, entries, emptyMsg) {
+    if (!entries.length) { el.innerHTML = '<p class="muted small">' + esc(emptyMsg) + '</p>'; return; }
+    el.innerHTML = entries.map(function (e) {
+      var media = isImage(e.name)
+        ? '<img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy">'
+        : '<span class="shelf-fallback">' + iconFor(e.name) + '</span>';
+      return '<button type="button" class="shelf-item" data-path="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + media +
+        '<div class="sname">' + esc(e.name) + '</div></button>';
+    }).join('');
+    el.querySelectorAll('.shelf-item').forEach(function (item) {
+      item.addEventListener('click', function () { preview(item.dataset.path, item.dataset.name); });
+    });
+  }
+
+  function loadWifiShareTile() {
+    if (!has('notifications.read')) return;
+    api('/api/settings/wifi').then(function (s) {
+      if (!s.configured) return;
+      var grid = $('linkGrid');
+      if (!grid || grid.querySelector('[data-wifi-share]')) return;
+      grid.insertAdjacentHTML('afterbegin',
+        '<button type="button" class="card tile link-tile" data-wifi-share id="wifiShareTile">' +
+        '<span class="area-icon">' + svgIcon('wifi') + '</span>' +
+        '<span><h3>Share Wi-Fi</h3><p>Tap to show the QR code for &ldquo;' + esc(s.ssid) + '&rdquo;</p></span></button>');
+      var tile = grid.querySelector('[data-wifi-share]');
+      if (tile) tile.addEventListener('click', function () {
+        openActionModal({
+          title: 'Join Wi-Fi — ' + s.ssid, confirmLabel: 'Done',
+          build: function (body) {
+            body.innerHTML = '<div style="text-align:center"><img class="wifi-qr" style="width:240px;height:240px" src="/api/settings/wifi-qr.png?t=' + Date.now() + '" alt="QR code to join ' + esc(s.ssid) + '">' +
+              '<p class="muted small">Point a phone camera at the code to join &ldquo;' + esc(s.ssid) + '&rdquo;.</p></div>';
+          },
+          onConfirm: function () {}
+        });
+      });
+    }).catch(function () { /* share tile is progressive enhancement */ });
+  }
+
+  function renderLinks(eco) {
+    api('/api/links').then(function (data) {
+      var links = data.links || [];
+      var ecoLink = null, others = [];
+      links.forEach(function (l) { if (l.kind === 'ecosystem' && !ecoLink) ecoLink = l; else others.push(l); });
+      others = others.filter(function (l) { return !(l.visibility === 'admin' && !has('settings.manage')); });
+      $('ecoArea').innerHTML = ecoLink
+        ? '<div class="eco-wrap">' + ecoTileHTML(ecoLink, eco) +
+          (has('links.manage') ? '<button type="button" class="btn small-btn eco-edit-btn" data-edit-eco aria-label="Edit Automation Ecosystem tile">Edit</button>' : '') + '</div>'
+        : '<div class="card"><p class="muted small">No Automation Ecosystem tile configured yet.</p></div>';
+      var ecoEditBtn = $('ecoArea').querySelector('[data-edit-eco]');
+      if (ecoEditBtn && ecoLink) ecoEditBtn.addEventListener('click', function () { openLinkEditor(ecoLink); });
+      $('linkGrid').innerHTML = others.map(function (l) {
+        var iconHtml = l.emoji ? esc(l.emoji) : svgIcon('link', 'ic-photo');
+        return '<div class="card tile link-tile">' +
+          '<a class="link-main" href="' + esc(l.url) + '" target="_blank" rel="noopener">' +
+          '<span class="area-icon">' + iconHtml + '</span>' +
+          '<span><h3>' + esc(l.name) + '</h3><p>' + esc(l.desc || '') + '</p></span></a>' +
+          (has('links.manage') ? '<button type="button" class="btn small-btn" data-edit-link="' + esc(l.id) + '">Edit</button><button type="button" class="btn small-btn danger delete-link-chip" data-delete-link="' + esc(l.id) + '">Delete</button>' : '') +
+          '</div>';
+      }).join('') || '<p class="muted small">No links yet.</p>';
+      $('linkGrid').querySelectorAll('[data-edit-link]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var found = others.filter(function (x) { return x.id === b.dataset.editLink; })[0];
+          if (found) openLinkEditor(found);
+        });
+      });
+      $('linkGrid').querySelectorAll('[data-delete-link]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          confirmAction('Delete link?', 'This removes the tile from the portal for everyone.', 'Delete', true, function () {
+            api('/api/links/' + encodeURIComponent(b.dataset.deleteLink), { method: 'DELETE' })
+              .then(function () { toast('Link deleted'); loadPortal(); })
+              .catch(function (e) { toast(e.message, true); });
+          });
+        });
+      });
+      $('linkForm').classList.toggle('hidden', !has('links.manage'));
+      loadWifiShareTile();
+    }).catch(function () {});
+  }
+
+  $('linkForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    apiJSON('/api/links', 'POST', {
+      name: $('linkName').value, url: $('linkUrl').value, desc: $('linkDesc').value,
+      emoji: $('linkEmoji').value, kind: $('linkKind').value
+    }).then(function () {
+      toast('Link added');
+      e.target.reset(); $('linkEmoji').value = '🔗';
+      loadPortal();
+    }).catch(function (err) { toast(err.message, true); });
+  });
+
+  /* ---------------- files ---------------- */
+  function renderCrumbs(p) {
+    var parts = p ? p.split('/') : [];
+    var html = '<button type="button" data-crumb="">' + svgIcon('home2') + 'Home</button>';
+    var acc = '';
+    parts.forEach(function (seg, i) {
+      acc = acc ? acc + '/' + seg : seg;
+      html += '<span class="sep">/</span><button type="button" data-crumb="' + esc(acc) + '">' + esc(seg) + '</button>';
+    });
+    $('crumbs').innerHTML = html;
+    $('crumbs').querySelectorAll('[data-crumb]').forEach(function (b) {
+      b.addEventListener('click', function () { state.path = b.dataset.crumb; $('fileSearch').value = ''; loadFiles(state.path); });
+    });
+    var lastSeg = parts.length ? parts[parts.length - 1] : '';
+    $('filesTitle').textContent = lastSeg ? (lastSeg.charAt(0).toUpperCase() + lastSeg.slice(1)) : 'Files';
+  }
+
+  function loadFiles(p) {
+    state.path = p || '';
+    renderCrumbs(state.path);
+    var q = $('fileSearch').value.trim();
+    var url = '/api/files?path=' + encodeURIComponent(state.path) + (q ? '&q=' + encodeURIComponent(q) : '');
+    api(url).then(function (data) {
+      state.entries = data.entries || [];
+      if (q) $('filesTitle').textContent += ' — ' + state.entries.length + ' result(s)';
+      if (data.truncated) $('filesTitle').textContent += ' (first 500 shown — use search to narrow down)';
+      renderFiles();
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function closeFileMenus() {
+    document.querySelectorAll('.file-card.menu-open').forEach(function (card) {
+      card.classList.remove('menu-open');
+      var menu = card.querySelector('.card-menu');
+      if (menu) menu.hidden = true;
+      var btn = card.querySelector('[data-menu-btn]');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    });
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.file-card')) closeFileMenus();
+    else if (e.target.closest('.card-menu button, .card-menu a')) closeFileMenus();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeFileMenus();
+  });
+
+  function renderFiles() {
+    var grid = $('fileGrid');
+    $('filesEmpty').hidden = state.entries.length > 0;
+    grid.innerHTML = state.entries.map(function (e) {
+      var extLc = (e.name.split('.').pop() || '').toLowerCase();
+      var kind = kindFor(e.name);
+      var thumb;
+      if (e.type === 'dir') {
+        thumb = '<button type="button" class="thumb" data-open="' + esc(e.path) + '">' + svgIcon('folder', 'ic-shared') + '</button>';
+      } else if (isImage(e.name)) {
+        thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy"></button>';
+      } else if (isVideo(e.name)) {
+        thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><span class="play-badge"></span><span class="type-badge">' + svgIcon('video') + '</span></button>';
+      } else if (extLc === 'pdf' || ['txt', 'md', 'json', 'log', 'csv'].indexOf(extLc) >= 0) {
+        thumb = '<button type="button" class="thumb doc-thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + iconFor(e.name) + '<span class="type-badge">' + svgIcon(kind.icon) + '</span></button>';
+      } else {
+        thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + iconFor(e.name) + '<span class="type-badge">' + svgIcon(kind.icon) + '</span></button>';
+      }
+      var topLevel = e.path === '' || e.path.indexOf('/') < 0 || /^personal\/[^/]+$/.test(e.path);
+      var menuItems = '';
+      if (e.type === 'dir') {
+        menuItems += '<button type="button" data-open="' + esc(e.path) + '">' + svgIcon('folder') + 'Open</button>';
+      } else {
+        if (has('files.download')) menuItems += '<button type="button" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + svgIcon('eye') + 'Preview</button>';
+        if (has('files.download')) menuItems += '<a href="' + esc(contentUrl(e.path)) + '" download>' + svgIcon('download') + 'Download</a>';
+        if (has('files.pin')) menuItems += '<button type="button" data-pin="' + esc(e.path) + '">' + svgIcon('pin') + (state.favSet.has(e.path) ? 'Unpin' : 'Pin') + '</button>';
+      }
+      if (has('files.rename') && !topLevel) menuItems += '<button type="button" data-rename="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + svgIcon('edit') + 'Rename</button>';
+      if (has('files.move') && !topLevel) menuItems += '<button type="button" data-move="' + esc(e.path) + '">' + svgIcon('move') + 'Move</button>';
+      if (has('files.delete') && !topLevel) menuItems += '<button type="button" class="menu-danger" data-delete="' + esc(e.path) + '">' + svgIcon('trash') + 'Delete</button>';
+      var menuBtn = menuItems ? '<button type="button" class="btn small-btn card-menu-btn" data-menu-btn aria-haspopup="menu" aria-expanded="false" aria-label="More actions for ' + esc(e.name) + '">' + svgIcon('more') + '</button>' : '';
+      var menuHtml = menuItems ? '<div class="card-menu" role="menu" hidden>' + menuItems + '</div>' : '';
+      return '<div class="card file-card">' + thumb + menuHtml +
+        '<div class="fname">' + esc(e.name) + '</div>' +
+        '<div class="file-card-foot"><div class="fmeta">' + (e.type === 'dir' ? 'Folder' : fmtSize(e.size)) + ' · ' + esc(fmtDate(e.modTime)) + '</div>' + menuBtn + '</div></div>';
+    }).join('');
+
+    grid.querySelectorAll('[data-menu-btn]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var card = btn.closest('.file-card');
+        var menu = card ? card.querySelector('.card-menu') : null;
+        if (!card || !menu) return;
+        var willOpen = menu.hidden;
+        closeFileMenus();
+        if (willOpen) {
+          menu.hidden = false;
+          card.classList.add('menu-open');
+          btn.setAttribute('aria-expanded', 'true');
+          var firstItem = menu.querySelector('button, a');
+          if (firstItem) firstItem.focus();
+        }
+      });
+      var menuEl = btn.closest('.file-card').querySelector('.card-menu');
+      if (menuEl) {
+        menuEl.addEventListener('keydown', function (ev) {
+          var items = Array.prototype.slice.call(menuEl.querySelectorAll('button, a'));
+          var idx = items.indexOf(document.activeElement);
+          if (ev.key === 'Escape') {
+            closeFileMenus();
+            btn.focus();
+          } else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+            ev.preventDefault();
+            var next = ev.key === 'ArrowDown' ? Math.min(items.length - 1, idx + 1) : Math.max(0, idx - 1);
+            if (items[next]) items[next].focus();
+          } else if (ev.key === 'Tab') {
+            var atEdge = ev.shiftKey ? idx <= 0 : idx >= items.length - 1;
+            if (atEdge) { closeFileMenus(); btn.focus(); ev.preventDefault(); }
+          }
+        });
+      }
+    });
+
+    grid.querySelectorAll('[data-open]').forEach(function (b) {
+      b.addEventListener('click', function () { $('fileSearch').value = ''; loadFiles(b.dataset.open); });
+    });
+    grid.querySelectorAll('[data-preview]').forEach(function (b) {
+      b.addEventListener('click', function () { preview(b.dataset.preview, b.dataset.name); });
+    });
+    if (has('files.pin')) grid.querySelectorAll('[data-pin]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = b.dataset.pin, pinned = !state.favSet.has(p);
+        apiJSON('/api/files/pin', 'POST', { path: p, pinned: pinned }).then(function () {
+          toast(pinned ? 'Pinned to favorites' : 'Removed from favorites');
+          if (pinned) state.favSet.add(p); else state.favSet.delete(p);
+          renderFiles();
+        }).catch(function (e) { toast(e.message, true); });
+      });
+    });
+    if (has('files.rename')) grid.querySelectorAll('[data-rename]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        openActionModal({
+          title: 'Rename', confirmLabel: 'Rename',
+          build: function (body) {
+            body.innerHTML = '<label class="field"><span>New name</span><input type="text" id="actionInput" value="' + esc(b.dataset.name) + '" required></label>';
+          },
+          onConfirm: function (body) {
+            var nn = body.querySelector('#actionInput').value.trim();
+            if (!nn || nn === b.dataset.name) { setActionError('Enter a different name.'); return false; }
+            apiJSON('/api/files/rename', 'POST', { path: b.dataset.rename, newName: nn })
+              .then(function () { toast('Renamed'); loadFiles(state.path); })
+              .catch(function (e) { toast(e.message, true); });
+          }
+        });
+      });
+    });
+    if (has('files.move')) grid.querySelectorAll('[data-move]').forEach(function (b) {
+      b.addEventListener('click', function () { openMovePicker(b.dataset.move); });
+    });
+    if (has('files.delete')) grid.querySelectorAll('[data-delete]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var target = b.dataset.delete;
+        confirmAction('Move to trash?', 'You can restore it from Trash.', 'Move to trash', false, function () {
+          animateOut(b.closest('.file-card')).then(function () {
+            return apiJSON('/api/files/trash', 'POST', { paths: [target] });
+          }).then(function () { toast('Moved to trash'); loadFiles(state.path); })
+            .catch(function (e) { toast(e.message, true); });
+        });
+      });
+    });
+
+    $('newFolderBtn').classList.toggle('hidden', !has('files.create_folder'));
+  }
+
+  var searchTimer = null;
+  $('fileSearch').addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () { loadFiles(state.path); }, 300);
+  });
+  $('refreshFilesBtn').addEventListener('click', function () { loadFiles(state.path); });
+
+  $('newFolderBtn').addEventListener('click', function () {
+    openActionModal({
+      title: 'New folder', confirmLabel: 'Create folder',
+      build: function (body) {
+        body.innerHTML = '<label class="field"><span>Folder name</span><input type="text" id="actionInput" placeholder="e.g. holidays" required></label>';
+      },
+      onConfirm: function (body) {
+        var name = body.querySelector('#actionInput').value.trim().replace(/^\/+|\/+$/g, '');
+        if (!name || name.indexOf('/') >= 0) { setActionError('Enter a single folder name.'); return false; }
+        var target = (state.path ? state.path.replace(/\/+$/, '') + '/' : '') + name;
+        apiJSON('/api/files/folder', 'POST', { path: target })
+          .then(function () { toast('Folder created'); loadFiles(state.path); })
+          .catch(function (e) { toast(e.message, true); });
+      }
+    });
+  });
+
+  /* Bundled Android app: stream the file to the native plugin in chunks
+     (interception cannot forward multipart bodies). Plugin reassembles a
+     real multipart POST. Website path below uses XHR unchanged. */
+  function uploadOneNative(plugin, file, idx, total, destPath, onProgress) {
+    var status = $('uploadStatus');
+    function setProgress(pct) {
+      if (!status.querySelector('.up-fill')) {
+        status.innerHTML = '<span class="spinner" aria-hidden="true"></span><span class="up-label"></span><span class="up-bar"><span class="up-fill"></span></span>';
+      }
+      status.querySelector('.up-label').textContent = 'Uploading ' + (idx + 1) + '/' + total + ': ' + file.name + ': ' + pct + '%';
+      status.querySelector('.up-fill').style.width = pct + '%';
+      if (onProgress) onProgress(pct);
+    }
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      function fail(msg) { if (!settled) { settled = true; reject(new Error(msg)); } }
+      plugin.beginUpload({ path: destPath, filename: file.name }).then(function () {
+        var CHUNK = 256 * 1024;
+        var offset = 0;
+        function nextChunk() {
+          if (offset >= file.size) {
+            plugin.finishUpload().then(function (res) {
+              if (settled) return;
+              var data = {};
+              try { data = JSON.parse(res.body || '{}'); } catch (e) { /* ignore */ }
+              if (res.status === 401) { loginRedirect(); fail('Signed out.'); return; }
+              if (res.status === 403 && data.code === 'PASSWORD_CHANGE_REQUIRED') {
+                showView('profile');
+                fail(data.error || 'You must change your password first.');
+                return;
+              }
+              if (res.status >= 200 && res.status < 300) { settled = true; resolve(data); }
+              else fail(data.error || ('Upload failed (' + res.status + ')'));
+            }).catch(function (e) { fail('Upload failed — connection error.'); });
+            return;
+          }
+          var slice = file.slice(offset, offset + CHUNK);
+          var reader = new FileReader();
+          reader.onload = function () {
+            var dataUrl = String(reader.result || '');
+            var base64 = dataUrl.indexOf(',') >= 0 ? dataUrl.slice(dataUrl.indexOf(',') + 1) : dataUrl;
+            plugin.appendUpload({ data: base64 }).then(function () {
+              offset += slice.size;
+              setProgress(file.size ? Math.round((offset / file.size) * 100) : 100);
+              nextChunk();
+            }).catch(function () { fail('Upload failed — connection error.'); });
+          };
+          reader.onerror = function () { fail('Upload failed — could not read file.'); };
+          reader.readAsDataURL(slice);
+        }
+        if (file.size === 0) {
+          plugin.finishUpload().then(function (res) {
+            var data = {};
+            try { data = JSON.parse(res.body || '{}'); } catch (e) { /* ignore */ }
+            if (res.status >= 200 && res.status < 300) { settled = true; resolve(data); }
+            else fail(data.error || ('Upload failed (' + res.status + ')'));
+          }).catch(function () { fail('Upload failed — connection error.'); });
+        } else {
+          nextChunk();
+        }
+      }).catch(function () { fail('Upload failed — connection error.'); });
+    });
+  }
+
+  function uploadOne(file, idx, total, destPath, onProgress) {
+    var nativePlugin = nativeApiPlugin();
+    if (nativePlugin && typeof nativePlugin.beginUpload === 'function') {
+      return uploadOneNative(nativePlugin, file, idx, total, destPath, onProgress);
+    }
+    var status = $('uploadStatus');
+    var lastBucket = -1;
+    return new Promise(function (resolve, reject) {
+      var fd = new FormData();
+      fd.append('path', destPath);
+      fd.append('file', file);
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', apiUrl('/api/files/upload'));
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('X-Home-App', '1');
+      xhr.upload.onprogress = function (e) {
+        var pct = e.lengthComputable ? Math.round((e.loaded / Math.max(1, e.total)) * 100) : null;
+        var bucket = pct === null ? -2 : Math.floor(pct / 5); // throttle status/AT updates
+        if (bucket === lastBucket) return;
+        lastBucket = bucket;
+        if (!status.querySelector('.up-fill')) {
+          status.innerHTML = '<span class="spinner" aria-hidden="true"></span><span class="up-label"></span><span class="up-bar"><span class="up-fill"></span></span>';
+        }
+        status.querySelector('.up-label').textContent = 'Uploading ' + (idx + 1) + '/' + total + ': ' + file.name +
+          (pct === null ? ' …' : ' (' + pct + '%)');
+        status.querySelector('.up-fill').style.width = (pct === null ? 0 : pct) + '%';
+        if (onProgress) onProgress(pct);
+      };
+      xhr.onload = function () {
+        var data = {};
+        try { data = JSON.parse(xhr.responseText || '{}'); } catch (err) { /* ignore */ }
+        if (xhr.status === 401) { loginRedirect(); reject(new Error('Signed out.')); return; }
+        if (xhr.status === 403 && data.code === 'PASSWORD_CHANGE_REQUIRED') {
+          showView('profile');
+          reject(new Error(data.error || 'You must change your password first.'));
+          return;
+        }
+        if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+        else reject(new Error(data.error || ('Upload failed (' + xhr.status + ')')));
+      };
+      xhr.onerror = function () { reject(new Error('Upload failed — connection error.')); };
+      xhr.send(fd);
+    });
+  }
+
+  function uploadFilesTo(destPath, files, after) {
+    var status = $('uploadStatus');
+    var ok = 0, failed = 0, firstError = '';
+    var chain = Promise.resolve();
+    files.forEach(function (f, idx) {
+      chain = chain.then(function () {
+        return uploadOne(f, idx, files.length, destPath).then(function () { ok++; }, function (e) {
+          failed++;
+          if (!firstError) firstError = e.message;
+        });
+      });
+    });
+    return chain.then(function () {
+      status.innerHTML = '';
+      if (failed && ok) toast(ok + ' uploaded, ' + failed + ' failed: ' + firstError, true);
+      else if (failed) toast('Upload failed: ' + firstError, true);
+      else toast(files.length > 1 ? ('\u2713 ' + ok + ' files uploaded successfully') : '\u2713 File uploaded successfully');
+      if (after) after();
+    });
+  }
+
+  $('uploadInput').addEventListener('change', function () {
+    var files = Array.prototype.slice.call(this.files || []);
+    this.value = '';
+    if (!files.length) return;
+    uploadFilesTo(state.path, files, function () { loadFiles(state.path); });
+  });
+
+  /* ---------------- preview ---------------- */
+  function preview(p, name) {
+    $('previewTitle').textContent = name;
+    $('previewDownload').href = contentUrl(p);
+    var body = $('previewBody');
+    var ext = (name.split('.').pop() || '').toLowerCase();
+    if (isImage(name)) {
+      body.innerHTML = '<p class="muted">Loading preview…</p>';
+      var img = document.createElement('img');
+      img.className = 'preview-img';
+      img.alt = name;
+      img.onload = function () { body.replaceChildren(img); };
+      img.onerror = function () { body.innerHTML = '<p class="muted">Preview unavailable for this image — use Download.</p>'; };
+      img.src = thumbUrl(p, 'preview');
+    } else if (isVideo(name)) {
+      body.innerHTML = '<video controls preload="metadata" src="' + esc(contentUrl(p)) + '"></video>';
+    } else if (ext === 'pdf') {
+      body.innerHTML = '<iframe title="PDF preview" src="' + esc(contentUrl(p)) + '"></iframe>';
+    } else if (['txt', 'md', 'json', 'log', 'csv', 'js', 'css', 'xml', 'yml', 'yaml'].indexOf(ext) >= 0) {
+      body.innerHTML = '<p class="muted">Loading text preview…</p>';
+      fetch(contentUrl(p), { headers: { 'X-Home-App': '1' }, credentials: 'include' })
+        .then(function (r) {
+          if (!r.body || !r.body.getReader) return r.text().then(function (t) { return { text: t, truncated: false }; });
+          var reader = r.body.getReader();
+          var chunks = [], total = 0, LIMIT = 200000;
+          function pump() {
+            return reader.read().then(function (res) {
+              if (res.done) return { bytes: chunks, truncated: total > LIMIT };
+              total += res.value.length;
+              if (total <= LIMIT) { chunks.push(res.value); return pump(); }
+              var keep = res.value.slice(0, Math.max(0, LIMIT - (total - res.value.length)));
+              if (keep.length) chunks.push(keep);
+              reader.cancel();
+              return { bytes: chunks, truncated: true };
+            });
+          }
+          return pump().then(function (out) {
+            if (out.text !== undefined) return out;
+            var buf = new Uint8Array(out.bytes.reduce(function (a, c) { return a + c.length; }, 0));
+            var off = 0;
+            out.bytes.forEach(function (c) { buf.set(c, off); off += c.length; });
+            return { text: new TextDecoder().decode(buf), truncated: out.truncated };
+          });
+        })
+        .then(function (out) {
+          body.innerHTML = '<pre class="text-preview"></pre>';
+          body.querySelector('pre').textContent = out.truncated ? out.text + '\n… (truncated)' : out.text;
+        })
+        .catch(function () { body.innerHTML = '<p class="muted">Preview failed — use Download.</p>'; });
+    } else {
+      body.innerHTML = '<p class="muted">No inline preview for this file type. Use Download to open it.</p>';
+    }
+    openModal($('previewBackdrop'), $('previewClose'));
+  }
+  $('previewClose').addEventListener('click', function () {
+    $('previewBody').innerHTML = '';
+    closeModal($('previewBackdrop'));
+  });
+  $('previewBackdrop').addEventListener('click', function (e) {
+    if (e.target === this) $('previewClose').click();
+  });
+
+  /* ---------------- notepad ---------------- */
+  function loadNotesList() {
+    document.querySelectorAll('[data-notes-scope]').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.notesScope === state.notesScope);
+    });
+    var canWriteShared = has('notes.write');
+    $('newNoteBtn').classList.toggle('hidden', state.notesScope === 'shared' && !canWriteShared);
+    var q = $('noteSearch').value.trim();
+    api('/api/notes?scope=' + state.notesScope + (q ? '&q=' + encodeURIComponent(q) : '')).then(function (data) {
+      var notes = data.notes || [];
+      $('notesEmpty').hidden = notes.length > 0;
+      $('notesList').innerHTML = notes.map(function (n) {
+        var canDelete = n.scope === 'personal' ? n.owner === state.me.username : (n.owner === state.me.username || state.me.role === 'admin');
+        return '<div class="card note-card">' +
+          '<h3 class="note-title">' + esc(n.title) + '</h3>' +
+          '<div class="note-body">' + esc(n.body || '') + '</div>' +
+          '<div class="note-meta">Updated ' + esc(fmtDate(n.updatedAt)) + ' by ' + esc(n.updatedBy || n.owner) + (n.scope === 'shared' && n.owner !== n.updatedBy ? ' · by ' + esc(n.owner) : '') + '</div>' +
+          '<div class="row-actions"><button type="button" class="btn small-btn" data-note-edit="' + esc(n.id) + '">Edit</button>' +
+          (canDelete ? '<button type="button" class="btn small-btn danger" data-note-delete="' + esc(n.id) + '">Delete</button>' : '') +
+          '</div></div>';
+      }).join('');
+      $('notesList').querySelectorAll('[data-note-edit]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var found = notes.filter(function (x) { return x.id === b.dataset.noteEdit; })[0];
+          if (found) openNoteEditor(found);
+        });
+      });
+      $('notesList').querySelectorAll('[data-note-delete]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var found = notes.filter(function (x) { return x.id === b.dataset.noteDelete; })[0];
+          confirmAction('Delete note?', found ? ('Delete “' + found.title + '”? This cannot be undone.') : 'This cannot be undone.', 'Delete note', true, function () {
+            api('/api/notes/' + encodeURIComponent(b.dataset.noteDelete), { method: 'DELETE' })
+              .then(function () { toast('Note deleted'); loadNotesList(); })
+              .catch(function (e) { toast(e.message, true); });
+          });
+        });
+      });
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function openNoteEditor(note) {
+    var isNew = !note;
+    var initialScope = note ? note.scope : state.notesScope;
+    var canWriteShared = has('notes.write');
+    openActionModal({
+      title: isNew ? 'New note' : 'Edit note',
+      confirmLabel: isNew ? 'Create note' : 'Save note',
+      build: function (body) {
+        body.innerHTML =
+          '<label class="field"><span>Title</span><input type="text" id="noteTitle" maxlength="120" value="' + esc(note ? note.title : '') + '" required></label>' +
+          '<label class="field"><span>Where</span><select id="noteScope">' +
+          '<option value="personal"' + (initialScope === 'personal' ? ' selected' : '') + '>Personal (only me)</option>' +
+          '<option value="shared"' + (initialScope === 'shared' ? ' selected' : '') + (canWriteShared ? '' : ' disabled') + '>Shared (everyone signed in)</option>' +
+          '</select></label>' +
+          '<label class="field"><span>Note</span><textarea id="noteBody" rows="12" style="width:100%;min-height:220px">' + esc(note ? note.body : '') + '</textarea></label>' +
+          '<p class="muted small" id="noteCount"></p>';
+        var ta = body.querySelector('#noteBody');
+        var counter = body.querySelector('#noteCount');
+        var update = function () { counter.textContent = ta.value.length + ' / 200000 characters'; };
+        ta.addEventListener('input', update);
+        update();
+      },
+      onConfirm: function (body) {
+        var title = body.querySelector('#noteTitle').value.trim();
+        var text = body.querySelector('#noteBody').value;
+        var scope = body.querySelector('#noteScope').value;
+        if (!title) { setActionError('Title is required.'); return false; }
+        if (text.length > 200000) { setActionError('Note is too large (max 200,000 characters).'); return false; }
+        var promise = isNew
+          ? apiJSON('/api/notes', 'POST', { title: title, body: text, scope: scope })
+          : apiJSON('/api/notes/' + encodeURIComponent(note.id), 'PUT', { title: title, body: text, scope: scope });
+        promise.then(function () {
+          toast(isNew ? 'Note created' : 'Note saved');
+          state.notesScope = scope;
+          loadNotesList();
+        }).catch(function (e) { toast(e.message, true); });
+      }
+    });
+  }
+
+  document.querySelectorAll('[data-notes-scope]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.notesScope = b.dataset.notesScope;
+      loadNotesList();
+    });
+  });
+  var noteSearchTimer = null;
+  $('noteSearch').addEventListener('input', function () {
+    clearTimeout(noteSearchTimer);
+    noteSearchTimer = setTimeout(loadNotesList, 300);
+  });
+  $('newNoteBtn').addEventListener('click', function () { openNoteEditor(null); });
+
+  /* ---------------- trash ---------------- */
+  function loadTrash() {
+    api('/api/files/trash').then(function (data) {
+      var items = data.items || [];
+      var trashTotal = items.reduce(function (a, it) { return a + (it.size || 0); }, 0);
+      $('trashSize').textContent = items.length ? ('Trash is using ' + fmtSize(trashTotal) + ' across ' + items.length + ' item(s) shown.') : '';
+      if (!items.length) {
+        $('trashList').innerHTML = '<div class="card"><p class="muted">Trash is empty.</p></div>';
+        return;
+      }
+      var canRestore = has('files.restore'), canPurge = has('files.permanent_delete');
+      $('trashList').innerHTML = '<div class="card"><table><thead><tr><th>Name</th><th>Original path</th><th>By</th><th>Size</th><th>Deleted</th><th></th></tr></thead><tbody>' +
+        items.map(function (it) {
+          return '<tr><td>' + esc(it.name) + '</td><td>' + esc(it.originalPath) + '</td><td>' + esc(it.owner) + '</td><td>' +
+            fmtSize(it.size) + '</td><td>' + esc(fmtDate(it.trashedAt)) + '</td><td><div class="row-actions">' +
+            (canRestore ? '<button class="btn small-btn" data-restore="' + esc(it.id) + '">Restore</button>' : '') +
+            (canPurge ? '<button class="btn small-btn danger" data-purge="' + esc(it.id) + '">Delete forever</button>' : '') +
+            '</div></td></tr>';
+        }).join('') + '</tbody></table></div>';
+      $('trashList').querySelectorAll('[data-restore]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          apiJSON('/api/files/trash/restore', 'POST', { id: b.dataset.restore })
+            .then(function () { toast('Restored'); loadTrash(); })
+            .catch(function (e) { toast(e.message, true); });
+        });
+      });
+      $('trashList').querySelectorAll('[data-purge]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          confirmAction('Delete forever?', 'This permanently deletes the file. This cannot be undone.', 'Delete forever', true, function () {
+            api('/api/files/trash/' + encodeURIComponent(b.dataset.purge), { method: 'DELETE' })
+              .then(function () { toast('Deleted forever'); loadTrash(); })
+              .catch(function (e) { toast(e.message, true); });
+          });
+        });
+      });
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  /* ---------------- profile / password ---------------- */
+  function validPassword(p) {
+    if (p.length < 6) return 'Password must be at least 6 characters.';
+    if (!/^[A-Za-z0-9!@#$%^&*]+$/.test(p)) return 'Password may only contain letters, numbers, and !@#$%^&*.';
+    if (!/\d/.test(p)) return 'Password must contain at least one number.';
+    if (!/[!@#$%^&*]/.test(p)) return 'Password must contain at least one special character (!@#$%^&*).';
+    return '';
+  }
+  document.querySelectorAll('.pw-toggle').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var input = document.getElementById(btn.dataset.pwTarget);
+      if (!input) return;
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+      btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      btn.setAttribute('aria-label', (show ? 'Hide' : 'Show') + ' password: ' + input.id);
+    });
+  });
+
+  $('changePwForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('cpError');
+    err.classList.add('hidden');
+    var cur = $('cpCurrent').value, nw = $('cpNew').value, cf = $('cpConfirm').value;
+    var msg = validPassword(nw);
+    if (msg) { err.textContent = msg; err.classList.remove('hidden'); return; }
+    if (nw !== cf) { err.textContent = 'New passwords do not match.'; err.classList.remove('hidden'); return; }
+    apiJSON('/api/auth/change-password', 'POST', { currentPassword: cur, newPassword: nw })
+      .then(function () {
+        e.target.reset();
+        state.me.mustChangePassword = false;
+        toast('Password changed');
+        showView('portal');
+      })
+      .catch(function (ex) { err.textContent = ex.message; err.classList.remove('hidden'); });
+  });
+
+  /* ---------------- admin ---------------- */
+  function showAdminTab(tab) {
+    state.adminTab = tab;
+    ['users', 'roles', 'audit', 'notif'].forEach(function (t) {
+      $('tab-' + t).hidden = t !== tab;
+    });
+    document.querySelectorAll('#view-admin .tab-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    loadAdminTab(tab);
+  }
+  document.querySelectorAll('#view-admin .tab-btn').forEach(function (b) {
+    b.addEventListener('click', function () { showAdminTab(b.dataset.tab); });
+  });
+  function loadAdminTab(tab) {
+    if (tab === 'users' && has('users.manage')) loadUsers();
+    if (tab === 'roles' && has('roles.manage')) loadRoles();
+    if (tab === 'audit' && has('audit.view')) loadAudit();
+    if (tab === 'notif' && has('notifications.manage')) loadAdminNotifs();
+  }
+  $('tabUsersBtn').hidden = !has('users.manage');
+  $('tabRolesBtn').hidden = !has('roles.manage');
+  $('tabAuditBtn').hidden = !has('audit.view');
+
+  $('createUserForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pwErr = validPassword($('newPassword').value);
+    if (pwErr) { toast(pwErr, true); return; }
+    apiJSON('/api/admin/users', 'POST', {
+      username: $('newUsername').value.trim(),
+      password: $('newPassword').value,
+      role: $('newRole').value,
+      quotaMB: parseInt($('newQuota').value || '0', 10) || 0
+    }).then(function () {
+      toast('User created — they must change the password at first sign-in');
+      e.target.reset();
+      loadUsers();
+    }).catch(function (ex) { toast(ex.message, true); });
+  });
+
+  function loadUsers() {
+    api('/api/admin/users').then(function (data) {
+      state.allPerms = data.permissions || [];
+      var roles = data.roles || ['admin', 'editor', 'viewer'];
+      $('usersTbody').innerHTML = (data.users || []).map(function (u) {
+        var roleOpts = roles.map(function (r) {
+          return '<option value="' + esc(r) + '"' + (r === u.role ? ' selected' : '') + '>' + esc(r) + '</option>';
+        }).join('');
+        return '<tr>' +
+          '<td><strong>' + esc(u.username) + '</strong>' + (u.mustChangePassword ? ' <span class="muted small">(must change password)</span>' : '') + '</td>' +
+          '<td><select data-role-for="' + esc(u.username) + '">' + roleOpts + '</select></td>' +
+          '<td>' + (u.disabled ? '<span style="color:var(--rose)">Disabled</span>' : '<span style="color:var(--green)">Active</span>') + '</td>' +
+          '<td>' + esc(fmtDate(u.lastLoginAt)) + '</td>' +
+          '<td>' + (u.quotaMB ? fmtSize(u.quotaMB * 1024 * 1024) : '—') + '</td>' +
+          '<td><div class="row-actions">' +
+          '<button class="btn small-btn" data-perms-for="' + esc(u.username) + '">Permissions</button>' +
+          '<button class="btn small-btn" data-reset-for="' + esc(u.username) + '">Reset password</button>' +
+          (u.username === state.me.username ? '' : '<button class="btn small-btn" data-toggle-for="' + esc(u.username) + '" data-disabled="' + (u.disabled ? '1' : '0') + '">' + (u.disabled ? 'Enable' : 'Disable') + '</button>') +
+          '<button class="btn small-btn danger" data-delete-user="' + esc(u.username) + '">Delete</button>' +
+          '</div></td></tr>';
+      }).join('');
+
+      $('usersTbody').querySelectorAll('[data-role-for]').forEach(function (sel) {
+        sel.addEventListener('change', function () {
+          apiJSON('/api/admin/users/' + encodeURIComponent(sel.dataset.roleFor), 'PUT', { role: sel.value })
+            .then(function () { toast('Role updated for ' + sel.dataset.roleFor); loadUsers(); })
+            .catch(function (e) { toast(e.message, true); loadUsers(); });
+        });
+      });
+      $('usersTbody').querySelectorAll('[data-toggle-for]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var disable = b.dataset.disabled !== '1';
+          apiJSON('/api/admin/users/' + encodeURIComponent(b.dataset.toggleFor), 'PUT', { disabled: disable })
+            .then(function () { toast(b.dataset.toggleFor + (disable ? ' disabled' : ' enabled')); loadUsers(); })
+            .catch(function (e) { toast(e.message, true); });
+        });
+      });
+      $('usersTbody').querySelectorAll('[data-reset-for]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var target = b.dataset.resetFor;
+          openActionModal({
+            title: 'Reset password — ' + target, confirmLabel: 'Reset password',
+            build: function (body) {
+              body.innerHTML = '<p class="muted small">They must change it at next sign-in; existing sessions are signed out.</p>' +
+                '<label class="field"><span>New temporary password</span><span class="pw-row"><input type="password" id="actionPw" autocomplete="new-password" required><button type="button" class="btn small-btn" id="actionPwToggle" aria-pressed="false" aria-label="Show password">Show</button></span></label>' +
+                '<p class="muted small">At least 6 characters, with a number and one of !@#$%^&amp;*.</p>';
+              body.querySelector('#actionPwToggle').addEventListener('click', function () {
+                var input = body.querySelector('#actionPw');
+                var show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                this.textContent = show ? 'Hide' : 'Show';
+                this.setAttribute('aria-pressed', show ? 'true' : 'false');
+                this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+              });
+            },
+            onConfirm: function (body) {
+              var pw = body.querySelector('#actionPw').value;
+              var v = validPassword(pw);
+              if (v) { setActionError(v); return false; }
+              apiJSON('/api/admin/users/' + encodeURIComponent(target) + '/reset-password', 'POST', { password: pw })
+                .then(function () { toast('Password reset for ' + target); loadUsers(); })
+                .catch(function (e) { toast(e.message, true); });
+            }
+          });
+        });
+      });
+      $('usersTbody').querySelectorAll('[data-delete-user]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var target = b.dataset.deleteUser;
+          confirmAction('Delete user ' + target + '?', 'Their personal files are kept in an orphaned folder for review — nothing is deleted with the account.', 'Delete user', true, function () {
+            api('/api/admin/users/' + encodeURIComponent(target), { method: 'DELETE' })
+              .then(function () { toast('User deleted'); loadUsers(); })
+              .catch(function (e) { toast(e.message, true); });
+          });
+        });
+      });
+      $('usersTbody').querySelectorAll('[data-perms-for]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var u = (data.users || []).filter(function (x) { return x.username === b.dataset.permsFor; })[0];
+          if (u) openPermModal(u);
+        });
+      });
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  var PERM_LABELS = {
+    'files.browse': 'Browse folders & file lists',
+    'files.download': 'Download files',
+    'files.upload': 'Upload files',
+    'files.create_folder': 'Create folders',
+    'files.rename': 'Rename files & folders',
+    'files.move': 'Move files & folders',
+    'files.delete': 'Move files to trash',
+    'files.restore': 'Restore from trash',
+    'files.permanent_delete': 'Permanently delete (empty trash)',
+    'files.pin': 'Pin favorites',
+    'files.view_others_personal': 'See other members\u2019 personal folders (read-only)',
+    'links.manage': 'Add/edit/delete portal links',
+    'users.manage': 'Create & manage user accounts',
+    'roles.manage': 'Edit role permissions',
+    'audit.view': 'View the audit log',
+    'settings.manage': 'Manage Wi-Fi sharing settings',
+    'notes.read': 'Read notes (personal + shared)',
+    'notes.write': 'Create/edit shared notes',
+    'notifications.read': 'See broadcast notifications',
+    'notifications.manage': 'Send broadcast notifications'
+  };
+  function permLabel(p) { return PERM_LABELS[p] || ''; }
+
+  function permCheckboxes(selected) {
+    return state.allPerms.map(function (p) {
+      return '<label><input type="checkbox" value="' + esc(p) + '"' + (selected.indexOf(p) >= 0 ? ' checked' : '') + '> <span>' + esc(p) + ' <span class="muted small">— ' + esc(permLabel(p)) + '</span></span></label>';
+    }).join('');
+  }
+  function openPermModal(u) {
+    state.permTarget = u.username;
+    $('permUserName').textContent = u.username;
+    $('extraPermsBox').innerHTML = permCheckboxes(u.extraPerms || []);
+    $('denyPermsBox').innerHTML = permCheckboxes(u.denyPerms || []);
+    openModal($('permBackdrop'), $('permBackdrop').querySelector('input[type="checkbox"]'));
+  }
+  function collectChecked(boxId) {
+    return Array.prototype.slice.call(document.querySelectorAll('#' + boxId + ' input:checked')).map(function (i) { return i.value; });
+  }
+  $('permSaveBtn').addEventListener('click', function () {
+    apiJSON('/api/admin/users/' + encodeURIComponent(state.permTarget), 'PUT', {
+      extraPerms: collectChecked('extraPermsBox'), denyPerms: collectChecked('denyPermsBox')
+    }).then(function () {
+      closeModal($('permBackdrop'));
+      toast('Permissions updated for ' + state.permTarget);
+      loadUsers();
+    }).catch(function (e) { toast(e.message, true); });
+  });
+  $('permCancelBtn').addEventListener('click', function () { closeModal($('permBackdrop')); });
+  $('permBackdrop').addEventListener('click', function (e) { if (e.target === this) closeModal(this); });
+
+  function loadRoles() {
+    api('/api/admin/roles').then(function (data) {
+      state.rolesData = data;
+      state.allPerms = data.permissions || state.allPerms;
+      var names = data.roleNames || ['admin', 'editor', 'viewer'];
+      var perms = state.allPerms;
+      var html = '<table><thead><tr><th>Permission</th>' + names.map(function (n) {
+        return '<th>' + esc(n) + '</th>';
+      }).join('') + '</tr></thead><tbody>';
+      perms.forEach(function (p) {
+        html += '<tr><td>' + esc(p) + '<div class="muted small">' + esc(permLabel(p)) + '</div></td>' + names.map(function (n) {
+          var def = data.roles[n] || { permissions: [] };
+          var on = (def.permissions || []).indexOf(p) >= 0;
+          return '<td><label class="matrix-check"><input type="checkbox" data-role-perm="' + esc(n) + '" value="' + esc(p) + '"' + (on ? ' checked' : '') + ' aria-label="' + esc(p) + ' for ' + esc(n) + '"></label></td>';
+        }).join('') + '</tr>';
+      });
+      html += '</tbody></table>';
+      $('rolesMatrix').innerHTML = html;
+    }).catch(function (e) { toast(e.message, true); });
+  }
+  $('saveRolesBtn').addEventListener('click', function () {
+    if (!state.rolesData) return;
+    var roles = {};
+    (state.rolesData.roleNames || ['admin', 'editor', 'viewer']).forEach(function (n) {
+      roles[n] = {
+        label: (state.rolesData.roles[n] || {}).label || n,
+        permissions: Array.prototype.slice.call(document.querySelectorAll('input[data-role-perm="' + n + '"]:checked')).map(function (i) { return i.value; })
+      };
+    });
+    apiJSON('/api/admin/roles', 'PUT', { roles: roles })
+      .then(function () { toast('Permissions saved'); if (state.rolesData) state.rolesData.roles = roles; })
+      .catch(function (e) { toast(e.message, true); loadRoles(); });
+  });
+  $('resetRolesBtn').addEventListener('click', function () {
+    confirmAction('Reset role permissions?', 'All role permission bundles return to the defaults (admin = everything, editor = file management without permanent delete, viewer = browse/download).', 'Reset to defaults', false, function () {
+      api('/api/admin/roles/reset', { method: 'POST' })
+        .then(function () { toast('Roles reset to defaults'); loadRoles(); })
+        .catch(function (e) { toast(e.message, true); });
+    });
+  });
+
+  function loadAudit() {
+    var q = $('auditQ').value.trim();
+    api('/api/admin/audit' + (q ? '?q=' + encodeURIComponent(q) : '')).then(function (data) {
+      $('auditTbody').innerHTML = (data.entries || []).map(function (e) {
+        return '<tr><td>' + esc(fmtDate(e.ts)) + '</td><td>' + esc(e.actor) + '</td><td>' + esc(e.action) + '</td><td>' + esc(e.target) + '</td><td>' + esc(e.detail || '') + '</td></tr>';
+      }).join('') || '<tr><td colspan="5" class="muted">No audit entries.</td></tr>';
+    }).catch(function (e) { toast(e.message, true); });
+  }
+  $('auditRefreshBtn').addEventListener('click', loadAudit);
+  var auditTimer = null;
+  $('auditQ').addEventListener('input', function () {
+    clearTimeout(auditTimer);
+    auditTimer = setTimeout(loadAudit, 300);
+  });
+
+  /* ---------------- init ---------------- */
+  api('/api/auth/me').then(function (data) {
+    if (!data.authenticated) { loginRedirect(); return; }
+    state.me = data.user;
+    state.perms = new Set(data.user.permissions || []);
+    $('chipUser').textContent = data.user.username;
+    $('chipRole').textContent = data.user.role;
+    if (data.user.quotaMB) {
+      var pq = $('profileQuota');
+      pq.textContent = 'Personal quota: ' + fmtSize(data.user.quotaMB * 1024 * 1024);
+      pq.classList.remove('hidden');
+    }
+    setNavHidden('admin', !(has('users.manage') || has('roles.manage') || has('audit.view') || has('notifications.manage')));
+    setNavHidden('trash', !(has('files.delete') || has('files.restore') || has('files.permanent_delete')));
+    setNavHidden('files', !has('files.browse'));
+    setNavHidden('notes', !has('notes.read'));
+    $('tabNotifBtn').hidden = !has('notifications.manage');
+    if (has('notifications.read')) {
+      if (!data.user.mustChangePassword) startNotifStream();
+      setInterval(function () { if (!document.hidden) refreshBellAndBanner(); }, 30000);
+    }
+    $('tabUsersBtn').hidden = !has('users.manage');
+    $('tabRolesBtn').hidden = !has('roles.manage');
+    $('tabAuditBtn').hidden = !has('audit.view');
+    if (data.user.mustChangePassword) {
+      showView('profile');
+      toast('Welcome! Please set your own password to continue.', false);
+    } else {
+      showView('portal');
+    }
+  }).catch(function () { loginRedirect(); });
+})();

@@ -145,8 +145,24 @@
     });
   })();
 
+  // API base: relative on the website; in the bundled Android app the
+  // native ServerConfig plugin supplies the configured server URL.
+  var API_BASE = '';
+  var apiBaseReady = (function () {
+    try {
+      var plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ServerConfig;
+      if (plugin && typeof plugin.getServerUrl === 'function') {
+        return plugin.getServerUrl().then(function (r) {
+          if (r && r.url) API_BASE = String(r.url).replace(/\/+$/, '');
+        }).catch(function () {});
+      }
+    } catch (e) { /* not in the app shell */ }
+    return Promise.resolve();
+  })();
+  function apiUrl(p) { return API_BASE + p; }
+
   // Already signed in → bounce onward.
-  fetch('/api/auth/me', { headers: { 'X-Home-App': '1' } })
+  apiBaseReady.then(function () { return fetch(apiUrl('/api/auth/me'), { headers: { 'X-Home-App': '1' }, credentials: 'include' }); })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (me) { if (me && me.authenticated) location.replace(next); })
     .catch(function () {});
@@ -166,13 +182,30 @@
 
     submitBtn.disabled = true;
     submitBtn.textContent = 'Signing in…';
-    fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Home-App': '1' },
-      body: JSON.stringify({ username: u, password: p })
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (data) { return { ok: r.ok, data: data }; });
-    }).then(function (res) {
+    var loginHeaders = { 'Content-Type': 'application/json', 'X-Home-App': '1' };
+    var loginBody = JSON.stringify({ username: u, password: p });
+    var nativePlugin = null;
+    try { nativePlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ApiProxy; } catch (e) { /* website */ }
+    var loginPromise;
+    if (nativePlugin && typeof nativePlugin.fetchNative === 'function') {
+      // Bundled app: native transport (interception cannot forward POST bodies).
+      loginPromise = nativePlugin.fetchNative({ method: 'POST', path: '/api/auth/login', headers: loginHeaders, body: loginBody })
+        .then(function (res) {
+          var data = {};
+          try { data = JSON.parse(res.body || '{}'); } catch (e) { /* ignore */ }
+          return { ok: res.status >= 200 && res.status < 300, data: data };
+        });
+    } else {
+      loginPromise = apiBaseReady.then(function () { return fetch(apiUrl('/api/auth/login'), {
+        method: 'POST',
+        credentials: 'include',
+        headers: loginHeaders,
+        body: loginBody
+      }); }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) { return { ok: r.ok, data: data }; });
+      });
+    }
+    loginPromise.then(function (res) {
       if (res.ok) { location.replace(next); return; }
       showError(res.data.error || 'Invalid username or password.');
     }).catch(function () {
