@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"bufio"
@@ -1133,4 +1133,48 @@ func TestDeleteUserArchivesPersonalFolder(t *testing.T) {
 		t.Fatalf("deleted user must not log in, got %d", r.status)
 	}
 	_ = fmt.Sprintf
+}
+
+func TestTLSRedirectHandler(t *testing.T) {
+	h := tlsRedirectHandler("0.0.0.0:8443")
+	req := httptest.NewRequest("GET", "http://192.168.10.8:8081/files?x=1", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 301 {
+		t.Fatalf("redirect status = %d, want 301", rec.Code)
+	}
+	if loc := rec.Header().Get("Location"); loc != "https://192.168.10.8:8443/files?x=1" {
+		t.Fatalf("redirect location = %q", loc)
+	}
+	h443 := tlsRedirectHandler("0.0.0.0:443")
+	rec2 := httptest.NewRecorder()
+	h443.ServeHTTP(rec2, httptest.NewRequest("GET", "http://192.168.10.9/", nil))
+	if loc := rec2.Header().Get("Location"); loc != "https://192.168.10.9/" {
+		t.Fatalf("redirect 443 location = %q", loc)
+	}
+}
+
+func TestSecurityHeadersHSTSUnderTLS(t *testing.T) {
+	e := newTestEnv(t)
+	srv := httptest.NewTLSServer(e.app.routes())
+	defer srv.Close()
+	resp, err := srv.Client().Get(srv.URL + "/api/health")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if got := resp.Header.Get("Strict-Transport-Security"); got == "" {
+		t.Fatalf("HSTS header must be present over TLS, got %q", got)
+	}
+	// Plain HTTP must NOT carry HSTS.
+	plain := httptest.NewServer(e.app.routes())
+	defer plain.Close()
+	presp, err := plain.Client().Get(plain.URL + "/api/health")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer presp.Body.Close()
+	if got := presp.Header.Get("Strict-Transport-Security"); got != "" {
+		t.Fatalf("HSTS must be absent over plain HTTP, got %q", got)
+	}
 }

@@ -34,10 +34,18 @@ public class MainActivity extends BridgeActivity {
 
     static final String PREFS = "homeserver";
     static final String KEY_SERVER_URL = "server_url";
-    // Centrino LAN default (verified 2026-12-13 at 192.168.10.10:8080).
+    // Centrino LAN default (HTTPS via mkcert home CA, verified 2026-12-14;
+    // static IP 192.168.10.9 on eth0).
     // The web UI is bundled in the APK; this URL is only the API base the
     // bundled app talks to (exposed via ServerConfigPlugin).
-    private static final String DEFAULT_SERVER_URL = "http://192.168.10.10:8080";
+    private static final String DEFAULT_SERVER_URL = "https://192.168.10.9";
+
+    // Opens http or https (HttpsURLConnection extends HttpURLConnection, so the
+    // existing HttpURLConnection-typed code works for both schemes).
+    static java.net.HttpURLConnection openHttp(String url) throws java.io.IOException {
+        return (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+    }
+
 
     private boolean downloadListenerRegistered = false;
 
@@ -110,7 +118,7 @@ public class MainActivity extends BridgeActivity {
         String saved = prefs.getString(KEY_SERVER_URL, null);
         if (saved == null || saved.isEmpty()) {
             showServerDialog(DEFAULT_SERVER_URL, "Connect to your Home Server",
-                    "Enter the server address (example: http://192.168.10.10:8080). "
+                    "Enter the server address (example: https://192.168.10.9). "
                             + "Leave as-is if you are not sure; you can change it later by clearing app storage.",
                     (url) -> {
                         saveAndLoad(url);
@@ -136,7 +144,7 @@ public class MainActivity extends BridgeActivity {
         new Thread(() -> {
             boolean ok = false;
             try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(baseUrl + "/api/health").openConnection();
+                HttpURLConnection conn = openHttp(baseUrl + "/api/health");
                 conn.setConnectTimeout(4000);
                 conn.setReadTimeout(4000);
                 conn.setRequestMethod("GET");
@@ -190,10 +198,10 @@ public class MainActivity extends BridgeActivity {
                 .setPositiveButton("Connect", (dialog, which) -> {
                     String url = input.getText().toString().trim();
                     if (url.isEmpty()) url = DEFAULT_SERVER_URL;
-                    if (!url.startsWith("http://") && !url.startsWith("https://")) url = "http://" + url;
+                    if (!url.startsWith("http://") && !url.startsWith("https://")) url = "https://" + url;
                     while (url.endsWith("/")) url = url.substring(0, url.length() - 1);
                     if (!isAllowedServerUrl(url)) {
-                        Toast.makeText(this, "Only home-network addresses are allowed (e.g. http://192.168.10.10:8080).", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, "Only home-network addresses are allowed (e.g. https://192.168.10.9).", Toast.LENGTH_LONG).show();
                         showServerDialog(url, title, message, onSave, onCancel);
                         return;
                     }
@@ -250,7 +258,7 @@ public class MainActivity extends BridgeActivity {
             try {
                 String target = base + uri.getPath()
                         + (uri.getEncodedQuery() != null ? "?" + uri.getEncodedQuery() : "");
-                conn = (HttpURLConnection) new URL(target).openConnection();
+                conn = openHttp(target);
                 conn.setConnectTimeout(10000);
                 conn.setReadTimeout(0); // long-lived streams (SSE, video)
                 conn.setInstanceFollowRedirects(false);

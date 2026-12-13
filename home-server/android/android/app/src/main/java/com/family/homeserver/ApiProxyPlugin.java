@@ -35,6 +35,11 @@ import java.util.Map;
 @CapacitorPlugin(name = "ApiProxy")
 public class ApiProxyPlugin extends Plugin {
 
+    // Opens http or https (HttpsURLConnection extends HttpURLConnection).
+    static java.net.HttpURLConnection openHttp(String url) throws java.io.IOException {
+        return (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+    }
+
     private File uploadTemp;
     private FileOutputStream uploadOut;
     private String uploadPath;
@@ -78,7 +83,7 @@ public class ApiProxyPlugin extends Plugin {
             HttpURLConnection conn = null;
             try {
                 if (base.isEmpty()) { call.reject("no server configured"); return; }
-                conn = (HttpURLConnection) new URL(base + path).openConnection();
+                conn = openHttp(base + path);
                 conn.setConnectTimeout(10000);
                 conn.setReadTimeout(60000);
                 conn.setInstanceFollowRedirects(false);
@@ -149,7 +154,7 @@ public class ApiProxyPlugin extends Plugin {
                 closeUploadOut();
                 if (base.isEmpty() || uploadTemp == null) { call.reject("upload not begun"); return; }
                 String boundary = "----HomeServerBoundary" + System.currentTimeMillis();
-                conn = (HttpURLConnection) new URL(base + "/api/files/upload").openConnection();
+                conn = openHttp(base + "/api/files/upload");
                 conn.setConnectTimeout(10000);
                 conn.setReadTimeout(0);
                 conn.setInstanceFollowRedirects(false);

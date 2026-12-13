@@ -1,14 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cleartext HTTP allowed ONLY to known home-LAN hosts (plain-HTTP LAN by design):
-     Centrino live server and this dev PC (staging). Verified 2026-12-13:
-     Centrino home-server health OK at 192.168.10.10:8080; dev PC staging at
-     192.168.10.8:8081. The stale 10.56.197.249 test override was removed.
-     If a server IP changes, update the domains below to match.
-     Never broaden this to arbitrary hosts. -->
+<!-- HTTPS only (2026-12-14): cleartext disabled everywhere. The two home-LAN
+     servers use mkcert home-CA certificates (IP SANs 192.168.10.9 live,
+     192.168.10.8 staging); trust user-installed CAs (the mkcert root) for
+     those hosts so the app validates them on-device. Centrino live is
+     https://192.168.10.9 (port 443, http redirects there); staging is
+     https://192.168.10.8:8443. Never broaden cleartext. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">192.168.10.10</domain>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">192.168.10.9</domain>
         <domain includeSubdomains="false">192.168.10.8</domain>
+        <trust-anchors>
+            <certificates src="user" />
+            <certificates src="system" />
+        </trust-anchors>
     </domain-config>
-    <base-config cleartextTrafficPermitted="false" />
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
 </network-security-config>

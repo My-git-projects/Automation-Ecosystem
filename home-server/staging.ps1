@@ -17,7 +17,8 @@ param(
     [switch]$Stop,
     [switch]$Status,
     [switch]$Smoke,
-    [switch]$NoBuild
+    [switch]$NoBuild,
+    [switch]$Tls
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,8 +28,9 @@ $dataDir = Join-Path $stageDir 'data'
 $storageDir = Join-Path $stageDir 'storage'
 $pidFile = Join-Path $stageDir 'staging.pid'
 $logFile = Join-Path $stageDir 'staging.log'
-$port = 8081
-$base = "http://127.0.0.1:$port"
+$port = if ($Tls) { 8443 } else { 8081 }
+$scheme = if ($Tls) { 'https' } else { 'http' }
+$base = "${scheme}://127.0.0.1:$port"
 
 $goCmd = Get-Command go -ErrorAction SilentlyContinue
 $go = if ($goCmd) { $goCmd.Source } else { 'C:\Program Files\Go\bin\go.exe' }
@@ -44,6 +46,34 @@ function Get-StagingPid {
 }
 
 function Invoke-Smoke {
+    if ($Tls) { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true } }
+    if ($Tls) {
+        # PS 5.1 HttpWebRequest cannot complete the handshake with Go's TLS stack; use curl.exe.
+        $jar = Join-Path $env:TEMP 'hs-staging-cookies.txt'
+        Remove-Item $jar -ErrorAction SilentlyContinue
+        Write-Host "== smoke (curl): $base =="
+        $null = curl.exe -k -s -f -m 10 "$base/api/health"
+        if ($LASTEXITCODE -ne 0) { throw 'health check failed (curl)' }
+        Write-Host 'health OK (curl)'
+        $bodyFile = Join-Path $env:TEMP 'hs-login.json'
+        Set-Content -NoNewline -Path $bodyFile -Value '{"username":"stageadmin","password":"StageAdmin1!"}'
+        $null = curl.exe -k -s -f -m 10 -c $jar -H 'X-Home-App: 1' -H 'Content-Type: application/json' --data-binary "@$bodyFile" "$base/api/auth/login"
+        if ($LASTEXITCODE -ne 0) { throw 'login failed (curl)' }
+        Write-Host 'login OK (stageadmin, curl)'
+        $st = (curl.exe -k -s -f -m 10 -b $jar "$base/api/status") | ConvertFrom-Json
+        Write-Host "status OK (disk known=$($st.disk.known))"
+        if ($null -eq $st.stats) { Write-Host 'note: stats field absent on this branch (p5f feature) - not a failure' }
+        $roles = (curl.exe -k -s -f -m 10 -b $jar "$base/api/admin/roles") | ConvertFrom-Json
+        Write-Host "roles OK ($($roles.roleNames -join ', '))"
+        $index = (curl.exe -k -s -f -m 10 -b $jar "$base/") -join "`n"
+        if ($index -notmatch 'fileGrid') { throw 'index missing fileGrid (not the home-server SPA?)' }
+        if ($index -notmatch 'sysCard') { Write-Host 'note: sysCard absent on this branch (p5f feature) - not a failure' }
+        $js = (curl.exe -k -s -f -m 10 -b $jar "$base/app.js") -join "`n"
+        if ($js -notmatch 'loadPortal') { throw 'app.js missing loadPortal (stale binary?)' }
+        Write-Host 'assets OK (index + app.js current, curl)'
+        Write-Host 'SMOKE PASS'
+        return
+    }
     Write-Host "== smoke: $base =="
     $h = Invoke-RestMethod "$base/api/health" -TimeoutSec 5
     if (-not $h.ok) { throw 'health check failed' }
@@ -126,6 +156,17 @@ if ($oldPid -and (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) {
 # --- isolated dirs + env ---
 New-Item -ItemType Directory -Force -Path $dataDir, $storageDir | Out-Null
 $env:HOME_ADDR = "0.0.0.0:$port"   # LAN-accessible (phone/tablet can reach http://192.168.10.8:8081)
+if ($Tls) {
+    $tlsCrt = Join-Path $stageDir 'tls\tls.crt'
+    $tlsKey = Join-Path $stageDir 'tls\tls.key'
+    if (-not (Test-Path $tlsCrt) -or -not (Test-Path $tlsKey)) {
+        throw "TLS cert/key missing under staging\tls - generate with: mkcert -cert-file staging\tls\tls.crt -key-file staging\tls\tls.key 192.168.10.8 127.0.0.1 localhost"
+    }
+    $env:HOME_TLS_CERT = $tlsCrt
+    $env:HOME_TLS_KEY = $tlsKey
+    $env:HOME_HTTP_ADDR = '0.0.0.0:8081'  # plain HTTP here 301-redirects to https://…:8443
+    Write-Host "TLS enabled: https on $port (cert staging\tls), http->https redirect on 8081"
+}
 $env:HOME_DATA_DIR = $dataDir
 $env:HOME_STORAGE_DIR = $storageDir
 
@@ -151,8 +192,8 @@ Remove-Item Env:HOME_USER_PASSWORD -ErrorAction SilentlyContinue
 
 # --- allow LAN access through Windows Firewall (best-effort; needs admin once) ---
 try {
-    if (-not (Get-NetFirewallRule -DisplayName 'Home Server Staging 8081' -ErrorAction SilentlyContinue)) {
-        New-NetFirewallRule -DisplayName 'Home Server Staging 8081' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port -Profile Private -ErrorAction Stop | Out-Null
+    if (-not (Get-NetFirewallRule -DisplayName 'Home Server Staging $port' -ErrorAction SilentlyContinue)) {
+        New-NetFirewallRule -DisplayName 'Home Server Staging $port' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port -Profile Private -ErrorAction Stop | Out-Null
         Write-Host "firewall: incoming TCP $port allowed on Private networks (phones/tablets can connect)"
     }
 } catch {
@@ -167,7 +208,8 @@ Set-Content -Path $pidFile -Value $proc.Id
 Write-Host "staging starting pid=$($proc.Id) url=$base"
 Start-Sleep -Seconds 2
 try {
-    Invoke-RestMethod "$base/api/health" -TimeoutSec 5 | Out-Null
+    if ($Tls) { $null = curl.exe -k -s -f -m 5 "$base/api/health"; if ($LASTEXITCODE -ne 0) { throw 'health probe failed (curl)' } }
+    else { Invoke-RestMethod "$base/api/health" -TimeoutSec 5 | Out-Null }
     Write-Host 'staging health OK'
 } catch {
     Write-Host "staging log tail:"
@@ -178,7 +220,7 @@ try {
 if ($Smoke) { Invoke-Smoke }
 
 Write-Host ''
-Write-Host "STAGING LIVE: $base"
+Write-Host "STAGING LIVE: $base  (LAN: ${scheme}://192.168.10.8:$port)"
 Write-Host '  admin:  stageadmin / StageAdmin1!'
 Write-Host '  editor: stageowner / StageOwner1!'
 Write-Host '  viewer: stagefamily / StageFamily1!'
