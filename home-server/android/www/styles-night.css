@@ -677,3 +677,9 @@ label.field > span.pw-row { display: flex; }
   .fab-wrap { bottom: calc(86px + env(safe-area-inset-bottom)); }
   .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
 }
+
+/* Row action dropdown (admin users) */
+.user-action-menu{position:fixed;z-index:120;min-width:190px;padding:.35rem;display:flex;flex-direction:column;gap:.15rem;background:var(--panel);border:1px solid var(--line);border-radius:.75rem;box-shadow:0 14px 36px rgba(0,0,0,.5);backdrop-filter:blur(10px)}
+.user-action-menu button{text-align:left;background:transparent;border:0;padding:.5rem .65rem;border-radius:.5rem;font:inherit;cursor:pointer;color:inherit}
+.user-action-menu button:hover{background:rgba(255,255,255,.08)}
+.user-action-menu button.danger{color:var(--rose)}

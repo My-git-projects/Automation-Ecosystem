@@ -874,3 +874,10 @@ s requested for user-managed PDF conversion: `Automation_Ecosystem_Project_Journ
 - Navigation optimisation: api() GET cache (15s TTL, auth excluded, cleared on any successful mutation + Files Refresh), login prefetch (files root/status/pinned/notifications), per-view scroll preservation in showView. Thumbs already immutable-cached server-side.
 - INCIDENT: staging server crashed twice (Go 1.27 jsontext FAULT/sigpanic) unmarshalling corrupted staging/data/notifications.json (random bytes, .bak also corrupt - D: silent corruption) and then a BOM-prefixed [] I wrote via PowerShell Set-Content. Data reset to {version:1,notifications:[]} (staging test data; .corrupt copy kept beside it). Hardened portal.go readJSON: reject invalid UTF-8 before Unmarshal so .bak fallback works instead of crashing. Watch: Centrino binary built with same Go could crash on corrupt store - readJSON guard should be deployed there with next server update.
 
+
+## Row ⋯ dropdown + admin super-user protection (2026-12-13)
+
+- UI: admin users rows now have a single ⋯ button opening a fixed dropdown (Permissions/Reset password/Disable-Enable/Delete; self-toggle omitted; Delete danger-styled). Admin rows: NO actions at all — role shown as plain text, Actions cell = 'Super user'. Menu closes on outside click/Escape/page-scroll (400ms + scrollY guards so table momentum doesn't instantly close it; verified via CDP real touch events on debug build + website CDP). CSS in both themes.
+- Server: handlers.go rejects disable/demote/delete on role=admin targets (403 ADMIN_PROTECTED) in handleUpdateUser/handleDeleteUser; tests updated (TestLastAdminSafeguardAndOverrides now asserts 403s). go test pass.
+- Note: cap sync broke again (more D: corruption in android/node_modules: @capacitor build.gradle + tar) - assets synced manually www->assets/public for these builds; full node_modules repair still pending (Remove-Item partially fails on corrupt dir; rename+reinstall when convenient). Staging test data: stageowner accidentally deleted by a guard probe then recreated as editor; stagefamily legacy role tidied to viewer.
+

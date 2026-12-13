@@ -1519,6 +1519,103 @@
     if (next) next.addEventListener('click', function () { if (state.usersPage < totalPages) { state.usersPage++; loadUsers(); } });
   }
 
+  /* Row action dropdown (admin users): one shared fixed-position menu,
+     anchored to the clicked ⋯ button. Admin rows render no button at all. */
+  function closeUserActionMenu() {
+    var m = $('userActionMenu');
+    if (m) m.hidden = true;
+    if (closeUserActionMenu._btn) {
+      closeUserActionMenu._btn.setAttribute('aria-expanded', 'false');
+      closeUserActionMenu._btn = null;
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var m = $('userActionMenu');
+    if (m && !m.hidden && !m.contains(e.target) && !(e.target.closest && e.target.closest('[data-menu-for]'))) closeUserActionMenu();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeUserActionMenu(); });
+  window.addEventListener('scroll', function () {
+    // Ignore scroll-settling right after opening, and horizontal
+    // table-container momentum (page Y unchanged) — close only when the
+    // page itself scrolls away from the anchor.
+    if (Date.now() - (closeUserActionMenu._at || 0) < 400) return;
+    if (window.scrollY === (closeUserActionMenu._scrollY || 0)) return;
+    closeUserActionMenu();
+  }, true);
+
+  function runUserAction(act, target, isDisabled) {
+    if (act === 'perms') {
+      var u = state.usersList.filter(function (x) { return x.username === target; })[0];
+      if (u) openPermModal(u);
+    } else if (act === 'toggle') {
+      var disable = !isDisabled;
+      apiJSON('/api/admin/users/' + encodeURIComponent(target), 'PUT', { disabled: disable })
+        .then(function () { toast(target + (disable ? ' disabled' : ' enabled')); loadUsers(); })
+        .catch(function (e) { toast(e.message, true); });
+    } else if (act === 'reset') {
+      openActionModal({
+        title: 'Reset password — ' + target, confirmLabel: 'Reset password',
+        build: function (body) {
+          body.innerHTML = '<p class="muted small">They must change it at next sign-in; existing sessions are signed out.</p>' +
+            '<label class="field"><span>New temporary password</span><span class="pw-row"><input type="password" id="actionPw" autocomplete="new-password" required><button type="button" class="btn small-btn" id="actionPwToggle" aria-pressed="false" aria-label="Show password">Show</button></span></label>' +
+            '<p class="muted small">At least 6 characters, with a number and one of !@#$%^&amp;*.</p>';
+          body.querySelector('#actionPwToggle').addEventListener('click', function () {
+            var input = body.querySelector('#actionPw');
+            var show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            this.textContent = show ? 'Hide' : 'Show';
+            this.setAttribute('aria-pressed', show ? 'true' : 'false');
+            this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+          });
+        },
+        onConfirm: function (body) {
+          var pw = body.querySelector('#actionPw').value;
+          var v = validPassword(pw);
+          if (v) { setActionError(v); return false; }
+          apiJSON('/api/admin/users/' + encodeURIComponent(target) + '/reset-password', 'POST', { password: pw })
+            .then(function () { toast('Password reset for ' + target); loadUsers(); })
+            .catch(function (e) { toast(e.message, true); });
+        }
+      });
+    } else if (act === 'delete') {
+      confirmAction('Delete user ' + target + '?', 'Their personal files are kept in an orphaned folder for review — nothing is deleted with the account.', 'Delete user', true, function () {
+        api('/api/admin/users/' + encodeURIComponent(target), { method: 'DELETE' })
+          .then(function () { toast('User deleted'); loadUsers(); })
+          .catch(function (e) { toast(e.message, true); });
+      });
+    }
+  }
+
+  function openUserActionMenu(btn) {
+    var menu = $('userActionMenu');
+    if (!menu) return;
+    var target = btn.dataset.menuFor;
+    var isDisabled = btn.dataset.disabled === '1';
+    menu.innerHTML =
+      '<button type="button" data-action="perms">Permissions</button>' +
+      '<button type="button" data-action="reset">Reset password</button>' +
+      (target === state.me.username ? '' : '<button type="button" data-action="toggle">' + (isDisabled ? 'Enable' : 'Disable') + '</button>') +
+      '<button type="button" class="danger" data-action="delete">Delete</button>';
+    menu.hidden = false;
+    menu.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var act = b.dataset.action;
+        closeUserActionMenu();
+        runUserAction(act, target, isDisabled);
+      });
+    });
+    closeUserActionMenu._btn = btn;
+    closeUserActionMenu._at = Date.now();
+    closeUserActionMenu._scrollY = window.scrollY;
+    btn.setAttribute('aria-expanded', 'true');
+    var r = btn.getBoundingClientRect();
+    var left = Math.max(8, r.right - 190);
+    menu.style.left = left + 'px';
+    menu.style.top = '0px';
+    var above = r.bottom + menu.offsetHeight + 8 > window.innerHeight;
+    menu.style.top = (above ? Math.max(8, r.top - menu.offsetHeight - 6) : r.bottom + 6) + 'px';
+  }
+
   function loadUsers() {
     api('/api/admin/users').then(function (data) {
       state.allPerms = data.permissions || [];
@@ -1533,16 +1630,16 @@
         }).join('');
         return '<tr>' +
           '<td><strong>' + esc(u.username) + '</strong>' + (u.mustChangePassword ? ' <span class="muted small">(must change password)</span>' : '') + '</td>' +
-          '<td><select data-role-for="' + esc(u.username) + '">' + roleOpts + '</select></td>' +
+          // Admins are super users: no role select, no actions menu (server
+          // also rejects disable/delete/demote for admin accounts).
+          '<td>' + (u.role === 'admin' ? esc(u.role) : '<select data-role-for="' + esc(u.username) + '">' + roleOpts + '</select>') + '</td>' +
           '<td>' + (u.disabled ? '<span style="color:var(--rose)">Disabled</span>' : '<span style="color:var(--green)">Active</span>') + '</td>' +
           '<td>' + esc(fmtDate(u.lastLoginAt)) + '</td>' +
           '<td>' + (u.quotaMB ? fmtSize(u.quotaMB * 1024 * 1024) : '—') + '</td>' +
-          '<td><div class="row-actions">' +
-          '<button class="btn small-btn" data-perms-for="' + esc(u.username) + '">Permissions</button>' +
-          '<button class="btn small-btn" data-reset-for="' + esc(u.username) + '">Reset password</button>' +
-          (u.username === state.me.username ? '' : '<button class="btn small-btn" data-toggle-for="' + esc(u.username) + '" data-disabled="' + (u.disabled ? '1' : '0') + '">' + (u.disabled ? 'Enable' : 'Disable') + '</button>') +
-          '<button class="btn small-btn danger" data-delete-user="' + esc(u.username) + '">Delete</button>' +
-          '</div></td></tr>';
+          (u.role === 'admin'
+            ? '<td><span class="muted small">Super user</span></td>'
+            : '<td><button type="button" class="btn small-btn" data-menu-for="' + esc(u.username) + '" data-disabled="' + (u.disabled ? '1' : '0') + '" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ' + esc(u.username) + '">&#8943;</button></td>') +
+          '</tr>';
       }).join('');
 
       if (!state.usersList.length) $('usersTbody').innerHTML = '<tr><td colspan="6" class="muted">No users yet.</td></tr>';
@@ -1554,57 +1651,13 @@
             .catch(function (e) { toast(e.message, true); loadUsers(); });
         });
       });
-      $('usersTbody').querySelectorAll('[data-toggle-for]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var disable = b.dataset.disabled !== '1';
-          apiJSON('/api/admin/users/' + encodeURIComponent(b.dataset.toggleFor), 'PUT', { disabled: disable })
-            .then(function () { toast(b.dataset.toggleFor + (disable ? ' disabled' : ' enabled')); loadUsers(); })
-            .catch(function (e) { toast(e.message, true); });
-        });
-      });
-      $('usersTbody').querySelectorAll('[data-reset-for]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var target = b.dataset.resetFor;
-          openActionModal({
-            title: 'Reset password — ' + target, confirmLabel: 'Reset password',
-            build: function (body) {
-              body.innerHTML = '<p class="muted small">They must change it at next sign-in; existing sessions are signed out.</p>' +
-                '<label class="field"><span>New temporary password</span><span class="pw-row"><input type="password" id="actionPw" autocomplete="new-password" required><button type="button" class="btn small-btn" id="actionPwToggle" aria-pressed="false" aria-label="Show password">Show</button></span></label>' +
-                '<p class="muted small">At least 6 characters, with a number and one of !@#$%^&amp;*.</p>';
-              body.querySelector('#actionPwToggle').addEventListener('click', function () {
-                var input = body.querySelector('#actionPw');
-                var show = input.type === 'password';
-                input.type = show ? 'text' : 'password';
-                this.textContent = show ? 'Hide' : 'Show';
-                this.setAttribute('aria-pressed', show ? 'true' : 'false');
-                this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-              });
-            },
-            onConfirm: function (body) {
-              var pw = body.querySelector('#actionPw').value;
-              var v = validPassword(pw);
-              if (v) { setActionError(v); return false; }
-              apiJSON('/api/admin/users/' + encodeURIComponent(target) + '/reset-password', 'POST', { password: pw })
-                .then(function () { toast('Password reset for ' + target); loadUsers(); })
-                .catch(function (e) { toast(e.message, true); });
-            }
-          });
-        });
-      });
-      $('usersTbody').querySelectorAll('[data-delete-user]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var target = b.dataset.deleteUser;
-          confirmAction('Delete user ' + target + '?', 'Their personal files are kept in an orphaned folder for review — nothing is deleted with the account.', 'Delete user', true, function () {
-            api('/api/admin/users/' + encodeURIComponent(target), { method: 'DELETE' })
-              .then(function () { toast('User deleted'); loadUsers(); })
-              .catch(function (e) { toast(e.message, true); });
-          });
-        });
-      });
-      $('usersTbody').querySelectorAll('[data-perms-for]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var u = (data.users || []).filter(function (x) { return x.username === b.dataset.permsFor; })[0];
-          if (u) openPermModal(u);
+      $('usersTbody').querySelectorAll('[data-menu-for]').forEach(function (b) {
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          // Debounce duplicate synthetic clicks (touch + mouse) right after opening.
+          if (closeUserActionMenu._btn === b && Date.now() - (closeUserActionMenu._at || 0) < 350) return;
+          if (closeUserActionMenu._btn === b && !$('userActionMenu').hidden) closeUserActionMenu();
+          else openUserActionMenu(b);
         });
       });
     }).catch(function (e) { toast(e.message, true); });
