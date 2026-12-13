@@ -864,3 +864,6 @@ s requested for user-managed PDF conversion: `Automation_Ecosystem_Project_Journ
 
 - Live redeploy (2026-12-13 evening): assembleLiveRelease rebuilt + installed -r on DN2101 (aapt: com.family.homeserver, label home-server, 3,004,656 bytes). Centrino 192.168.10.10:8080 /api/health OK; live app launched to bundled login screen with NO health dialog (phone-side probe passed; saved URL .10 retained). Photo 57-live-deployed-login.png. Owner Centrino sign-in remains their step.
 
+
+- Password policy ROLLED BACK 10->6 (2026-12-13 evening, owner request): auth.go + login.html/app.js rules reverted; staging rebuilt (go tests pass, short-pw probe 401=format accepted); www synced, cap sync, both flavors rebuilt+reinstalled; live login screen verified showing 'at least 6' (photo 58). Test passwords lengthened in hardening batch kept (pass under 6 too). Centrino server unchanged (original >=6 binary) - UI/server consistent again.
+

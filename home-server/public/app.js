@@ -1403,7 +1403,7 @@
 
   /* ---------------- profile / password ---------------- */
   function validPassword(p) {
-    if (p.length < 10) return 'Password must be at least 10 characters.';
+    if (p.length < 6) return 'Password must be at least 6 characters.';
     if (!/^[A-Za-z0-9!@#$%^&*]+$/.test(p)) return 'Password may only contain letters, numbers, and !@#$%^&*.';
     if (!/\d/.test(p)) return 'Password must contain at least one number.';
     if (!/[!@#$%^&*]/.test(p)) return 'Password must contain at least one special character (!@#$%^&*).';

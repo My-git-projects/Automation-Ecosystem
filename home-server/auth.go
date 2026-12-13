@@ -141,8 +141,8 @@ func validatePassword(password string) error {
 	if password == "" {
 		return errors.New("Password is required.")
 	}
-	if len(password) < 10 {
-		return errors.New("Password must be at least 10 characters.")
+	if len(password) < 6 {
+		return errors.New("Password must be at least 6 characters.")
 	}
 	for _, ch := range password {
 		ok := (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || strings.ContainsRune("!@#$%^&*", ch)
