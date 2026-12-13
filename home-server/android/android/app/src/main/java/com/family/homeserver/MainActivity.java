@@ -34,11 +34,12 @@ public class MainActivity extends BridgeActivity {
 
     static final String PREFS = "homeserver";
     static final String KEY_SERVER_URL = "server_url";
-    // Centrino LAN default (HTTPS via mkcert home CA, verified 2026-12-14;
-    // static IP 192.168.10.9 on eth0).
+    // Centrino default over Tailscale HTTPS (publicly valid cert via
+    // `tailscale cert`, verified 2026-12-14; MagicDNS name on the tailnet).
+    // Fallback direct-LAN URL: https://192.168.10.9 (mkcert home CA).
     // The web UI is bundled in the APK; this URL is only the API base the
     // bundled app talks to (exposed via ServerConfigPlugin).
-    private static final String DEFAULT_SERVER_URL = "https://192.168.10.9";
+    private static final String DEFAULT_SERVER_URL = "https://alpine-home.tail8add60.ts.net";
 
     // Opens http or https (HttpsURLConnection extends HttpURLConnection, so the
     // existing HttpURLConnection-typed code works for both schemes).
@@ -118,7 +119,7 @@ public class MainActivity extends BridgeActivity {
         String saved = prefs.getString(KEY_SERVER_URL, null);
         if (saved == null || saved.isEmpty()) {
             showServerDialog(DEFAULT_SERVER_URL, "Connect to your Home Server",
-                    "Enter the server address (example: https://192.168.10.9). "
+                    "Enter the server address (example: https://alpine-home.tail8add60.ts.net). "
                             + "Leave as-is if you are not sure; you can change it later by clearing app storage.",
                     (url) -> {
                         saveAndLoad(url);
@@ -167,6 +168,7 @@ public class MainActivity extends BridgeActivity {
         String host = Uri.parse(url).getHost();
         if (host == null) return false;
         if (host.equals("localhost") || host.equals("127.0.0.1")) return true;
+        if (host.endsWith(".ts.net")) return true; // our tailnet MagicDNS name (Tailscale HTTPS)
         if (host.startsWith("192.168.")) return true;
         if (host.startsWith("10.")) return true;
         if (host.startsWith("172.")) {
@@ -201,7 +203,7 @@ public class MainActivity extends BridgeActivity {
                     if (!url.startsWith("http://") && !url.startsWith("https://")) url = "https://" + url;
                     while (url.endsWith("/")) url = url.substring(0, url.length() - 1);
                     if (!isAllowedServerUrl(url)) {
-                        Toast.makeText(this, "Only home-network addresses are allowed (e.g. https://192.168.10.9).", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, "Only home-network addresses are allowed (e.g. https://alpine-home.tail8add60.ts.net).", Toast.LENGTH_LONG).show();
                         showServerDialog(url, title, message, onSave, onCancel);
                         return;
                     }
