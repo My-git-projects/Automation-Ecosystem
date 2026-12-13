@@ -151,6 +151,27 @@ public class MainActivity extends BridgeActivity {
         }).start();
     }
 
+    // Server-URL allowlist (security review 2026-12-13, High #2): the typed
+    // address becomes the API origin the app sends credentials to, so only
+    // private-LAN IPs (and localhost) are accepted — a public hostname/IP
+    // can only be a typo or a phishing clone of the login form.
+    private static boolean isAllowedServerUrl(String url) {
+        String host = Uri.parse(url).getHost();
+        if (host == null) return false;
+        if (host.equals("localhost") || host.equals("127.0.0.1")) return true;
+        if (host.startsWith("192.168.")) return true;
+        if (host.startsWith("10.")) return true;
+        if (host.startsWith("172.")) {
+            try {
+                int second = Integer.parseInt(host.split("\\.")[1]);
+                return second >= 16 && second <= 31;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+        return false;
+    }
+
     private interface UrlCallback { void onUrl(String url); }
 
     private void showServerDialog(String initial, String title, String message, UrlCallback onSave) {
@@ -171,6 +192,11 @@ public class MainActivity extends BridgeActivity {
                     if (url.isEmpty()) url = DEFAULT_SERVER_URL;
                     if (!url.startsWith("http://") && !url.startsWith("https://")) url = "http://" + url;
                     while (url.endsWith("/")) url = url.substring(0, url.length() - 1);
+                    if (!isAllowedServerUrl(url)) {
+                        Toast.makeText(this, "Only home-network addresses are allowed (e.g. http://192.168.10.10:8080).", Toast.LENGTH_LONG).show();
+                        showServerDialog(url, title, message, onSave, onCancel);
+                        return;
+                    }
                     onSave.onUrl(url);
                 });
         if (onCancel != null) {

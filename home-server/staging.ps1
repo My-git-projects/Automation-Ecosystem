@@ -10,8 +10,8 @@
 
    Staging URL: http://127.0.0.1:8081  (also http://192.168.10.8:8081 on LAN)
    Staging logins (local only): stageadmin / StageAdmin1!  (admin)
-                                 stageowner  / StageOwner1!   (owner)
-                                 stagefamily / StageFamily1!  (family)
+                                 stageowner  / StageOwner1!   (editor)
+                                 stagefamily / StageFamily1!  (viewer)
 #>
 param(
     [switch]$Stop,
@@ -133,8 +133,8 @@ $env:HOME_STORAGE_DIR = $storageDir
 $usersFile = Join-Path $dataDir 'auth\users.json'
 $seed = @(
     @{ name = 'stageadmin';  role = 'admin';  pw = 'StageAdmin1!' },
-    @{ name = 'stageowner';  role = 'owner';  pw = 'StageOwner1!' },
-    @{ name = 'stagefamily'; role = 'family'; pw = 'StageFamily1!' }
+    @{ name = 'stageowner';  role = 'editor'; pw = 'StageOwner1!' },
+    @{ name = 'stagefamily'; role = 'viewer'; pw = 'StageFamily1!' }
 )
 foreach ($u in $seed) {
     $exists = $false
@@ -180,6 +180,6 @@ if ($Smoke) { Invoke-Smoke }
 Write-Host ''
 Write-Host "STAGING LIVE: $base"
 Write-Host '  admin:  stageadmin / StageAdmin1!'
-Write-Host '  owner:  stageowner / StageOwner1!'
-Write-Host '  family: stagefamily / StageFamily1!'
+Write-Host '  editor: stageowner / StageOwner1!'
+Write-Host '  viewer: stagefamily / StageFamily1!'
 Write-Host 'Stop with: .\staging.ps1 -Stop   |   Rebuild+restart: .\staging.ps1'

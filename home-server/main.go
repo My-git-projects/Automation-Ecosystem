@@ -217,7 +217,23 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/files/pinned", a.handlePinned)
 
 	mux.HandleFunc("/", a.handleStatic)
-	return a.cors(a.gate(mux))
+	return a.cors(a.securityHeaders(a.gate(mux)))
+}
+
+// securityHeaders sets baseline browser hardening headers on every
+// response. File-content handlers override CSP with `sandbox` where
+// needed. 'unsafe-inline' is required by the inline theme bootstrap
+// scripts; tighten once those move to external files.
+func (a *App) securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // cors allows the bundled Android app (Capacitor origin) to call the API

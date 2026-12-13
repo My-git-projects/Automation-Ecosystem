@@ -1,7 +1,9 @@
-package main
+﻿package main
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -15,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 type testEnv struct {
@@ -157,7 +160,7 @@ func entries(res resp) []any {
 
 func TestGateAndLogin(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
 
 	r := e.req(t, "GET", "/api/files", nil, "")
 	if r.status != 401 || bodyStr(r, "code") != "AUTH_REQUIRED" {
@@ -168,10 +171,10 @@ func TestGateAndLogin(t *testing.T) {
 		t.Fatalf("me without cookie must be 401, got %d", r.status)
 	}
 	// wrong-case password fails (case-sensitive)
-	if _, lr := e.login(t, "admin1", "admin1!"); lr.status != 401 {
+	if _, lr := e.login(t, "admin1", "adminpass1!"); lr.status != 401 {
 		t.Fatalf("wrong-case password must fail, got %d", lr.status)
 	}
-	cookie := e.mustLogin(t, "admin1", "Admin1!")
+	cookie := e.mustLogin(t, "admin1", "AdminPass1!")
 	me := e.req(t, "GET", "/api/auth/me", nil, cookie)
 	if me.status != 200 {
 		t.Fatalf("me with cookie: %d %s", me.status, me.raw)
@@ -195,17 +198,17 @@ func TestGateAndLogin(t *testing.T) {
 
 func TestRoleMatrixMustChangeAndFileCRUD(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	adminCookie := e.mustLogin(t, "admin1", "Admin1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	adminCookie := e.mustLogin(t, "admin1", "AdminPass1!")
 
 	// Admin creates a viewer from the UI API with a temporary password.
 	cr := e.req(t, "POST", "/api/admin/users", map[string]any{
-		"username": "viewer1", "password": "Viewer1!", "role": "viewer",
+		"username": "viewer1", "password": "ViewerPass1!", "role": "viewer",
 	}, adminCookie)
 	if cr.status != 201 {
 		t.Fatalf("admin create viewer: %d %s", cr.status, cr.raw)
 	}
-	viewerCookie := e.mustLogin(t, "viewer1", "Viewer1!")
+	viewerCookie := e.mustLogin(t, "viewer1", "ViewerPass1!")
 	me := e.req(t, "GET", "/api/auth/me", nil, viewerCookie)
 	u, _ := me.body["user"].(map[string]any)
 	if u["mustChangePassword"] != true {
@@ -216,7 +219,7 @@ func TestRoleMatrixMustChangeAndFileCRUD(t *testing.T) {
 		t.Fatalf("must-change user must be blocked from files, got %d %s", blocked.status, blocked.raw)
 	}
 	ch := e.req(t, "POST", "/api/auth/change-password", map[string]any{
-		"currentPassword": "Viewer1!", "newPassword": "Mine2@x",
+		"currentPassword": "ViewerPass1!", "newPassword": "MinePass2@x",
 	}, viewerCookie)
 	if ch.status != 200 {
 		t.Fatalf("change password: %d %s", ch.status, ch.raw)
@@ -235,8 +238,8 @@ func TestRoleMatrixMustChangeAndFileCRUD(t *testing.T) {
 	}
 
 	// Editor full file lifecycle: upload -> rename -> trash -> restore -> trash -> (admin purge)
-	e.seed(t, "editor1", "editor", "Editor1!", false)
-	editorCookie := e.mustLogin(t, "editor1", "Editor1!")
+	e.seed(t, "editor1", "editor", "EditorPass1!", false)
+	editorCookie := e.mustLogin(t, "editor1", "EditorPass1!")
 	up := e.upload(t, editorCookie, "shared", "hello.txt", "hello home")
 	if up.status != 201 {
 		t.Fatalf("editor upload: %d %s", up.status, up.raw)
@@ -275,8 +278,8 @@ func TestRoleMatrixMustChangeAndFileCRUD(t *testing.T) {
 
 func TestLastAdminSafeguardAndOverrides(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	adminCookie := e.mustLogin(t, "admin1", "Admin1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	adminCookie := e.mustLogin(t, "admin1", "AdminPass1!")
 
 	// Editing the admin bundle to drop users.manage must be rejected.
 	roles := e.req(t, "GET", "/api/admin/roles", nil, adminCookie)
@@ -313,12 +316,12 @@ func TestLastAdminSafeguardAndOverrides(t *testing.T) {
 	}
 
 	// Grant an editor users.manage: users page opens, roles page stays shut.
-	e.seed(t, "editor1", "editor", "Editor1!", false)
+	e.seed(t, "editor1", "editor", "EditorPass1!", false)
 	grant := e.req(t, "PUT", "/api/admin/users/editor1", map[string]any{"extraPerms": []string{"users.manage"}}, adminCookie)
 	if grant.status != 200 {
 		t.Fatalf("grant extra perm: %d %s", grant.status, grant.raw)
 	}
-	editorCookie := e.mustLogin(t, "editor1", "Editor1!")
+	editorCookie := e.mustLogin(t, "editor1", "EditorPass1!")
 	if r := e.req(t, "GET", "/api/admin/users", nil, editorCookie); r.status != 200 {
 		t.Fatalf("editor with users.manage grant must list users, got %d", r.status)
 	}
@@ -326,7 +329,7 @@ func TestLastAdminSafeguardAndOverrides(t *testing.T) {
 		t.Fatalf("editor without roles.manage must get 403 on roles, got %d", r.status)
 	}
 	// With a second protected admin present, the first can be demoted.
-	e.seed(t, "admin2", "admin", "Admin2!", false)
+	e.seed(t, "admin2", "admin", "AdminPass2!", false)
 	if r := e.req(t, "PUT", "/api/admin/users/admin2", map[string]any{"role": "editor"}, adminCookie); r.status != 200 {
 		t.Fatalf("demoting a non-last admin must succeed: %d %s", r.status, r.raw)
 	}
@@ -334,10 +337,10 @@ func TestLastAdminSafeguardAndOverrides(t *testing.T) {
 
 func TestDisableAndResetRevokeSessions(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	e.seed(t, "editor1", "editor", "Editor1!", false)
-	adminCookie := e.mustLogin(t, "admin1", "Admin1!")
-	editorCookie := e.mustLogin(t, "editor1", "Editor1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "editor1", "editor", "EditorPass1!", false)
+	adminCookie := e.mustLogin(t, "admin1", "AdminPass1!")
+	editorCookie := e.mustLogin(t, "editor1", "EditorPass1!")
 	if r := e.req(t, "GET", "/api/files?path=shared", nil, editorCookie); r.status != 200 {
 		t.Fatalf("editor session must work initially: %d", r.status)
 	}
@@ -347,7 +350,7 @@ func TestDisableAndResetRevokeSessions(t *testing.T) {
 	if r := e.req(t, "GET", "/api/files?path=shared", nil, editorCookie); r.status != 401 {
 		t.Fatalf("disabled user's live cookie must die immediately, got %d", r.status)
 	}
-	if r := e.req(t, "POST", "/api/admin/users/editor1/reset-password", map[string]any{"password": "Reset1!"}, adminCookie); r.status != 200 {
+	if r := e.req(t, "POST", "/api/admin/users/editor1/reset-password", map[string]any{"password": "ResetPass1!"}, adminCookie); r.status != 200 {
 		t.Fatalf("reset: %d %s", r.status, r.raw)
 	}
 	if r := e.req(t, "PUT", "/api/admin/users/editor1", map[string]any{"disabled": false}, adminCookie); r.status != 200 {
@@ -356,19 +359,19 @@ func TestDisableAndResetRevokeSessions(t *testing.T) {
 	if r := e.req(t, "GET", "/api/files?path=shared", nil, editorCookie); r.status != 401 {
 		t.Fatalf("pre-reset cookie must stay dead after re-enable, got %d", r.status)
 	}
-	if _, r := e.login(t, "editor1", "Reset1!"); r.status != 200 {
+	if _, r := e.login(t, "editor1", "ResetPass1!"); r.status != 200 {
 		t.Fatalf("login with reset temp password must work: %d", r.status)
 	}
 }
 
 func TestPersonalFolderACL(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	e.seed(t, "alice1", "editor", "Alice1!", false)
-	e.seed(t, "bob22", "editor", "Bob123!", false)
-	admin := e.mustLogin(t, "admin1", "Admin1!")
-	alice := e.mustLogin(t, "alice1", "Alice1!")
-	bob := e.mustLogin(t, "bob22", "Bob123!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "alice1", "editor", "AlicePass1!", false)
+	e.seed(t, "bob22", "editor", "BobPass123!", false)
+	admin := e.mustLogin(t, "admin1", "AdminPass1!")
+	alice := e.mustLogin(t, "alice1", "AlicePass1!")
+	bob := e.mustLogin(t, "bob22", "BobPass123!")
 
 	if r := e.upload(t, alice, "personal/alice1", "mine.txt", "secret"); r.status != 201 {
 		t.Fatalf("alice upload to own personal: %d %s", r.status, r.raw)
@@ -386,7 +389,7 @@ func TestPersonalFolderACL(t *testing.T) {
 	if r := e.req(t, "GET", "/api/files?path=personal/alice1", nil, admin); r.status != 200 {
 		t.Fatalf("admin must see alice's personal folder: %d", r.status)
 	}
-	// Grant view_others_personal → access opens.
+	// Grant view_others_personal â†’ access opens.
 	if r := e.req(t, "PUT", "/api/admin/users/bob22", map[string]any{"extraPerms": []string{"files.view_others_personal"}}, admin); r.status != 200 {
 		t.Fatalf("grant view_others: %d %s", r.status, r.raw)
 	}
@@ -397,8 +400,8 @@ func TestPersonalFolderACL(t *testing.T) {
 
 func TestThumbnailAndRangeContent(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	cookie := e.mustLogin(t, "admin1", "Admin1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	cookie := e.mustLogin(t, "admin1", "AdminPass1!")
 
 	imgPath := filepath.Join(e.app.cfg.StorageDir, "photos", "pic.jpg")
 	img := image.NewRGBA(image.Rect(0, 0, 800, 400))
@@ -448,10 +451,10 @@ func TestThumbnailAndRangeContent(t *testing.T) {
 
 func TestLinksStatusAndLockout(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
-	admin := e.mustLogin(t, "admin1", "Admin1!")
-	viewer := e.mustLogin(t, "viewer1", "Viewer1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "viewer1", "viewer", "ViewerPass1!", false)
+	admin := e.mustLogin(t, "admin1", "AdminPass1!")
+	viewer := e.mustLogin(t, "viewer1", "ViewerPass1!")
 
 	if r := e.req(t, "POST", "/api/links", map[string]any{"name": "x", "url": "http://127.0.0.1:9"}, viewer); r.status != 403 {
 		t.Fatalf("viewer link create must be 403, got %d", r.status)
@@ -467,11 +470,11 @@ func TestLinksStatusAndLockout(t *testing.T) {
 	}
 	// Lockout: 5 failures then even the right password is refused.
 	for i := 0; i < 5; i++ {
-		if _, r := e.login(t, "viewer1", "Wrong1!"); r.status != 401 {
+		if _, r := e.login(t, "viewer1", "WrongPass1!"); r.status != 401 {
 			t.Fatalf("wrong login %d must be 401, got %d", i, r.status)
 		}
 	}
-	if _, r := e.login(t, "viewer1", "Viewer1!"); r.status != 429 {
+	if _, r := e.login(t, "viewer1", "ViewerPass1!"); r.status != 429 {
 		t.Fatalf("6th attempt while locked must be 429, got %d", r.status)
 	}
 }
@@ -484,8 +487,8 @@ func TestThemeStylesheetsServed(t *testing.T) {
 		"/styles-night.css": "glassmorphism",
 		"/login-day.css":    "neo-brutalist",
 		"/login-night.css":  "glass",
-		"/styles.css":       "neo-brutalist", // legacy alias → day
-		"/login.css":        "neo-brutalist", // legacy alias → day
+		"/styles.css":       "neo-brutalist", // legacy alias â†’ day
+		"/login.css":        "neo-brutalist", // legacy alias â†’ day
 	} {
 		r := e.req(t, "GET", path, nil, "")
 		if r.status != 200 {
@@ -498,8 +501,8 @@ func TestThemeStylesheetsServed(t *testing.T) {
 	// Index wires the toggle + theme bootstrap.
 	idx := e.req(t, "GET", "/", map[string]any{}, "")
 	_ = idx // browsers get a login redirect unauthenticated; authenticated check below
-	e.seed(t, "themeadmin", "admin", "Admin1!", false)
-	cookie := e.mustLogin(t, "themeadmin", "Admin1!")
+	e.seed(t, "themeadmin", "admin", "AdminPass1!", false)
+	cookie := e.mustLogin(t, "themeadmin", "AdminPass1!")
 	r := e.req(t, "GET", "/", nil, cookie)
 	if r.status != 200 || !strings.Contains(string(r.raw), "themeToggle") ||
 		!strings.Contains(string(r.raw), "home-theme") {
@@ -511,15 +514,15 @@ func TestThemeStylesheetsServed(t *testing.T) {
 
 func TestMustChangeCanLoadAppJS(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	adminCookie := e.mustLogin(t, "admin1", "Admin1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	adminCookie := e.mustLogin(t, "admin1", "AdminPass1!")
 	cr := e.req(t, "POST", "/api/admin/users", map[string]any{
-		"username": "tempuser1", "password": "Temp123!", "role": "viewer",
+		"username": "tempuser1", "password": "TempPass123!", "role": "viewer",
 	}, adminCookie)
 	if cr.status != 201 {
 		t.Fatalf("create temp user: %d %s", cr.status, cr.raw)
 	}
-	cookie := e.mustLogin(t, "tempuser1", "Temp123!")
+	cookie := e.mustLogin(t, "tempuser1", "TempPass123!")
 	if r := e.req(t, "GET", "/app.js", nil, cookie); r.status != 200 {
 		t.Fatalf("must-change user must be able to load /app.js (F-01), got %d", r.status)
 	}
@@ -530,9 +533,9 @@ func TestMustChangeCanLoadAppJS(t *testing.T) {
 
 func TestMoveGuardsTopLevel(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "editor1", "editor", "Editor1!", false)
-	e.seed(t, "alice1", "editor", "Alice1!", false)
-	bob := e.mustLogin(t, "editor1", "Editor1!")
+	e.seed(t, "editor1", "editor", "EditorPass1!", false)
+	e.seed(t, "alice1", "editor", "AlicePass1!", false)
+	bob := e.mustLogin(t, "editor1", "EditorPass1!")
 	for _, tc := range []struct{ from, to string }{
 		{"personal", "photos"},
 		{"docs", "shared"},
@@ -549,7 +552,7 @@ func TestMoveGuardsTopLevel(t *testing.T) {
 
 func TestLockoutFreshConnections(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
+	e.seed(t, "viewer1", "viewer", "ViewerPass1!", false)
 	fresh := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
 	loginOnce := func(pw string) int {
 		b, _ := json.Marshal(map[string]any{"username": "viewer1", "password": pw})
@@ -565,21 +568,21 @@ func TestLockoutFreshConnections(t *testing.T) {
 		return resp.StatusCode
 	}
 	for i := 0; i < 5; i++ {
-		if code := loginOnce("Wrong1!"); code != 401 {
+		if code := loginOnce("WrongPass1!"); code != 401 {
 			t.Fatalf("attempt %d must be 401, got %d", i, code)
 		}
 	}
-	if code := loginOnce("Viewer1!"); code != 429 {
+	if code := loginOnce("ViewerPass1!"); code != 429 {
 		t.Fatalf("6th attempt on fresh connections must be 429 (F-04), got %d", code)
 	}
 }
 
 func TestContentServingHeadersBlockXSS(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	e.seed(t, "editor1", "editor", "Editor1!", false)
-	editor := e.mustLogin(t, "editor1", "Editor1!")
-	admin := e.mustLogin(t, "admin1", "Admin1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "editor1", "editor", "EditorPass1!", false)
+	editor := e.mustLogin(t, "editor1", "EditorPass1!")
+	admin := e.mustLogin(t, "admin1", "AdminPass1!")
 	if r := e.upload(t, editor, "shared", "evil.html", "<script>alert(1)</script>"); r.status != 201 {
 		t.Fatalf("upload html: %d %s", r.status, r.raw)
 	}
@@ -600,10 +603,10 @@ func TestContentServingHeadersBlockXSS(t *testing.T) {
 
 func TestUploadQuotaEnforcedDuringStream(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	e.seed(t, "alice1", "editor", "Alice1!", false)
-	admin := e.mustLogin(t, "admin1", "Admin1!")
-	alice := e.mustLogin(t, "alice1", "Alice1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "alice1", "editor", "AlicePass1!", false)
+	admin := e.mustLogin(t, "admin1", "AdminPass1!")
+	alice := e.mustLogin(t, "alice1", "AlicePass1!")
 	if r := e.req(t, "PUT", "/api/admin/users/alice1", map[string]any{"quotaMB": 1}, admin); r.status != 200 {
 		t.Fatalf("set quota: %d %s", r.status, r.raw)
 	}
@@ -622,12 +625,12 @@ func TestUploadQuotaEnforcedDuringStream(t *testing.T) {
 
 func TestViewOthersPersonalIsReadOnly(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	e.seed(t, "alice1", "editor", "Alice1!", false)
-	e.seed(t, "bob22", "editor", "Bob123!", false)
-	admin := e.mustLogin(t, "admin1", "Admin1!")
-	alice := e.mustLogin(t, "alice1", "Alice1!")
-	bob := e.mustLogin(t, "bob22", "Bob123!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "alice1", "editor", "AlicePass1!", false)
+	e.seed(t, "bob22", "editor", "BobPass123!", false)
+	admin := e.mustLogin(t, "admin1", "AdminPass1!")
+	alice := e.mustLogin(t, "alice1", "AlicePass1!")
+	bob := e.mustLogin(t, "bob22", "BobPass123!")
 	if r := e.upload(t, alice, "personal/alice1", "mine.txt", "secret"); r.status != 201 {
 		t.Fatalf("alice upload: %d", r.status)
 	}
@@ -647,8 +650,8 @@ func TestViewOthersPersonalIsReadOnly(t *testing.T) {
 
 func TestTrashLivesOnStorageTree(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "editor1", "editor", "Editor1!", false)
-	editor := e.mustLogin(t, "editor1", "Editor1!")
+	e.seed(t, "editor1", "editor", "EditorPass1!", false)
+	editor := e.mustLogin(t, "editor1", "EditorPass1!")
 	if r := e.upload(t, editor, "shared", "trashme.txt", "bye"); r.status != 201 {
 		t.Fatalf("upload: %d", r.status)
 	}
@@ -672,7 +675,7 @@ func TestTrashLivesOnStorageTree(t *testing.T) {
 
 func TestSymlinkEscapeBlocked(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
+	e.seed(t, "viewer1", "viewer", "ViewerPass1!", false)
 	outside := filepath.Join(e.app.cfg.StorageDir, "..", "outside-secret")
 	if err := os.MkdirAll(outside, 0o750); err != nil {
 		t.Fatal(err)
@@ -684,7 +687,7 @@ func TestSymlinkEscapeBlocked(t *testing.T) {
 	if err := os.Symlink(outside, link); err != nil {
 		t.Skipf("symlink unavailable here: %v", err)
 	}
-	viewer := e.mustLogin(t, "viewer1", "Viewer1!")
+	viewer := e.mustLogin(t, "viewer1", "ViewerPass1!")
 	r := e.req(t, "GET", "/api/files/content?path=photos/escapelink/secret.txt", nil, viewer)
 	if r.status == 200 {
 		t.Fatalf("symlink escape must be blocked, got 200 with body %q", r.raw)
@@ -693,10 +696,10 @@ func TestSymlinkEscapeBlocked(t *testing.T) {
 
 func TestWebpThumbRequiresDownload(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
-	admin := e.mustLogin(t, "admin1", "Admin1!")
-	viewer := e.mustLogin(t, "viewer1", "Viewer1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "viewer1", "viewer", "ViewerPass1!", false)
+	admin := e.mustLogin(t, "admin1", "AdminPass1!")
+	viewer := e.mustLogin(t, "viewer1", "ViewerPass1!")
 	roles := e.req(t, "GET", "/api/admin/roles", nil, admin)
 	raw := roles.body["roles"].(map[string]any)
 	m := raw["viewer"].(map[string]any)
@@ -722,22 +725,22 @@ func TestWebpThumbRequiresDownload(t *testing.T) {
 
 func TestLogoutRevokesAndChangePasswordThrottled(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "editor1", "editor", "Editor1!", false)
-	cookie := e.mustLogin(t, "editor1", "Editor1!")
+	e.seed(t, "editor1", "editor", "EditorPass1!", false)
+	cookie := e.mustLogin(t, "editor1", "EditorPass1!")
 	if r := e.req(t, "POST", "/api/auth/logout", map[string]any{}, cookie); r.status != 200 {
 		t.Fatalf("logout: %d", r.status)
 	}
 	if r := e.req(t, "GET", "/api/files?path=shared", nil, cookie); r.status != 401 {
 		t.Fatalf("cookie must be revoked after logout (F-16), got %d", r.status)
 	}
-	cookie2 := e.mustLogin(t, "editor1", "Editor1!")
+	cookie2 := e.mustLogin(t, "editor1", "EditorPass1!")
 	for i := 0; i < 5; i++ {
-		r := e.req(t, "POST", "/api/auth/change-password", map[string]any{"currentPassword": "Wrong1!", "newPassword": "New123!"}, cookie2)
+		r := e.req(t, "POST", "/api/auth/change-password", map[string]any{"currentPassword": "WrongPass1!", "newPassword": "NewPass123!"}, cookie2)
 		if r.status != 401 {
 			t.Fatalf("wrong current %d must be 401, got %d", i, r.status)
 		}
 	}
-	r := e.req(t, "POST", "/api/auth/change-password", map[string]any{"currentPassword": "Wrong1!", "newPassword": "New123!"}, cookie2)
+	r := e.req(t, "POST", "/api/auth/change-password", map[string]any{"currentPassword": "WrongPass1!", "newPassword": "NewPass123!"}, cookie2)
 	if r.status != 429 {
 		t.Fatalf("6th wrong-current attempt must be 429 (F-20), got %d", r.status)
 	}
@@ -758,10 +761,10 @@ func TestWifiPayloadEscaping(t *testing.T) {
 
 func TestWifiSettingsAndQR(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
-	admin := e.mustLogin(t, "admin1", "Admin1!")
-	viewer := e.mustLogin(t, "viewer1", "Viewer1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "viewer1", "viewer", "ViewerPass1!", false)
+	admin := e.mustLogin(t, "admin1", "AdminPass1!")
+	viewer := e.mustLogin(t, "viewer1", "ViewerPass1!")
 
 	put := e.req(t, "PUT", "/api/settings/wifi", map[string]any{"ssid": "HomeNet", "password": "HomeWifi1", "security": "WPA"}, viewer)
 	if put.status != 403 {
@@ -794,12 +797,12 @@ func TestWifiSettingsAndQR(t *testing.T) {
 
 func TestNotesACLs(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	e.seed(t, "alice1", "editor", "Alice1!", false)
-	e.seed(t, "bob22", "viewer", "Bob123!", false)
-	admin := e.mustLogin(t, "admin1", "Admin1!")
-	alice := e.mustLogin(t, "alice1", "Alice1!")
-	bob := e.mustLogin(t, "bob22", "Bob123!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "alice1", "editor", "AlicePass1!", false)
+	e.seed(t, "bob22", "viewer", "BobPass123!", false)
+	admin := e.mustLogin(t, "admin1", "AdminPass1!")
+	alice := e.mustLogin(t, "alice1", "AlicePass1!")
+	bob := e.mustLogin(t, "bob22", "BobPass123!")
 
 	cr := e.req(t, "POST", "/api/notes", map[string]any{"title": "Alice personal", "body": "secret diary", "scope": "personal"}, alice)
 	if cr.status != 201 {
@@ -851,10 +854,10 @@ func TestNotesACLs(t *testing.T) {
 
 func TestLinkEdit(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
-	admin := e.mustLogin(t, "admin1", "Admin1!")
-	viewer := e.mustLogin(t, "viewer1", "Viewer1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "viewer1", "viewer", "ViewerPass1!", false)
+	admin := e.mustLogin(t, "admin1", "AdminPass1!")
+	viewer := e.mustLogin(t, "viewer1", "ViewerPass1!")
 	links := e.req(t, "GET", "/api/links", nil, admin)
 	arr, _ := links.body["links"].([]any)
 	if len(arr) == 0 {
@@ -915,14 +918,14 @@ func TestRolesMigrationV3(t *testing.T) {
 
 func TestNotificationsBroadcast(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	e.seed(t, "alice1", "editor", "Alice1!", false)
-	e.seed(t, "bob22", "viewer", "Bob123!", false)
-	e.seed(t, "carol1", "viewer", "Carol1!", false)
-	admin := e.mustLogin(t, "admin1", "Admin1!")
-	alice := e.mustLogin(t, "alice1", "Alice1!")
-	bob := e.mustLogin(t, "bob22", "Bob123!")
-	carol := e.mustLogin(t, "carol1", "Carol1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "alice1", "editor", "AlicePass1!", false)
+	e.seed(t, "bob22", "viewer", "BobPass123!", false)
+	e.seed(t, "carol1", "viewer", "CarolPass1!", false)
+	admin := e.mustLogin(t, "admin1", "AdminPass1!")
+	alice := e.mustLogin(t, "alice1", "AlicePass1!")
+	bob := e.mustLogin(t, "bob22", "BobPass123!")
+	carol := e.mustLogin(t, "carol1", "CarolPass1!")
 
 	if r := e.req(t, "POST", "/api/admin/notifications", map[string]any{"title": "Nope", "body": "x", "audience": "all"}, bob); r.status != 403 {
 		t.Fatalf("viewer broadcast create must be 403, got %d", r.status)
@@ -976,12 +979,73 @@ func TestNotificationsBroadcast(t *testing.T) {
 	}
 }
 
+func TestNotificationsStreamPush(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "bob22", "viewer", "BobPass123!", false)
+	admin := e.mustLogin(t, "admin1", "AdminPass1!")
+	bob := e.mustLogin(t, "bob22", "BobPass123!")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", e.srv.URL+"/api/notifications/stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Cookie", bob)
+	sresp, err := e.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sresp.Body.Close()
+	if sresp.StatusCode != 200 || !strings.Contains(sresp.Header.Get("Content-Type"), "text/event-stream") {
+		t.Fatalf("stream must be 200 event-stream, got %d %q", sresp.StatusCode, sresp.Header.Get("Content-Type"))
+	}
+	lines := make(chan string, 16)
+	go func() {
+		sc := bufio.NewScanner(sresp.Body)
+		for sc.Scan() {
+			lines <- sc.Text()
+		}
+		close(lines)
+	}()
+	// ready event first, then a create must push `changed` with no client refetch/poll.
+	if r := e.req(t, "POST", "/api/admin/notifications", map[string]any{"title": "Live one", "body": "x", "level": "warn", "audience": "viewer"}, admin); r.status != 201 {
+		t.Fatalf("create broadcast: %d %s", r.status, r.raw)
+	}
+	sawReady, sawChanged := false, false
+	timeout := time.After(3 * time.Second)
+	for !sawChanged {
+		select {
+		case line, ok := <-lines:
+			if !ok {
+				t.Fatalf("stream closed early (ready=%v changed=%v)", sawReady, sawChanged)
+			}
+			if line == "event: ready" {
+				sawReady = true
+			}
+			if line == "event: changed" {
+				sawChanged = true
+			}
+		case <-timeout:
+			t.Fatalf("no pushed changed event within 3s (ready=%v)", sawReady)
+		}
+	}
+	if !sawReady {
+		t.Fatal("ready event must precede changed")
+	}
+	// Unauthenticated stream is refused by the gate.
+	if r := e.req(t, "GET", "/api/notifications/stream", nil, ""); r.status != 401 {
+		t.Fatalf("anonymous stream must be 401, got %d", r.status)
+	}
+}
+
 func TestLinkVisibilityAndWifiShare(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	e.seed(t, "viewer1", "viewer", "Viewer1!", false)
-	admin := e.mustLogin(t, "admin1", "Admin1!")
-	viewer := e.mustLogin(t, "viewer1", "Viewer1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "viewer1", "viewer", "ViewerPass1!", false)
+	admin := e.mustLogin(t, "admin1", "AdminPass1!")
+	viewer := e.mustLogin(t, "viewer1", "ViewerPass1!")
 
 	// Router Admin seeded link migrates to admin-only visibility on load.
 	links, err := e.app.loadLinks()
@@ -1041,10 +1105,10 @@ func TestLinkVisibilityAndWifiShare(t *testing.T) {
 
 func TestDeleteUserArchivesPersonalFolder(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "admin1", "admin", "Admin1!", false)
-	e.seed(t, "carol1", "editor", "Carol1!", false)
-	admin := e.mustLogin(t, "admin1", "Admin1!")
-	carol := e.mustLogin(t, "carol1", "Carol1!")
+	e.seed(t, "admin1", "admin", "AdminPass1!", false)
+	e.seed(t, "carol1", "editor", "CarolPass1!", false)
+	admin := e.mustLogin(t, "admin1", "AdminPass1!")
+	carol := e.mustLogin(t, "carol1", "CarolPass1!")
 	if r := e.upload(t, carol, "personal/carol1", "keep.txt", "precious"); r.status != 201 {
 		t.Fatalf("carol upload: %d %s", r.status, r.raw)
 	}
@@ -1059,7 +1123,7 @@ func TestDeleteUserArchivesPersonalFolder(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(matches[0], "keep.txt")); err != nil {
 		t.Fatalf("archived file must survive user deletion: %v", err)
 	}
-	if _, r := e.login(t, "carol1", "Carol1!"); r.status != 401 {
+	if _, r := e.login(t, "carol1", "CarolPass1!"); r.status != 401 {
 		t.Fatalf("deleted user must not log in, got %d", r.status)
 	}
 	_ = fmt.Sprintf

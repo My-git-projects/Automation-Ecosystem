@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import "testing"
 
@@ -48,7 +48,7 @@ func TestValidateRules(t *testing.T) {
 		pw string
 		ok bool
 	}{
-		{"Abc1!x", true},
+		{"Abcdef1!x9", true},
 		{"abc123", false}, // no special
 		{"Abc!xy", false}, // no digit
 		{"Ab1!", false},   // too short

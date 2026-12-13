@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import (
 	"encoding/json"
@@ -26,8 +26,8 @@ func readAccessRecord(t *testing.T, app *App) fileAccessStore {
 // must contain every file present at startup (mtime baseline).
 func TestAccessTrackingContentAndThumb(t *testing.T) {
 	e := newTestEnv(t)
-	e.seed(t, "alice1", "editor", "Editor1!", false)
-	admin := e.mustLogin(t, "alice1", "Editor1!")
+	e.seed(t, "alice1", "editor", "EditorPass1!", false)
+	admin := e.mustLogin(t, "alice1", "EditorPass1!")
 
 	// Pre-existing file planted after startup: seeding happens in NewApp, so
 	// also verify startup seeding with a fresh app below. Here: upload + read.
@@ -51,7 +51,7 @@ func TestAccessTrackingContentAndThumb(t *testing.T) {
 	}
 
 	// Thumb endpoint stamps too (txt has no thumb image, but the touch must
-	// happen before generation attempts — use a tiny JPEG upload).
+	// happen before generation attempts â€” use a tiny JPEG upload).
 	var imgBuf []byte
 	_ = imgBuf
 	jpg := filepath.Join(e.app.cfg.StorageDir, "photos", "pic.jpg")
@@ -129,8 +129,8 @@ func TestColdHitStampsAccessAnd503(t *testing.T) {
 	e.srv = httptest.NewServer(app.routes())
 	t.Cleanup(e.srv.Close)
 	e.client = e.srv.Client()
-	e.seed(t, "alice1", "editor", "Editor1!", false)
-	cookie := e.mustLogin(t, "alice1", "Editor1!")
+	e.seed(t, "alice1", "editor", "EditorPass1!", false)
+	cookie := e.mustLogin(t, "alice1", "EditorPass1!")
 
 	before := time.Now().Unix()
 	r := e.req(t, "GET", "/api/files/content?path=photos/arch.jpg", nil, cookie)

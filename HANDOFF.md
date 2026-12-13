@@ -852,3 +852,12 @@ s requested for user-managed PDF conversion: `Automation_Ecosystem_Project_Journ
 - Transport: ApiProxyWebViewClient (BridgeWebViewClient subclass) proxies GET /api/* to configured server with native cookie jar; ApiProxyPlugin.fetchNative carries JSON POST/PUT/DELETE (Chromium interception has no POST body access - verified), chunked begin/append/finishUpload streams multipart uploads. app.js api() + uploadOne + login.html branch to plugin when present; website unchanged. Server: CORS allowlist for app origins in main.go (staging rebuilt, tests pass; Centrino needs no change).
 - Verified on staging: bundled login->portal (session persists), Files via proxy, photo-picker chunked upload landed storage/photos/1000117933.png. Live flavor rebuilt+installed, URL preset Centrino 192.168.10.10:8080, bundled login screen ready for owner credentials. Report: output/android-qa-report/BUNDLED-APP-REPORT.html + HomeServer-Bundled-App-Report.pdf.
 
+
+## Security hardening batch (2026-12-13)
+
+- Server: global security headers (CSP/XFO/nosniff/Referrer/Permissions) in main.go; password policy 6->10 chars (auth.go + login.html/app.js rules; test seeds lengthened AdminPass1!/EditorPass1!/etc, scrypt_test valid case updated). go test ./... PASS. Staging rebuilt pid 27628, headers live-verified via curl.
+- staging.ps1 role drift fixed (owner->editor, family->viewer).
+- Android: server-URL allowlist in MainActivity dialogs (private LAN IPs/localhost only; public hosts rejected with re-prompt). Both flavors rebuilt+installed.
+- cap sync REPAIRED: removed corrupted node_modules/minimatch + npm install; cap sync android OK (strings.xml app_name not re-added; config.json androidScheme http). Manual asset copy no longer needed: flow = sync-www.ps1 + npx cap sync android.
+- On-device: hardened staging launch shows new 'at least 10' rule behind health dialog; dialog saved 10.56.197.249:8081 (allowlist pass) but phone cannot route to it right now because dev PC LAN addressing flapped (192.168.10.8 gone, back to 10.56.197.249 only; phone 192.168.10.6). Environment networking, not app. Remaining from review: TLS/VPN decision, staging creds out of repo (kept documented defaults; rotate if ever exposed), session denylist persistence (accepted risk).
+

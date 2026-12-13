@@ -49,7 +49,7 @@
 
       <ul class="rules" id="rules">
         <li data-rule="ulen">Username at least 5 characters</li>
-        <li data-rule="plen">Password at least 6 characters</li>
+        <li data-rule="plen">Password at least 10 characters</li>
         <li data-rule="pnum">Password has a number</li>
         <li data-rule="pspec">Password has a special character (!@#$%^&amp;*)</li>
       </ul>
@@ -92,7 +92,7 @@
     var p = password.value;
     var checks = {
       ulen: u.length >= 5,
-      plen: p.length >= 6,
+      plen: p.length >= 10,
       pnum: /\d/.test(p),
       pspec: /[!@#$%^&*]/.test(p)
     };
@@ -175,7 +175,7 @@
     var checks = refreshRules();
     if (!checks.ulen) return showError('Username must be at least 5 characters.');
     if (/\s/.test(u)) return showError('Username must not contain spaces.');
-    if (!checks.plen) return showError('Password must be at least 6 characters.');
+    if (!checks.plen) return showError('Password must be at least 10 characters.');
     if (!/^[A-Za-z0-9!@#$%^&*]+$/.test(p)) return showError('Password may only contain letters, numbers, and the special characters !@#$%^&*.');
     if (!checks.pnum) return showError('Password must contain at least one number.');
     if (!checks.pspec) return showError('Password must contain at least one special character (!@#$%^&*).');
