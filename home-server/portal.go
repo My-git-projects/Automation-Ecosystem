@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 func readJSON(path string, v any) error {
@@ -22,6 +23,12 @@ func readJSON(path string, v any) error {
 	}
 	if len(strings.TrimSpace(string(b))) == 0 {
 		return fmt.Errorf("empty json file: %s", path)
+	}
+	// Go 1.27 jsontext faults (sigpanic) on some invalid UTF-8 inputs instead
+	// of returning an error (observed 2026-12-13 on a corrupted store).
+	// Reject invalid UTF-8 here so callers fall back to .bak gracefully.
+	if !utf8.Valid(b) {
+		return fmt.Errorf("invalid utf-8 in json file: %s", path)
 	}
 	return json.Unmarshal(b, v)
 }

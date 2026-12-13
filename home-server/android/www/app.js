@@ -13,7 +13,11 @@
     permTarget: null,
     rolesData: null,
     adminTab: 'users',
-    notesScope: 'personal'
+    notesScope: 'personal',
+    usersList: [],
+    usersRoles: [],
+    usersPage: 1,
+    scrollPos: {}
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -261,8 +265,28 @@
     } catch (e) { return null; }
   }
 
+  /* GET response cache (navigation speed): repeated view switches render
+     instantly from cache within the TTL; any successful mutation clears it
+     and explicit Refresh actions clear it too. Auth endpoints excluded. */
+  var apiCache = {};
+  var API_CACHE_TTL_MS = 15000;
+  function cacheClear() { apiCache = {}; }
+  function cacheableGet(path, method) {
+    return method === 'GET' && path.indexOf('/api/auth/') !== 0;
+  }
+  function afterApi(method, path, data) {
+    if (method !== 'GET') cacheClear();
+    else if (cacheableGet(path, method)) apiCache[path] = { at: Date.now(), data: data };
+    return data;
+  }
+
   function api(path, opts) {
     opts = opts || {};
+    var method = opts.method || 'GET';
+    if (cacheableGet(path, method)) {
+      var hit = apiCache[path];
+      if (hit && (Date.now() - hit.at) < API_CACHE_TTL_MS) return Promise.resolve(hit.data);
+    }
     var headers = Object.assign({}, opts.headers || {});
     headers['X-Home-App'] = '1';
     var plugin = nativeApiPlugin();
@@ -270,7 +294,7 @@
       // Bundled Android app: native transport (interception cannot forward
       // POST bodies). Body is a JSON string for all api() callers.
       return plugin.fetchNative({
-        method: opts.method || 'GET',
+        method: method,
         path: path,
         headers: headers,
         body: opts.body !== undefined ? opts.body : null
@@ -278,15 +302,15 @@
         var data = {};
         try { data = JSON.parse(res.body || '{}'); } catch (e) { /* ignore */ }
         return handleApiResponse(res.status, res.status >= 200 && res.status < 300, data, path);
-      });
+      }).then(function (data) { return afterApi(method, path, data); });
     }
-    var init = { method: opts.method || 'GET', headers: headers, credentials: 'include' };
+    var init = { method: method, headers: headers, credentials: 'include' };
     if (opts.body !== undefined) init.body = opts.body;
     return apiBaseReady.then(function () { return fetch(apiUrl(path), init); }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (data) {
         return handleApiResponse(r.status, r.ok, data, path);
       });
-    });
+    }).then(function (data) { return afterApi(method, path, data); });
   }
   function apiJSON(path, method, obj) {
     return api(path, { method: method, headers: { 'Content-Type': 'application/json' }, body: obj ? JSON.stringify(obj) : undefined });
@@ -368,6 +392,7 @@
       toast('You do not have access to that section.', true);
       name = 'portal';
     }
+    if (state.view && state.view !== name) state.scrollPos[state.view] = window.scrollY;
     state.view = name;
     updateFabVisibility();
     ['portal', 'files', 'notes', 'trash', 'admin', 'profile'].forEach(function (v) {
@@ -393,6 +418,8 @@
       }
       loadAdminTab(state.adminTab);
     }
+    var restoreY = state.scrollPos[name] || 0;
+    setTimeout(function () { window.scrollTo(0, restoreY); }, 30);
   }
   document.querySelectorAll('#mainNav button').forEach(function (b) {
     b.addEventListener('click', function () { showView(b.dataset.view); });
@@ -1052,7 +1079,7 @@
     clearTimeout(searchTimer);
     searchTimer = setTimeout(function () { loadFiles(state.path); }, 300);
   });
-  $('refreshFilesBtn').addEventListener('click', function () { loadFiles(state.path); });
+  $('refreshFilesBtn').addEventListener('click', function () { cacheClear(); loadFiles(state.path); });
 
   $('newFolderBtn').addEventListener('click', function () {
     openActionModal({
@@ -1475,15 +1502,32 @@
     }).then(function () {
       toast('User created — they must change the password at first sign-in');
       e.target.reset();
+      state.usersPage = 999999; // clamp in loadUsers lands on the page with the new user
       loadUsers();
     }).catch(function (ex) { toast(ex.message, true); });
   });
 
+  var USERS_PER_PAGE = 5;
+  function renderUsersPager(totalPages) {
+    var pager = $('usersPager');
+    if (!pager) return;
+    pager.innerHTML = '<button type="button" class="btn small-btn" id="usersPrevPage"' + (state.usersPage <= 1 ? ' disabled' : '') + '>&larr; Prev</button>' +
+      '<span class="muted small">Page ' + state.usersPage + ' of ' + totalPages + ' &middot; ' + state.usersList.length + ' users</span>' +
+      '<button type="button" class="btn small-btn" id="usersNextPage"' + (state.usersPage >= totalPages ? ' disabled' : '') + '>Next &rarr;</button>';
+    var prev = $('usersPrevPage'), next = $('usersNextPage');
+    if (prev) prev.addEventListener('click', function () { if (state.usersPage > 1) { state.usersPage--; loadUsers(); } });
+    if (next) next.addEventListener('click', function () { if (state.usersPage < totalPages) { state.usersPage++; loadUsers(); } });
+  }
+
   function loadUsers() {
     api('/api/admin/users').then(function (data) {
       state.allPerms = data.permissions || [];
+      state.usersList = data.users || [];
+      var totalPagesU = Math.max(1, Math.ceil(state.usersList.length / USERS_PER_PAGE));
+      if (!state.usersPage || state.usersPage < 1) state.usersPage = 1;
+      if (state.usersPage > totalPagesU) state.usersPage = totalPagesU;
       var roles = data.roles || ['admin', 'editor', 'viewer'];
-      $('usersTbody').innerHTML = (data.users || []).map(function (u) {
+      $('usersTbody').innerHTML = state.usersList.slice((state.usersPage - 1) * USERS_PER_PAGE, state.usersPage * USERS_PER_PAGE).map(function (u) {
         var roleOpts = roles.map(function (r) {
           return '<option value="' + esc(r) + '"' + (r === u.role ? ' selected' : '') + '>' + esc(r) + '</option>';
         }).join('');
@@ -1501,6 +1545,8 @@
           '</div></td></tr>';
       }).join('');
 
+      if (!state.usersList.length) $('usersTbody').innerHTML = '<tr><td colspan="6" class="muted">No users yet.</td></tr>';
+      renderUsersPager(totalPagesU);
       $('usersTbody').querySelectorAll('[data-role-for]').forEach(function (sel) {
         sel.addEventListener('change', function () {
           apiJSON('/api/admin/users/' + encodeURIComponent(sel.dataset.roleFor), 'PUT', { role: sel.value })
@@ -1699,6 +1745,11 @@
       showView('profile');
       toast('Welcome! Please set your own password to continue.', false);
     } else {
+      // Prefetch likely next views into the GET cache (navigation speed).
+      ['/api/files?path=' + encodeURIComponent(''), '/api/status', '/api/files/pinned'].forEach(function (p) {
+        api(p).catch(function () { /* background warm-up only */ });
+      });
+      if (has('notifications.read')) api('/api/notifications').catch(function () { /* ignore */ });
       showView('portal');
     }
   }).catch(function () { loginRedirect(); });

@@ -867,3 +867,10 @@ s requested for user-managed PDF conversion: `Automation_Ecosystem_Project_Journ
 
 - Password policy ROLLED BACK 10->6 (2026-12-13 evening, owner request): auth.go + login.html/app.js rules reverted; staging rebuilt (go tests pass, short-pw probe 401=format accepted); www synced, cap sync, both flavors rebuilt+reinstalled; live login screen verified showing 'at least 6' (photo 58). Test passwords lengthened in hardening batch kept (pass under 6 too). Centrino server unchanged (original >=6 binary) - UI/server consistent again.
 
+
+## Users pagination + navigation speed (2026-12-13)
+
+- Admin users list paginated client-side 5/page (website+app shared code): loadUsers caches array, slices page, pager row (Prev/Page X of Y · N users/Next, disabled at ends), page preserved across actions (clamped), create-user jumps to last page. Verified: website CDP (9 users, page1 5 rows, page2 4 rows) + app screenshots 60-65. Seeded pageuser1..6 on STAGING only for the test.
+- Navigation optimisation: api() GET cache (15s TTL, auth excluded, cleared on any successful mutation + Files Refresh), login prefetch (files root/status/pinned/notifications), per-view scroll preservation in showView. Thumbs already immutable-cached server-side.
+- INCIDENT: staging server crashed twice (Go 1.27 jsontext FAULT/sigpanic) unmarshalling corrupted staging/data/notifications.json (random bytes, .bak also corrupt - D: silent corruption) and then a BOM-prefixed [] I wrote via PowerShell Set-Content. Data reset to {version:1,notifications:[]} (staging test data; .corrupt copy kept beside it). Hardened portal.go readJSON: reject invalid UTF-8 before Unmarshal so .bak fallback works instead of crashing. Watch: Centrino binary built with same Go could crash on corrupt store - readJSON guard should be deployed there with next server update.
+
