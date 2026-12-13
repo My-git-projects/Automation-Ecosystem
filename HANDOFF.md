@@ -830,3 +830,8 @@ s requested for user-managed PDF conversion: `Automation_Ecosystem_Project_Journ
 - Found+fixed login UX bug: username/password inputs lacked autocapitalize=none; SwiftKey capitalised username and case-sensitive login rejected it. Fixed in public/login.html, staging rebuilt, verified on device.
 - FAB pickers all verified on release build: Document/Shared/Personal -> DocumentsUI PickActivity (Photo/Video verified Round 3). Firewall 8081 rule still needs elevated shell (phone reaches staging on current path). QA report Round 4 added.
 - Next: elevated chkdsk D: + firewall rule for 8081 when convenient; commit+push .opencode/, opencode.json, scripts/, HANDOFF.md.
+
+## Google Play prep (2026-12-13)
+
+- Guide written: docs/GOOGLE-PLAY-DEPLOYMENT-GUIDE.md. Key findings (researched): new apps must target API 36 (since 2026-08-31); current Capacitor 6/AGP 8.2/target34 + JDK17 only -> upgrade needs JDK21 + Capacitor 8. SDK platforms;android-36 + build-tools;36.0.0 INSTALLED. Signed bundleRelease AAB pipeline verified locally (2.8MB, target34 - not submittable until target36 upgrade). Blockers documented: public HTTPS server + reviewer demo account (LAN URLs unreachable by Play reviewers), Minimum Functionality (WebView wrapper) risk + mitigations, privacy policy URL, data safety, 12 testers/14-day closed test for new personal accounts USD25. Keystore backup off-PC urged in guide. Next: JDK21+Capacitor8 upgrade, then public HTTPS deployment.
+
