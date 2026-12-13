@@ -842,3 +842,6 @@ s requested for user-managed PDF conversion: `Automation_Ecosystem_Project_Journ
 - CENTRINO UNREACHABLE at test time (192.168.10.8:8080 refused, 3 tries + reviewer probe) - live-vs-Centrino login test NOT done; re-run when Centrino answers /api/health.
 - Security review (read-only, staging probes): conditionally safe for trusted LAN only. High: cleartext HTTP/no Secure cookie; Android URL unrestricted (phishing risk). Medium: staging creds in repo+LAN bind+role drift, no security headers, static CSRF header, weak password policy. Lows + strong positives documented. Full findings in output/android-qa-report/FINAL-REPORT.html + HomeServer-Final-Report.pdf (doable/not-doable inside). Top fixes: TLS/VPN, URL allowlist, staging creds out of repo, headers middleware, password policy.
 
+
+- Addendum: Centrino found at 192.168.10.10:8080 (user recalled .9; subnet scan: .10 answers home-server /api/health). network_security_config updated: added 192.168.10.10, removed stale 10.56.197.249 (kept 192.168.10.8 staging). Both variants rebuilt+reinstalled. Live app URL set to Centrino; login page loads from phone (photo 42). Credential login on Centrino NOT done (owner on-device step; no prod passwords via agent). PDF regenerated v2.
+

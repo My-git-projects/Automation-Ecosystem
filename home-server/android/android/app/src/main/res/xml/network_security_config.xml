@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cleartext HTTP allowed ONLY to the home Centrino LAN host (plain-HTTP LAN by design).
-     If HOME_SERVER_URL changes to another LAN IP, update the domain below to match.
+<!-- Cleartext HTTP allowed ONLY to known home-LAN hosts (plain-HTTP LAN by design):
+     Centrino live server and this dev PC (staging). Verified 2026-12-13:
+     Centrino home-server health OK at 192.168.10.10:8080; dev PC staging at
+     192.168.10.8:8081. The stale 10.56.197.249 test override was removed.
+     If a server IP changes, update the domains below to match.
      Never broaden this to arbitrary hosts. -->
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.10.10</domain>
         <domain includeSubdomains="false">192.168.10.8</domain>
-        <domain includeSubdomains="false">10.56.197.249</domain>
     </domain-config>
     <base-config cleartextTrafficPermitted="false" />
 </network-security-config>

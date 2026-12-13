@@ -11,9 +11,9 @@ figure{margin:14px 0} figure img{width:300px;border-radius:12px;border:1px solid
 ul{margin:6px 0} li{margin:3px 0} .small{font-size:12.5px;color:#555}
 </style></head><body>
 <h1>Home Server — Final Test &amp; Security Report</h1>
-<p class="sub">2026-12-13 · Two builds deployed on DN2101 (Android 13): <b>staging-homeserver</b> + <b>home-server</b> (live) · Staging server <code>192.168.10.8:8081</code> · Centrino live <code>192.168.10.8:8080</code></p>
+<p class="sub">2026-12-13 (v2 — Centrino addendum) · Two builds deployed on DN2101 (Android 13): <b>staging-homeserver</b> + <b>home-server</b> (live) · Staging server <code>192.168.10.8:8081</code> · Centrino live <b><code>192.168.10.10:8080</code></b> (found by subnet scan; earlier <code>.8:8080</code> probes hit this dev PC, hence "unreachable" in v1)</p>
 
-<div class="verdict"><b>Verdict:</b> App is ready for trusted-LAN household use. Staging build verified on-device; live build created, signed and installed — but <b>Centrino was unreachable during testing</b>, so live-vs-Centrino login could not be completed today. Security review: <b>conditionally safe for trusted-LAN use only</b> (2 High architectural findings — cleartext HTTP and unrestricted server-URL setting — both acceptable on an isolated home LAN, neither acceptable if ever exposed beyond it).</div>
+<div class="verdict"><b>Verdict:</b> App is ready for trusted-LAN household use. Staging build verified on-device; live build created, signed and installed, and <b>Centrino located at 192.168.10.10:8080 — health OK and its login page loads from the phone</b> (addendum below). Remaining: owner logs into the live app with Centrino credentials (not performed by the test agent — no production passwords in chat). Security review: <b>conditionally safe for trusted-LAN use only</b> (2 High architectural findings — cleartext HTTP and unrestricted server-URL setting — both acceptable on an isolated home LAN, neither acceptable if ever exposed beyond it).</div>
 
 <h2>1. What was built &amp; deployed today</h2>
 <table>
@@ -32,7 +32,7 @@ ul{margin:6px 0} li{margin:3px 0} .small{font-size:12.5px;color:#555}
 <tr><td>Staging reachable from phone</td><td class="pass">PASS</td><td>Phone (192.168.10.6, same Wi-Fi) loaded the staging login page at <code>http://192.168.10.8:8081</code>. Note: this PC's LAN IP changed during the session (10.56.197.249 → 192.168.10.8); the app's runtime-URL/health-retry dialog handled the change correctly.</td></tr>
 <tr><td>Staging login → portal (app)</td><td class="pass">PASS*</td><td>Verified on the signed release build in Round 4 (same code, new label/app-ID only since). *This session the device foreground was intermittently taken by Chrome (same staging URL) while the phone was being handled concurrently, so a fresh portal screenshot in the renamed app was not captured — the renamed staging app's first-run/health dialogs were exercised live.</td></tr>
 <tr><td>Live app (<b>home-server</b>) installed</td><td class="pass">PASS</td><td>Installed alongside staging; label <code>home-server</code>, navy logo icon.</td></tr>
-<tr><td><b>Centrino live server check</b></td><td class="fail">NOT DONE</td><td><code>http://192.168.10.8:8080/api/health</code> → connection refused/unreachable (3 attempts + security reviewer's probe). Centrino appears powered off, still booting, or on a different address. <b>Live-vs-Centrino login and content test could not be completed.</b></td></tr>
+<tr><td><b>Centrino live server check</b></td><td class="pass">PASS*</td><td><b>Addendum:</b> subnet scan found Centrino at <b><code>192.168.10.10:8080</code></b> — <code>/api/health</code> → <code>{"app":"home-server","ok":true}</code>. Cleartext allowlist updated (added <code>192.168.10.10</code>, removed stale <code>10.56.197.249</code>), both variants rebuilt/reinstalled. Live app URL set to Centrino; <b>login page loads from the phone</b> (photo <code>42-live-centrino-login.png</code>). *Credential login against Centrino not performed — production passwords are never entered by the test agent; owner to sign in on-device. In-app screenshot raced with concurrent device use (Chrome foreground); WebView behaviour itself was proven in Rounds 1–4.</td></tr>
 <tr><td>All upload pickers (Photo/Video/Document/Shared/Personal)</td><td class="pass">PASS</td><td>Verified in Rounds 2–4 on signed release builds (DocumentsUI <code>PickActivity</code> each time).</td></tr>
 <tr><td>Download bridge, themes, reduced-motion</td><td class="pass">PASS</td><td>Round 2/4 evidence in QA report (byte-exact download 231,858 bytes).</td></tr>
 </table>
@@ -47,7 +47,7 @@ ul{margin:6px 0} li{margin:3px 0} .small{font-size:12.5px;color:#555}
 </ul>
 <h3 style="margin-bottom:2px">❌ Not doable / not yet</h3>
 <ul>
-<li><b>Live-vs-Centrino end-to-end test</b> — blocked only by Centrino being unreachable during this session. Re-run once it answers <code>/api/health</code> at <code>192.168.10.8:8080</code> (check power/boot/IP if it stays unreachable).</li>
+<li><b>Live-vs-Centrino credential login</b> — server found (<code>192.168.10.10:8080</code>), health OK, login page loads on phone; actual sign-in with production credentials is the owner's on-device step (agent never handles prod passwords).</li>
 <li><b>Play Store submission</b> — deferred at owner's request; additionally needs target-API-36 upgrade (JDK 21 + Capacitor 8), a public HTTPS server, reviewer demo account, privacy-policy URL, and the 12-tester/14-day closed test. Guide: <code>docs/GOOGLE-PLAY-DEPLOYMENT-GUIDE.md</code>.</li>
 <li><b>Internet/remote access to either server</b> — both are LAN-only cleartext HTTP by design; do not port-forward. Remote access should come via WireGuard/Tailscale or a TLS-terminating reverse proxy (see §4).</li>
 <li><b>Push notifications / background sync</b> — not implemented (WebView shell; would need FCM + native work).</li>
@@ -93,7 +93,7 @@ ul{margin:6px 0} li{margin:3px 0} .small{font-size:12.5px;color:#555}
 
 <h2>5. Next steps</h2>
 <ul>
-<li><b>When Centrino is on</b> and answering at <code>192.168.10.8:8080</code>: open <b>home-server</b>, enter that URL, log in, confirm Files/Downloads — then this report's one open test closes. (If it stays unreachable, check its power, boot completion, and LAN IP.)</li>
+<li><b>Owner sign-in on Centrino:</b> open <b>home-server</b> → URL is already set to <code>192.168.10.10:8080</code> → log in with a Centrino account → confirm Files/Downloads. That closes the last open test.</li>
 <li>Security fix batch (items 1–5 above) — small, mostly server-side; schedule as a development round on staging first.</li>
 <li>Back up the release keystore + password off this PC.</li>
 <li>Play Store: only when you say go (guide already written).</li>
