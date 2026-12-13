@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Staging icon background (dark amber) so staging-homeserver is
+         visually distinct from the live home-server app on the launcher. -->
+    <color name="ic_launcher_background">#926014</color>
+</resources>

@@ -26,6 +26,14 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 canonical development + demo server since 2026-12-13; the old `:3033` demo
 launcher is retired — do not start it. `Launch-Home-Server.bat` launches staging.
 
+**Two variants (Gradle product flavors, 2026-12-13)** — both co-installable,
+same signing key, different launcher label/icon:
+- `live` → **"home-server"**, `com.family.homeserver`, navy icon (our house/racks logo)
+- `staging` → **"staging-homeserver"**, `com.family.homeserver.staging`, amber icon
+
+Build: `gradlew assembleLiveRelease` / `assembleStagingRelease`
+(bundles: `bundleLiveRelease` / `bundleStagingRelease`).
+
 **Release build (signed, `debuggable=false`):**
 ```powershell
 cd home-server\android\android

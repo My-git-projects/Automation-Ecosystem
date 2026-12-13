@@ -1,0 +1,102 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Home Server — Final Test &amp; Security Report</title>
+<style>
+body{font-family:Segoe UI,Arial,sans-serif;margin:28px;color:#16203e;line-height:1.45}
+h1{font-size:24px;margin-bottom:2px} h2{font-size:18px;margin-top:26px;border-bottom:2px solid #16203e;padding-bottom:4px}
+.sub{color:#555}.verdict{background:#16203e;color:#fff;padding:14px 18px;border-radius:10px;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:13.5px} th,td{border:1px solid #c8cfdd;padding:6px 8px;vertical-align:top}
+th{background:#eef1f7;text-align:left} .pass{color:#137333;font-weight:600} .fail{color:#b3261e;font-weight:600} .warn{color:#b06000;font-weight:600}
+code{background:#eef1f7;padding:1px 4px;border-radius:4px;font-size:12.5px}
+.icons{float:right;text-align:center} .icons img{width:92px;height:92px;border-radius:18px;margin-left:10px}
+figure{margin:14px 0} figure img{width:300px;border-radius:12px;border:1px solid #c8cfdd} figcaption{font-size:12.5px;color:#444;margin-top:4px}
+ul{margin:6px 0} li{margin:3px 0} .small{font-size:12.5px;color:#555}
+</style></head><body>
+<h1>Home Server — Final Test &amp; Security Report</h1>
+<p class="sub">2026-12-13 · Two builds deployed on DN2101 (Android 13): <b>staging-homeserver</b> + <b>home-server</b> (live) · Staging server <code>192.168.10.8:8081</code> · Centrino live <code>192.168.10.8:8080</code></p>
+
+<div class="verdict"><b>Verdict:</b> App is ready for trusted-LAN household use. Staging build verified on-device; live build created, signed and installed — but <b>Centrino was unreachable during testing</b>, so live-vs-Centrino login could not be completed today. Security review: <b>conditionally safe for trusted-LAN use only</b> (2 High architectural findings — cleartext HTTP and unrestricted server-URL setting — both acceptable on an isolated home LAN, neither acceptable if ever exposed beyond it).</div>
+
+<h2>1. What was built &amp; deployed today</h2>
+<table>
+<tr><th style="width:26%">Item</th><th>Result</th></tr>
+<tr><td>Two co-installable variants (Gradle product flavors)</td><td><span class="pass">DONE</span> — <code>staging</code>: label <b>staging-homeserver</b>, app ID <code>com.family.homeserver.staging</code>, amber icon, version <code>1.0-staging</code>. <code>live</code>: label <b>home-server</b>, app ID <code>com.family.homeserver</code>, navy icon. Both signed with the same release keystore; both built (<code>assembleStagingRelease</code>/<code>assembleLiveRelease</code> BUILD SUCCESSFUL) and <b>installed side-by-side</b> on DN2101 (<code>pm list packages</code> confirms both).</td></tr>
+<tr><td>"Our logo" launcher icons</td><td><span class="pass">DONE</span> — the web UI's brand mark (house + server racks, inline SVG in <code>public/index.html</code>) rasterized to all density buckets + adaptive-icon vector. Live = white on deep navy <code>#16203E</code>; staging = white on dark amber <code>#926014</code> so the two are easy to tell apart.</td></tr>
+<tr><td>Label verification</td><td><span class="pass">PASS</span> — <code>aapt dump badging</code>: staging APK <code>application-label:'staging-homeserver'</code>, live APK <code>application-label:'home-server'</code>.</td></tr>
+</table>
+<div class="icons"><img src="icon-live.png"><div class="small">home-server (live)</div><img src="icon-staging.png"><div class="small">staging-homeserver</div></div>
+<p style="clear:both"></p>
+
+<h2>2. Final functional testing</h2>
+<table>
+<tr><th style="width:32%">Test</th><th style="width:14%">Result</th><th>Evidence / notes</th></tr>
+<tr><td>Staging server health (PC)</td><td class="pass">PASS</td><td><code>GET 127.0.0.1:8081/api/health</code> → ok; pid 22804 on <code>0.0.0.0:8081</code>; firewall rule for 8081 enabled.</td></tr>
+<tr><td>Staging reachable from phone</td><td class="pass">PASS</td><td>Phone (192.168.10.6, same Wi-Fi) loaded the staging login page at <code>http://192.168.10.8:8081</code>. Note: this PC's LAN IP changed during the session (10.56.197.249 → 192.168.10.8); the app's runtime-URL/health-retry dialog handled the change correctly.</td></tr>
+<tr><td>Staging login → portal (app)</td><td class="pass">PASS*</td><td>Verified on the signed release build in Round 4 (same code, new label/app-ID only since). *This session the device foreground was intermittently taken by Chrome (same staging URL) while the phone was being handled concurrently, so a fresh portal screenshot in the renamed app was not captured — the renamed staging app's first-run/health dialogs were exercised live.</td></tr>
+<tr><td>Live app (<b>home-server</b>) installed</td><td class="pass">PASS</td><td>Installed alongside staging; label <code>home-server</code>, navy logo icon.</td></tr>
+<tr><td><b>Centrino live server check</b></td><td class="fail">NOT DONE</td><td><code>http://192.168.10.8:8080/api/health</code> → connection refused/unreachable (3 attempts + security reviewer's probe). Centrino appears powered off, still booting, or on a different address. <b>Live-vs-Centrino login and content test could not be completed.</b></td></tr>
+<tr><td>All upload pickers (Photo/Video/Document/Shared/Personal)</td><td class="pass">PASS</td><td>Verified in Rounds 2–4 on signed release builds (DocumentsUI <code>PickActivity</code> each time).</td></tr>
+<tr><td>Download bridge, themes, reduced-motion</td><td class="pass">PASS</td><td>Round 2/4 evidence in QA report (byte-exact download 231,858 bytes).</td></tr>
+</table>
+
+<h2>3. What is doable &amp; what is not</h2>
+<h3 style="margin-bottom:2px">✅ Doable today (done &amp; verified)</h3>
+<ul>
+<li>Use <b>staging-homeserver</b> daily against the staging server (<code>192.168.10.8:8081</code> on current LAN addressing) — login, files, upload (all pickers), download, themes.</li>
+<li>Use <b>home-server</b> (live) the moment Centrino is reachable at <code>192.168.10.8:8080</code>: enter that URL in its first-run dialog, log in with a Centrino account. No rebuild needed.</li>
+<li>Switch either app between servers via the runtime-URL/health dialogs (no rebuilds).</li>
+<li>Develop/test changes on staging, then promote the <b>live</b> flavor only when ready — icons/labels keep them distinct on the launcher.</li>
+</ul>
+<h3 style="margin-bottom:2px">❌ Not doable / not yet</h3>
+<ul>
+<li><b>Live-vs-Centrino end-to-end test</b> — blocked only by Centrino being unreachable during this session. Re-run once it answers <code>/api/health</code> at <code>192.168.10.8:8080</code> (check power/boot/IP if it stays unreachable).</li>
+<li><b>Play Store submission</b> — deferred at owner's request; additionally needs target-API-36 upgrade (JDK 21 + Capacitor 8), a public HTTPS server, reviewer demo account, privacy-policy URL, and the 12-tester/14-day closed test. Guide: <code>docs/GOOGLE-PLAY-DEPLOYMENT-GUIDE.md</code>.</li>
+<li><b>Internet/remote access to either server</b> — both are LAN-only cleartext HTTP by design; do not port-forward. Remote access should come via WireGuard/Tailscale or a TLS-terminating reverse proxy (see §4).</li>
+<li><b>Push notifications / background sync</b> — not implemented (WebView shell; would need FCM + native work).</li>
+</ul>
+
+<h2>4. Security testing — architecture &amp; webserver</h2>
+<p><b>Overall:</b> conditionally safe for trusted-LAN household use. AuthN/AuthZ, hashing, lockout, path containment and upload handling are unusually strong for a LAN app. Residual risk is architectural, not implementation sloppiness.</p>
+<table>
+<tr><th style="width:9%">Severity</th><th style="width:30%">Finding</th><th>Evidence &amp; remediation</th></tr>
+<tr><td class="fail">High</td><td>Cleartext HTTP; session cookie lacks <code>Secure</code> on LAN</td><td>Server binds <code>0.0.0.0:8080</code> plain HTTP; live login cookie = <code>HttpOnly; SameSite=Lax</code> only. Any LAN rogue device can sniff/hijack the 12h session. <b>Fix:</b> TLS (local CA) or VPN-only access (WireGuard/Tailscale); never expose beyond LAN as-is.</td></tr>
+<tr><td class="fail">High</td><td>Android server URL fully user-settable, no validation</td><td>First-run dialog accepts any <code>http(s)://</code> URL and loads it in the WebView with the real login form — a typo/social-engineered URL = credential phishing. Cleartext is scoped to 2 LAN IPs, but HTTPS to any host is allowed. <b>Fix:</b> allowlist hosts (the 2 LAN IPs), confirm-on-change warning, pin fingerprint once TLS exists.</td></tr>
+<tr><td class="warn">Medium</td><td>Staging credentials committed in repo; staging binds LAN-wide</td><td><code>staging.ps1</code> header documents admin creds and binds <code>0.0.0.0:8081</code>. Anyone with repo or LAN access gets admin while staging runs. Also seeds roles <code>owner/family</code> the Go server rejects (admin/editor/viewer only) — script drift. <b>Fix:</b> creds via env/untracked file, bind loopback by default, align roles.</td></tr>
+<tr><td class="warn">Medium</td><td>No security headers (CSP/XFO/nosniff/HSTS/Referrer-Policy)</td><td>Live probes: <code>/</code>, <code>/api/health</code>, <code>/api/auth/me</code> return none of them. Clickjacking/MIME-sniffing unmitigated on pages (file downloads are protected). <b>Fix:</b> global headers middleware (small effort).</td></tr>
+<tr><td class="warn">Medium</td><td>CSRF = static <code>X-Home-App: 1</code> header, not per-session token</td><td>Blocks classic cross-site attacks (verified live: login without header → 403), but the value is public in page source. <b>Fix:</b> add Origin/Referer check or per-session token. Low urgency on LAN.</td></tr>
+<tr><td class="warn">Medium</td><td>Weak password policy (≥6 chars + digit + special)</td><td><code>auth.go</code> allows <code>StageAdmin1!</code>-class passwords. <b>Fix:</b> ≥10–12 chars for new/reset passwords, allow passphrases.</td></tr>
+<tr><td>Low</td><td>Session: 12h TTL, sliding renewal, RAM-only logout denylist</td><td>Restart resurrects logged-out tokens until expiry (bounded; password-change/disable revocation <i>does</i> persist ✔). <b>Fix:</b> persist denylist / absolute max lifetime.</td></tr>
+<tr><td>Low</td><td>Download bridge attaches cookies to any URL; filename from query param</td><td>Restrict bridge to configured server origin; sanitize filename (<code>/\</code>, leading dots).</td></tr>
+<tr><td>Low</td><td>Error-detail leakage; unauthenticated <code>/api/health</code> version disclosure</td><td>Drop <code>detail</code> in prod responses; keep health minimal.</td></tr>
+<tr><td>Low</td><td><code>document.write</code> theme bootstrap; pervasive <code>innerHTML</code> in SPA</td><td>No concrete XSS found (<code>esc()</code> used consistently); pattern is fragile — prefer <code>textContent</code>, add CSP as backstop.</td></tr>
+</table>
+<h3 style="margin-bottom:2px">Live probes (staging, non-destructive) — all behaved correctly</h3>
+<ul>
+<li>Unauthenticated <code>/api/auth/me</code> → 401 ✔ · Traversal <code>/api/files?path=../../</code> (no session) → 401 ✔, (authed) → 400 ✔</li>
+<li>Login without <code>X-Home-App</code> → 403 CSRF_REJECTED ✔ · Login with header → 200, correct cookie flags for HTTP ✔</li>
+<li>Traversed file-content request → 400 ✔ · Centrino probe → unreachable (see §2)</li>
+</ul>
+<h3 style="margin-bottom:2px">Positive controls (verified in code + live)</h3>
+<ul>
+<li>scrypt password hashing (N=16384, random salt, constant-time compare) + dummy-verify anti-enumeration; login lockout (IP+user 5 / IP-wide 20 → 15 min) + scrypt concurrency cap.</li>
+<li>Signed HMAC sessions with <code>sessionVersion</code> revocation on disable/reset/password-change; <code>mustChangePassword</code> server-side gate.</li>
+<li>Per-handler server-side permission checks; last-admin + self-disable protections; personal-folder ACLs.</li>
+<li>Path traversal + symlink-escape containment; streamed uploads with live quota + disk guard; inline-serving allowlist with <code>CSP: sandbox</code> + <code>nosniff</code> (uploaded HTML/SVG cannot execute in-origin); thumbnail pixel cap.</li>
+<li>Android: <code>allowBackup=false</code>, non-debuggable release, INTERNET-only permission, scoped FileProvider, cleartext default-deny with 2-IP allowlist, signed releases with gitignored keystore.</li>
+</ul>
+<h3 style="margin-bottom:2px">Top 5 fixes before wider use</h3>
+<ol>
+<li>TLS or VPN-only access (High #1).</li>
+<li>Android URL allowlist + change confirmation (High #2).</li>
+<li>Remove staging creds from repo; bind staging to loopback; fix role drift.</li>
+<li>Global security-headers middleware.</li>
+<li>Raise password minimum to ≥10 chars (passphrases allowed).</li>
+</ol>
+
+<h2>5. Next steps</h2>
+<ul>
+<li><b>When Centrino is on</b> and answering at <code>192.168.10.8:8080</code>: open <b>home-server</b>, enter that URL, log in, confirm Files/Downloads — then this report's one open test closes. (If it stays unreachable, check its power, boot completion, and LAN IP.)</li>
+<li>Security fix batch (items 1–5 above) — small, mostly server-side; schedule as a development round on staging first.</li>
+<li>Back up the release keystore + password off this PC.</li>
+<li>Play Store: only when you say go (guide already written).</li>
+</ul>
+<p class="small">Evidence: aapt badging (labels), pm list packages (both installed), staging health probes, Round 2–4 QA photos in this folder, security review 2026-12-13 (read-only, live probes against staging only; no login attempts against Centrino).</p>
+</body></html>
