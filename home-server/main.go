@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io/fs"
 	"mime"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -96,6 +97,9 @@ type Config struct {
 	ColdDir         string // mount of the main-PC cold share ("" = tiering off)
 	EcoURL          string
 	ThumbCacheBytes int64
+	TLSCert         string // HOME_TLS_CERT: serve HTTPS when both cert+key are set
+	TLSKey          string // HOME_TLS_KEY
+	RedirectAddr    string // HOME_HTTP_ADDR: optional HTTP listener that 301-redirects to HTTPS
 }
 
 type App struct {
@@ -159,6 +163,9 @@ func configFromEnv() Config {
 		ColdDir:         strings.TrimSpace(os.Getenv("HOME_COLD_DIR")),
 		EcoURL:          strings.TrimRight(envOr("HOME_ECO_URL", "http://127.0.0.1:3000"), "/"),
 		ThumbCacheBytes: int64(thumbMB) * 1024 * 1024,
+		TLSCert:         strings.TrimSpace(os.Getenv("HOME_TLS_CERT")),
+		TLSKey:          strings.TrimSpace(os.Getenv("HOME_TLS_KEY")),
+		RedirectAddr:    strings.TrimSpace(os.Getenv("HOME_HTTP_ADDR")),
 	}
 }
 
@@ -225,6 +232,24 @@ func NewApp(cfg Config) (*App, error) {
 
 /* ------------------------------------------------------------ routing */
 
+// securityHeaders sets baseline browser hardening headers on every
+// response (ported from the p6 security pass). HSTS only over real
+// HTTPS (direct TLS or trusted-proxy), never on plain HTTP.
+func (a *App) securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		if r.TLS != nil || (os.Getenv("HOME_TRUST_PROXY") == "1" && r.Header.Get("X-Forwarded-Proto") == "https") {
+			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (a *App) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
@@ -284,7 +309,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/files/pinned", a.handlePinned)
 
 	mux.HandleFunc("/", a.handleStatic)
-	return a.gate(mux)
+	return a.securityHeaders(a.gate(mux))
 }
 
 var publicStaticPaths = map[string]bool{
@@ -564,6 +589,28 @@ func usage() {
 Env: HOME_DATA_DIR, HOME_STORAGE_DIR, HOME_COLD_DIR, HOME_ECO_URL, HOME_THUMB_CACHE_MB`)
 }
 
+// tlsRedirectHandler 301-redirects plain HTTP to the HTTPS listener.
+// tlsAddr is cfg.Addr (e.g. 0.0.0.0:8443); its port is preserved in the
+// redirect target unless it is 443.
+func tlsRedirectHandler(tlsAddr string) http.Handler {
+	_, tlsPort, err := net.SplitHostPort(tlsAddr)
+	if err != nil || tlsPort == "" {
+		tlsPort = "443"
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, herr := net.SplitHostPort(host); herr == nil {
+			host = h
+		}
+		dest := "https://" + host
+		if tlsPort != "443" {
+			dest += ":" + tlsPort
+		}
+		dest += r.URL.RequestURI()
+		http.Redirect(w, r, dest, http.StatusMovedPermanently)
+	})
+}
+
 func main() {
 	cfg := configFromEnv()
 	app, err := NewApp(cfg)
@@ -591,9 +638,37 @@ func main() {
 		Handler:           app.routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-	fmt.Printf("home-server listening on %s (data=%s storage=%s ecosystem=%s)\n", cfg.Addr, cfg.DataDir, cfg.StorageDir, cfg.EcoURL)
-	if err := srv.ListenAndServe(); err != nil {
-		fmt.Fprintln(os.Stderr, "server stopped:", err)
+	scheme := "http"
+	useTLS := cfg.TLSCert != "" || cfg.TLSKey != ""
+	if useTLS && (cfg.TLSCert == "" || cfg.TLSKey == "") {
+		fmt.Fprintln(os.Stderr, "startup failed: HOME_TLS_CERT and HOME_TLS_KEY must both be set (or neither)")
+		os.Exit(1)
+	}
+	if useTLS {
+		scheme = "https"
+		if cfg.RedirectAddr != "" {
+			redir := &http.Server{
+				Addr:              cfg.RedirectAddr,
+				Handler:           tlsRedirectHandler(cfg.Addr),
+				ReadHeaderTimeout: 10 * time.Second,
+			}
+			go func() {
+				if err := redir.ListenAndServe(); err != nil {
+					fmt.Fprintf(os.Stderr, "home-server: http->https redirect listener stopped: %v\n", err)
+				}
+			}()
+			fmt.Printf("home-server http->https redirect on %s\n", cfg.RedirectAddr)
+		}
+	}
+	fmt.Printf("home-server listening on %s://%s (data=%s storage=%s ecosystem=%s)\n", scheme, cfg.Addr, cfg.DataDir, cfg.StorageDir, cfg.EcoURL)
+	var serveErr error
+	if useTLS {
+		serveErr = srv.ListenAndServeTLS(cfg.TLSCert, cfg.TLSKey)
+	} else {
+		serveErr = srv.ListenAndServe()
+	}
+	if serveErr != nil {
+		fmt.Fprintln(os.Stderr, "server stopped:", serveErr)
 		os.Exit(1)
 	}
 }
