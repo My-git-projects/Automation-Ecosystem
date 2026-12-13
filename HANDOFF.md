@@ -861,3 +861,6 @@ s requested for user-managed PDF conversion: `Automation_Ecosystem_Project_Journ
 - cap sync REPAIRED: removed corrupted node_modules/minimatch + npm install; cap sync android OK (strings.xml app_name not re-added; config.json androidScheme http). Manual asset copy no longer needed: flow = sync-www.ps1 + npx cap sync android.
 - On-device: hardened staging launch shows new 'at least 10' rule behind health dialog; dialog saved 10.56.197.249:8081 (allowlist pass) but phone cannot route to it right now because dev PC LAN addressing flapped (192.168.10.8 gone, back to 10.56.197.249 only; phone 192.168.10.6). Environment networking, not app. Remaining from review: TLS/VPN decision, staging creds out of repo (kept documented defaults; rotate if ever exposed), session denylist persistence (accepted risk).
 
+
+- Live redeploy (2026-12-13 evening): assembleLiveRelease rebuilt + installed -r on DN2101 (aapt: com.family.homeserver, label home-server, 3,004,656 bytes). Centrino 192.168.10.10:8080 /api/health OK; live app launched to bundled login screen with NO health dialog (phone-side probe passed; saved URL .10 retained). Photo 57-live-deployed-login.png. Owner Centrino sign-in remains their step.
+
