@@ -120,6 +120,25 @@ Telegram, do not send the password over chat/Telegram; set env
 stale test-IP domain removal before sharing, FAB Shared/Personal variants
 (same mechanism as Photo/Video).
 
+## Round 4 (2026-12-13) — demo retired, staging canonical, signed release
+
+| Item | Result | Evidence |
+|---|---|---|
+| Demo server retired | **DONE** — `:3033` process stopped and verified closed (no response); `Launch-Home-Server.bat` launches staging; staging is now the single dev + demo server. Staging rebuilt with latest code (go vet+test pass) and restarted on `0.0.0.0:8081` (pid 22804) | Port probe; `staging.ps1` output |
+| Release signing | **DONE** — local release keystore generated (password stored only in gitignored `keystore.properties`; env `HOMESERVER_KEYSTORE_PASS` overrides). `signingConfigs.release` + `debuggable=false` in `app/build.gradle`; `assembleRelease` BUILD SUCCESSFUL; `apksigner verify` v1+v2 OK | APK 2,984,491 bytes; apksigner output |
+| Release APK on device | **PASS** — signed release installed on DN2101 (fresh install; `run-as` correctly denied = non-debuggable), first-run dialog works, runtime URL set to staging, login loads | Photos `31-release-first-run.png`, `32-release-staging-login.png` |
+| Login autocapitalise bug (found+fixed) | **FIXED** — SwiftKey auto-capitalised the username (`Stageadmin` rejected, usernames are case-sensitive). Added `autocapitalize="none" spellcheck="false"` to username+password inputs in `public/login.html`; staging rebuilt; lowercase login now works on device | Photo `32-release-staging-login.png`; portal photo `36-release-portal.png` |
+| Full login on release build | **PASS** — `stageadmin` login on signed release build reaches portal ("Good afternoon, stageadmin", Admin badge) against staging | Photo `36-release-portal.png`, `37-fab-menu-release.png` |
+| FAB Document picker | **PASS** — launches DocumentsUI `PickActivity` | Device test (topResumedActivity) |
+| FAB Shared file picker | **PASS** — launches DocumentsUI `PickActivity` | Device test |
+| FAB Personal file picker | **PASS** — launches DocumentsUI `PickActivity` | Device test |
+| Android spec credentials | **UPDATED** — `home-server-app.spec.cjs` now resolves staging `stageadmin` (env still first); legacy `DEMO-USERS.txt` fallback removed | File header + `adminCreds()` |
+| Cleartext domains | `10.56.197.249` retained **intentionally** — it is the staging dev/demo host on this PC; canonical `192.168.10.8` also present (note: phone could not reach staging via `192.168.10.8:8081` from this PC's interface, `10.56.197.249:8081` works) | Runtime-URL tests this round |
+
+Firewall note (unchanged): adding the TCP 8081 inbound rule needs an elevated
+shell (Access denied from agent shell); the phone reaches staging on the
+current network path regardless.
+
 ## Open issues found during QA
 - None blocking. Mediums from reviews all fixed in source; rebuild with fixes
   (`allowBackup=false`, `allowMixedContent=false`, FileProvider Pictures/ scope)

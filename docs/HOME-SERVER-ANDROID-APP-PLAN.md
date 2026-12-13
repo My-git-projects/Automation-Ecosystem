@@ -3,8 +3,10 @@
 **Status:** Plan only (2026-12-12, user chose "just want the plan"). No app built yet.
 **Web app:** `home-server/` — Go stdlib-only single binary (linux/386 target for the
 Centrino), embedded UI in `home-server/public/` (`index.html`, `login.html`, `app.js`,
-day/night CSS), JSON REST API. Default bind `0.0.0.0:8080` (`HOME_ADDR`); local demo
-launcher uses port 3033 and prints LAN URLs (`Launch-Home-Server.bat`).
+day/night CSS), JSON REST API. Default bind `0.0.0.0:8080` (`HOME_ADDR`); local
+development/demo server is **staging on port 8081** (`home-server/staging.ps1`,
+also launched by `Launch-Home-Server.bat`). The old `:3033` demo launcher is
+retired (2026-12-13) — do not start it.
 
 ## 1. What already exists (verified in repo)
 
@@ -61,7 +63,7 @@ Chrome-backed wrapper of the hosted web app. Needs HTTPS + `assetlinks.json`
    - App id e.g. `com.family.homeserver` (finalise with user; sideload so no Play account needed).
    - `capacitor.config.ts`: `server.url` is **runtime-configurable, not baked** —
      first-run screen asks for LAN address (default from QR/mDNS if added later),
-     stored in `SharedPreferences`; e.g. `http://192.168.x.x:8080` (Centrino) or `:3033` (demo launcher).
+     stored in `SharedPreferences`; e.g. `http://192.168.x.x:8080` (Centrino) or `:8081` (staging dev/demo).
 2. **Cleartext:** Android blocks HTTP by default → `android:usesCleartextTraffic="true"`
    scoped via `network_security_config.xml` to the configured LAN host only
    (document: never enable for arbitrary hosts).

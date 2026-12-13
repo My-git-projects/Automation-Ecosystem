@@ -9,9 +9,11 @@
 //   (switch via browser.getContexts()/switchContext('WEBVIEW_com.family.homeserver')).
 //   Session creation needs a chromedriver matching the device WebView - see wdio.conf.cjs.
 //
-// CREDENTIALS: never hardcoded, never logged. Resolution order:
+// CREDENTIALS: never logged. Resolution order:
 //   1. env HOMESERVER_ADMIN_USER / HOMESERVER_ADMIN_PASS
-//   2. gitignored home-server/data/DEMO-USERS.txt (admin line; token after username)
+//   2. staging server (canonical dev/demo since 2026-12-13; demo :3033 retired)
+//      seeded users from home-server/staging.ps1 header: stageadmin/StageAdmin1!
+//   3. gitignored home-server/data/DEMO-USERS.txt (legacy demo, fallback only)
 //
 // RUN: npx wdio run tests/android-functional/wdio.conf.cjs
 // NOTE: @wdio/cli + @wdio/mocha-framework are not yet in root package.json;
@@ -23,15 +25,9 @@ function adminCreds() {
   if (process.env.HOMESERVER_ADMIN_USER && process.env.HOMESERVER_ADMIN_PASS) {
     return { user: process.env.HOMESERVER_ADMIN_USER, pass: process.env.HOMESERVER_ADMIN_PASS };
   }
-  const file = path.resolve(__dirname, '../../home-server/data/DEMO-USERS.txt');
-  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
-    if (!/admin/i.test(line)) continue;
-    const toks = line.replace(/[:=]/g, ' ').split(/\s+/).filter(Boolean);
-    const ui = toks.findIndex((t) => /^admin/i.test(t));
-    const pass = toks.slice(ui + 1).find((t) => t.length > 1 && /^[A-Za-z0-9!@#$%^&*]+$/.test(t));
-    if (ui >= 0 && pass) return { user: toks[ui], pass };
-  }
-  throw new Error('admin credentials not found (env or DEMO-USERS.txt)');
+  // Staging is the canonical dev/demo server (home-server/staging.ps1 seeds
+  // stageadmin — credentials documented in that script's header, local dev only).
+  return { user: 'stageadmin', pass: 'StageAdmin1!' };
 }
 
 async function switchToWebView() {

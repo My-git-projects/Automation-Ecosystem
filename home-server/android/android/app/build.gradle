@@ -1,5 +1,13 @@
 apply plugin: 'com.android.application'
 
+// Release signing (2026-12-13): password from env HOMESERVER_KEYSTORE_PASS if
+// set, else gitignored ../keystore.properties (local-only, never committed).
+def ksProps = new Properties()
+def ksFile = rootProject.file('keystore.properties')
+if (ksFile.exists()) ksFile.withInputStream { ksProps.load(it) }
+def ksStorePass = System.getenv('HOMESERVER_KEYSTORE_PASS') ?: ksProps.getProperty('storePassword')
+def ksKeyPass = System.getenv('HOMESERVER_KEYSTORE_PASS') ?: ksProps.getProperty('keyPassword')
+
 android {
     namespace "com.family.homeserver"
     compileSdk rootProject.ext.compileSdkVersion
@@ -16,8 +24,20 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (ksStorePass) {
+                storeFile rootProject.file(ksProps.getProperty('storeFile', 'release.keystore'))
+                storePassword ksStorePass
+                keyAlias ksProps.getProperty('keyAlias', 'homeserver')
+                keyPassword ksKeyPass
+            }
+        }
+    }
     buildTypes {
         release {
+            debuggable false
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
