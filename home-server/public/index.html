@@ -125,11 +125,15 @@
       <button type="button" class="btn" id="uploadFolderBtn">Upload folder</button>
       <button type="button" class="btn" id="refreshFilesBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Refresh</button>
     </div>
-    <p class="upload-status" id="uploadStatus" role="status"></p>
-    <div class="bulk-bar" id="uploadResumeBar" hidden>
-      <span id="uploadResumeText"></span>
-      <button type="button" class="btn small-btn" id="uploadResumeBtn">Resume upload</button>
-      <button type="button" class="btn small-btn danger" id="uploadResumeDiscard">Discard</button>
+    <div class="upload-panel" id="uploadPanel" hidden>
+      <p class="upload-status" id="uploadStatus" role="status"></p>
+      <div id="uploadLotLine" class="muted small"></div>
+      <div class="bulk-bar" style="margin:.25rem 0 0">
+        <span id="uploadResumeText"></span>
+        <button type="button" class="btn small-btn" id="uploadPauseBtn">Pause</button>
+        <button type="button" class="btn small-btn" id="uploadResumeBtn">Resume</button>
+        <button type="button" class="btn small-btn danger" id="uploadResumeDiscard">Discard</button>
+      </div>
     </div>
 
     <div class="bulk-bar" id="fileBulkBar">
@@ -137,7 +141,7 @@
       <span class="muted small" id="fileSelectedCount"></span>
       <button type="button" class="btn small-btn" id="fileMoveAllBtn">Move all</button>
       <button type="button" class="btn small-btn" id="fileDownloadBtn">Download</button>
-      <button type="button" class="btn small-btn danger" id="fileDeleteAllBtn">Delete all</button>
+      <button type="button" class="btn small-btn danger" id="fileDeleteAllBtn">Delete</button>
     </div>
 
     <div class="grid file-grid" id="fileGrid"></div>
@@ -319,13 +323,11 @@
   <div class="modal">
     <div class="modal-head">
       <strong id="previewTitle"></strong>
-      <label class="fav-switch" id="previewFavWrap" hidden><input type="checkbox" id="previewFav" aria-label="Add to favourites"><span>Favourite</span></label>
-      <button type="button" class="btn small-btn" id="previewPrev" aria-label="Previous item">&#8249;</button>
-<button type="button" class="btn small-btn" id="previewNext" aria-label="Next item">&#8250;</button>
-          <a class="btn small-btn" id="previewDownload" href="#" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg>Download</a>
+      <button type="button" class="fav-star" id="previewFavWrap" aria-pressed="false" aria-label="Toggle favourite" hidden>&#9734;</button>
+      <a class="btn small-btn" id="previewDownload" href="#" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg>Download</a>
       <button type="button" class="btn small-btn" id="previewClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Close</button>
     </div>
-    <div id="previewBody"></div>
+    <div class="preview-stage"><div id="previewBody"></div><button type="button" class="preview-nav-btn preview-nav-prev" id="previewPrev" aria-label="Previous item">&#8249;</button><button type="button" class="preview-nav-btn preview-nav-next" id="previewNext" aria-label="Next item">&#8250;</button></div>
   </div>
 </div>
 

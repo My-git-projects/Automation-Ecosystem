@@ -325,10 +325,17 @@ func TestLastAdminSafeguardAndOverrides(t *testing.T) {
 	if r := e.req(t, "GET", "/api/admin/roles", nil, editorCookie); r.status != 403 {
 		t.Fatalf("editor without roles.manage must get 403 on roles, got %d", r.status)
 	}
-	// With a second protected admin present, the first can be demoted.
+	// Super-user protection: admin accounts cannot be demoted, disabled or
+	// deleted at all (even when another admin exists).
 	e.seed(t, "admin2", "admin", "Admin2!", false)
-	if r := e.req(t, "PUT", "/api/admin/users/admin2", map[string]any{"role": "editor"}, adminCookie); r.status != 200 {
-		t.Fatalf("demoting a non-last admin must succeed: %d %s", r.status, r.raw)
+	if r := e.req(t, "PUT", "/api/admin/users/admin2", map[string]any{"role": "editor"}, adminCookie); r.status != 403 || bodyStr(r, "code") != "ADMIN_PROTECTED" {
+		t.Fatalf("demoting an admin must be 403 ADMIN_PROTECTED: %d %s", r.status, r.raw)
+	}
+	if r := e.req(t, "PUT", "/api/admin/users/admin2", map[string]any{"disabled": true}, adminCookie); r.status != 403 || bodyStr(r, "code") != "ADMIN_PROTECTED" {
+		t.Fatalf("disabling an admin must be 403 ADMIN_PROTECTED: %d %s", r.status, r.raw)
+	}
+	if r := e.req(t, "DELETE", "/api/admin/users/admin2", nil, adminCookie); r.status != 403 || bodyStr(r, "code") != "ADMIN_PROTECTED" {
+		t.Fatalf("deleting an admin must be 403 ADMIN_PROTECTED: %d %s", r.status, r.raw)
 	}
 }
 

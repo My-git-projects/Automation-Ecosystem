@@ -242,19 +242,45 @@ func (a *App) saveLinks(links []Link) error { return writeJSONAtomic(a.linksPath
 
 func (a *App) seedLinks() {
 	links, err := a.loadLinks()
-	if err != nil || len(links) > 0 {
+	if err != nil {
 		return
 	}
-	eco := a.cfg.EcoURL
-	if eco == "" {
-		eco = "http://127.0.0.1:3000"
+	changed := false
+	hasEco, hasRouter := false, false
+	for i := range links {
+		if links[i].Kind == "ecosystem" {
+			hasEco = true
+		}
+		if links[i].Name == "Router Admin" {
+			hasRouter = true
+			if links[i].Visibility != "admin" {
+				links[i].Visibility = "admin"
+				changed = true
+			}
+		}
 	}
-	_ = a.saveLinks([]Link{{
-		ID: "ecosystem", Name: "Automation Ecosystem", URL: strings.TrimRight(eco, "/"),
-		Desc: "Command Center on the main PC — opens its login page", Kind: "ecosystem", Emoji: "🧪",
-	}})
+	if !hasEco {
+		eco := a.cfg.EcoURL
+		if eco == "" {
+			eco = "http://127.0.0.1:3000"
+		}
+		links = append([]Link{{
+			ID: "ecosystem", Name: "Automation Ecosystem", URL: strings.TrimRight(eco, "/"),
+			Desc: "Command Center on the main PC — opens its login page", Kind: "ecosystem", Emoji: "🧪",
+		}}, links...)
+		changed = true
+	}
+	if !hasRouter {
+		links = append(links, Link{
+			ID: "router-admin", Name: "Router Admin", URL: "http://192.168.10.1",
+			Desc: "Home router admin portal", Kind: "link", Emoji: "🛜", Visibility: "admin",
+		})
+		changed = true
+	}
+	if changed {
+		_ = a.saveLinks(links)
+	}
 }
-
 func validLinkURL(raw string) error {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {

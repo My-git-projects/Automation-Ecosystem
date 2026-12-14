@@ -449,6 +449,17 @@ func (a *App) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, map[string]any{"error": "User not found.", "code": "NOT_FOUND"})
 		return
 	}
+	// Super-user protection: admin accounts cannot be disabled or demoted.
+	if cu.Role == "admin" {
+		if body.Disabled != nil && *body.Disabled {
+			writeJSON(w, 403, map[string]any{"error": "Admin accounts cannot be disabled.", "code": "ADMIN_PROTECTED"})
+			return
+		}
+		if body.Role != nil && normalizeRole(*body.Role) != "admin" {
+			writeJSON(w, 403, map[string]any{"error": "Admin accounts cannot be demoted.", "code": "ADMIN_PROTECTED"})
+			return
+		}
+	}
 	details := []string{}
 	if body.Role != nil {
 		newRole := normalizeRole(*body.Role)
@@ -538,6 +549,10 @@ func (a *App) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if findUser(store, target) == nil {
 		writeJSON(w, 404, map[string]any{"error": "User not found.", "code": "NOT_FOUND"})
+		return
+	}
+	if tu := findUser(store, target); tu != nil && tu.Role == "admin" {
+		writeJSON(w, 403, map[string]any{"error": "Admin accounts cannot be deleted.", "code": "ADMIN_PROTECTED"})
 		return
 	}
 	candidate := []*User{}
