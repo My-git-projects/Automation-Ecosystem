@@ -598,6 +598,7 @@
   function renderFabMenu() {
     var opts = [];
     if (state.view === 'files') opts.push({ label: 'Upload here', icon: 'upload', dest: state.path, accept: '' });
+    if (has('files.upload') && has('files.create_folder')) opts.push({ label: 'Folder', icon: 'folder', dest: state.view === 'files' ? state.path : 'photos', accept: '__folder__' });
     opts.push({ label: 'Photo', icon: 'image', dest: 'photos', accept: 'image/*' });
     opts.push({ label: 'Video', icon: 'video', dest: 'videos', accept: 'video/*' });
     opts.push({ label: 'Document', icon: 'doc', dest: 'docs', accept: '.pdf,.txt,.md,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip' });
@@ -610,7 +611,7 @@
       b.addEventListener('click', function () {
         var dest = b.dataset.fabDest, accept = b.dataset.fabAccept;
         closeFab();
-        pickFiles(dest, accept);
+        if (accept === '__folder__') pickFolder(dest); else pickFiles(dest, accept);
       });
     });
   }
@@ -1072,6 +1073,8 @@
     });
 
     $('newFolderBtn').classList.toggle('hidden', !has('files.create_folder'));
+    var ufb = $('uploadFolderBtn');
+    if (ufb) ufb.classList.toggle('hidden', !(has('files.upload') && has('files.create_folder')));
   }
 
   var searchTimer = null;
@@ -1162,7 +1165,7 @@
     });
   }
 
-  function uploadOne(file, idx, total, destPath, onProgress) {
+  function uploadOne(file, idx, total, destPath, onProgress, label) {
     var nativePlugin = nativeApiPlugin();
     if (nativePlugin && typeof nativePlugin.beginUpload === 'function') {
       return uploadOneNative(nativePlugin, file, idx, total, destPath, onProgress);
@@ -1185,7 +1188,7 @@
         if (!status.querySelector('.up-fill')) {
           status.innerHTML = '<span class="spinner" aria-hidden="true"></span><span class="up-label"></span><span class="up-bar"><span class="up-fill"></span></span>';
         }
-        status.querySelector('.up-label').textContent = 'Uploading ' + (idx + 1) + '/' + total + ': ' + file.name +
+        status.querySelector('.up-label').textContent = 'Uploading ' + (idx + 1) + '/' + total + ': ' + (label || file.name) +
           (pct === null ? ' …' : ' (' + pct + '%)');
         status.querySelector('.up-fill').style.width = (pct === null ? 0 : pct) + '%';
         if (onProgress) onProgress(pct);
@@ -1234,6 +1237,104 @@
     if (!files.length) return;
     uploadFilesTo(state.path, files, function () { loadFiles(state.path); });
   });
+  /* -------- folder upload (picker + drag-and-drop, preserves tree) -------- */
+  function joinDest(base, rel) {
+    var b = (base || '').replace(/\/+$/, '');
+    return b ? (b + '/' + rel) : rel;
+  }
+  function uploadFolderFiles(destPath, items, after) {
+    // items: [{file, rel}] rel uses '/' separators (webkitRelativePath or drop entry path)
+    var dirs = {};
+    items.forEach(function (it) {
+      var idx = it.rel.lastIndexOf('/');
+      if (idx > 0) {
+        var parts = it.rel.slice(0, idx).split('/');
+        for (var i = 1; i <= parts.length; i++) dirs[parts.slice(0, i).join('/')] = true;
+      }
+    });
+    var dirList = Object.keys(dirs).sort(function (a, b) { return a.length - b.length; });
+    var chain = Promise.resolve();
+    var firstErr = '';
+    dirList.forEach(function (d) {
+      chain = chain.then(function () {
+        return apiJSON('/api/files/folder', 'POST', { path: joinDest(destPath, d) })
+          .catch(function (e) {
+            if (e && e.code !== 'EXISTS' && String(e.message || '').indexOf('already exists') < 0 && !firstErr) firstErr = e.message;
+          });
+      });
+    });
+    var ok = 0, failed = 0;
+    items.forEach(function (it, idx) {
+      chain = chain.then(function () {
+        var relDir = it.rel.slice(0, it.rel.lastIndexOf('/'));
+        var dest = relDir && relDir !== it.rel ? joinDest(destPath, relDir) : destPath;
+        return uploadOne(it.file, idx, items.length, dest, null, it.rel).then(
+          function () { ok++; },
+          function (e) { failed++; if (!firstErr) firstErr = e.message; });
+      });
+    });
+    return chain.then(function () {
+      var status = $('uploadStatus'); if (status) status.innerHTML = '';
+      if (failed) toast('Folder upload: ' + ok + ' ok, ' + failed + ' failed' + (firstErr ? ': ' + firstErr : ''), true);
+      else toast('Folder uploaded: ' + ok + ' file(s)');
+      if (after) after();
+    });
+  }
+  function pickFolder(dest) {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.setAttribute('webkitdirectory', '');
+    input.multiple = true;
+    input.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      if (!files.length) return;
+      var items = files.map(function (f) { return { file: f, rel: (f.webkitRelativePath || f.name).replace(/\\/g, '/') }; });
+      uploadFolderFiles(dest, items, function () { if (dest === state.path) loadFiles(state.path); });
+    });
+    input.click();
+  }
+  var folderBtn = $('uploadFolderBtn');
+  if (folderBtn) folderBtn.addEventListener('click', function () { pickFolder(state.path); });
+  var filesView = $('view-files');
+  if (filesView) {
+    filesView.addEventListener('dragover', function (e) { e.preventDefault(); });
+    filesView.addEventListener('drop', function (e) {
+      e.preventDefault();
+      if (!has('files.upload')) return;
+      var dt = e.dataTransfer; if (!dt) return;
+      var items = [];
+      var entries = [];
+      if (dt.items && dt.items.length && dt.items[0].webkitGetAsEntry) {
+        for (var i = 0; i < dt.items.length; i++) { var en = dt.items[i].webkitGetAsEntry(); if (en) entries.push(en); }
+      }
+      function walk(entry, prefix) {
+        return new Promise(function (resolve) {
+          if (entry.isFile) {
+            entry.file(function (f) { items.push({ file: f, rel: prefix + entry.name }); resolve(); }, function () { resolve(); });
+          } else if (entry.isDirectory) {
+            var reader = entry.createReader();
+            var readAll = function () {
+              reader.readEntries(function (list) {
+                if (!list.length) { resolve(); return; }
+                var seq = Promise.resolve();
+                list.forEach(function (ch) { seq = seq.then(function () { return walk(ch, prefix + entry.name + '/'); }); });
+                seq.then(readAll);
+              }, function () { resolve(); });
+            };
+            readAll();
+          } else resolve();
+        });
+      }
+      var jobs = entries.length ? Promise.all(entries.map(function (en) { return walk(en, ''); }))
+        : Promise.resolve().then(function () {
+            Array.prototype.slice.call(dt.files || []).forEach(function (f) { items.push({ file: f, rel: f.webkitRelativePath || f.name }); });
+          });
+      jobs.then(function () {
+        if (items.length) uploadFolderFiles(state.path, items, function () { loadFiles(state.path); });
+      });
+    });
+  }
+
 
   /* ---------------- preview ---------------- */
   function preview(p, name) {

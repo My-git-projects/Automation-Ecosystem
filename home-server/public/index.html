@@ -99,7 +99,9 @@
     <div class="toolbar">
       <span class="grow"><input type="search" id="fileSearch" placeholder="Search in this folder…" aria-label="Search in this folder"></span>
       <input type="file" id="uploadInput" multiple hidden>
+      <input type="file" id="folderUploadInput" webkitdirectory multiple hidden>
       <button type="button" class="btn" id="newFolderBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>New folder</button>
+      <button type="button" class="btn" id="uploadFolderBtn">Upload folder</button>
       <button type="button" class="btn" id="refreshFilesBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Refresh</button>
     </div>
     <p class="upload-status" id="uploadStatus" role="status"></p>

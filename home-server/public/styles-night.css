@@ -683,3 +683,6 @@ label.field > span.pw-row { display: flex; }
 .user-action-menu button{text-align:left;background:transparent;border:0;padding:.5rem .65rem;border-radius:.5rem;font:inherit;cursor:pointer;color:inherit}
 .user-action-menu button:hover{background:rgba(255,255,255,.08)}
 .user-action-menu button.danger{color:var(--rose)}
+
+/* folder upload button joins the mobile toolbar row */
+@media (max-width: 680px) { #view-files .toolbar #uploadFolderBtn { flex: 1 1 0; min-height: 44px; } }
