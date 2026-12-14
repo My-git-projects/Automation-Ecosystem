@@ -7,6 +7,7 @@ package main
 // mutex, LRU-capped), trash with restore, favorites + recently viewed.
 
 import (
+	"archive/zip"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
+	"io/fs"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -1557,6 +1559,266 @@ func (a *App) recordRecent(username, logical string) {
 	}
 	m.Recent[username] = next
 	_ = a.saveMeta(m)
+}
+
+// handleDownloadZip streams selected files/folders as a ZIP archive.
+// Used by the Files bulk "Download" button. Dotfiles are skipped; unreadable
+// or cold-tier entries are skipped and counted in the audit detail.
+
+/* ------------------------------------------------------------ upload sessions
+   Resumable folder-upload sessions: the client registers the full file list
+   up front; each successful file upload is marked done here. A refresh (or a
+   closed tab) never loses progress — on return the client fetches the
+   session and re-uploads only the missing files. Session state is just
+   bookkeeping (the files themselves are validated by the upload endpoint);
+   sessions are owner-only and cleaned up on completion/discard. */
+
+type uploadSessionFile struct {
+	Rel  string `json:"rel"`
+	Size int64  `json:"size"`
+	Done bool   `json:"done"`
+}
+
+type uploadSession struct {
+	ID        string                        `json:"id"`
+	Owner     string                        `json:"owner"`
+	Dest      string                        `json:"dest"`
+	CreatedAt string                        `json:"createdAt"`
+	Files     map[string]*uploadSessionFile `json:"files"`
+}
+
+func (a *App) uploadSessionPath(id string) string {
+	return filepath.Join(a.cfg.DataDir, "upload-sessions", id+".json")
+}
+
+func (a *App) loadUploadSession(id string) *uploadSession {
+	if id == "" || strings.ContainsAny(id, "/\\") {
+		return nil
+	}
+	var sess uploadSession
+	if err := readJSON(a.uploadSessionPath(id), &sess); err != nil {
+		return nil
+	}
+	return &sess
+}
+
+func (a *App) saveUploadSession(sess *uploadSession) error {
+	return writeJSONAtomic(a.uploadSessionPath(sess.ID), sess)
+}
+
+func (a *App) handleCreateUploadSession(w http.ResponseWriter, r *http.Request) {
+	user, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, user, roles, "files.upload") {
+		return
+	}
+	var body struct {
+		Dest  string `json:"dest"`
+		Items []struct {
+			Rel  string `json:"rel"`
+			Size int64  `json:"size"`
+		} `json:"items"`
+	}
+	if err := decodeJSONBody(r, &body, 1<<20); err != nil {
+		badJSON(w, err)
+		return
+	}
+	if _, _, err := a.resolveLogical(user, roles, body.Dest, true); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if len(body.Items) == 0 {
+		writeJSON(w, 400, map[string]any{"error": "No files in this upload session.", "code": "BAD_REQUEST"})
+		return
+	}
+	sess := &uploadSession{ID: newID(), Owner: user.Username, Dest: body.Dest, CreatedAt: nowStr(), Files: map[string]*uploadSessionFile{}}
+	for _, it := range body.Items {
+		rel := strings.TrimPrefix(strings.ReplaceAll(it.Rel, "\\", "/"), "/")
+		if rel == "" || rel == "." {
+			continue
+		}
+		sess.Files[rel] = &uploadSessionFile{Rel: rel, Size: it.Size}
+	}
+	if err := a.saveUploadSession(sess); err != nil {
+		writeErr(w, err)
+		return
+	}
+	a.audit(user.Username, "UPLOAD_SESSION_CREATED", body.Dest, fmt.Sprintf("session=%s files=%d", sess.ID, len(sess.Files)))
+	writeJSON(w, 201, map[string]any{"ok": true, "session": sess})
+}
+
+func (a *App) handleGetUploadSession(w http.ResponseWriter, r *http.Request) {
+	user := mustUser(r)
+	sess := a.loadUploadSession(r.PathValue("id"))
+	if sess == nil || (sess.Owner != user.Username && !user.hasPerm(mustRoles(r), "users.manage")) {
+		notFound(w)
+		return
+	}
+	done := 0
+	for _, f := range sess.Files {
+		if f.Done {
+			done++
+		}
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "session": sess, "done": done, "total": len(sess.Files)})
+}
+
+func (a *App) handleCompleteUploadSessionFile(w http.ResponseWriter, r *http.Request) {
+	user, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, user, roles, "files.upload") {
+		return
+	}
+	sess := a.loadUploadSession(r.PathValue("id"))
+	if sess == nil || sess.Owner != user.Username {
+		notFound(w)
+		return
+	}
+	var body struct {
+		Rel string `json:"rel"`
+	}
+	if err := decodeJSONBody(r, &body, 16<<10); err != nil {
+		badJSON(w, err)
+		return
+	}
+	f, ok := sess.Files[body.Rel]
+	if !ok {
+		writeJSON(w, 404, map[string]any{"error": "File not in this session.", "code": "NOT_FOUND"})
+		return
+	}
+	f.Done = true
+	if err := a.saveUploadSession(sess); err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+func (a *App) handleDeleteUploadSession(w http.ResponseWriter, r *http.Request) {
+	user := mustUser(r)
+	sess := a.loadUploadSession(r.PathValue("id"))
+	if sess == nil || sess.Owner != user.Username {
+		notFound(w)
+		return
+	}
+	_ = os.Remove(a.uploadSessionPath(sess.ID))
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+func (a *App) handleDownloadZip(w http.ResponseWriter, r *http.Request) {
+	user, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, user, roles, "files.download") {
+		return
+	}
+	var body struct {
+		Paths []string `json:"paths"`
+	}
+	if err := decodeJSONBody(r, &body, 64<<10); err != nil {
+		badJSON(w, err)
+		return
+	}
+	if len(body.Paths) == 0 || len(body.Paths) > 500 {
+		writeJSON(w, 400, map[string]any{"error": "Select between 1 and 500 items.", "code": "BAD_REQUEST"})
+		return
+	}
+	type src struct {
+		abs, canon string
+		dir        bool
+	}
+	srcs := []src{}
+	for _, pth := range body.Paths {
+		abs, canon, err := a.resolveLogical(user, roles, pth, false)
+		if err != nil {
+			continue
+		}
+		info, err := os.Stat(abs)
+		if err != nil {
+			continue
+		}
+		srcs = append(srcs, src{abs, canon, info.IsDir()})
+	}
+	if len(srcs) == 0 {
+		writeJSON(w, 404, map[string]any{"error": "None of the selected items are downloadable.", "code": "NOT_FOUND"})
+		return
+	}
+	name := "download.zip"
+	if len(srcs) == 1 && srcs[0].dir {
+		name = path.Base(srcs[0].canon) + ".zip"
+	}
+	name = strings.ReplaceAll(name, `"`, "")
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	w.Header().Set("Cache-Control", "private, no-store")
+	zw := zip.NewWriter(w)
+	used := map[string]int{}
+	arcName := func(n string) string {
+		used[n]++
+		if used[n] == 1 {
+			return n
+		}
+		ext := path.Ext(n)
+		stem := strings.TrimSuffix(n, ext)
+		return fmt.Sprintf("%s (%d)%s", stem, used[n], ext)
+	}
+	count, skipped := 0, 0
+	addFile := func(abs, arc string) {
+		info, err := os.Stat(abs)
+		if err != nil || info.IsDir() {
+			skipped++
+			return
+		}
+		f, err := os.Open(abs)
+		if err != nil {
+			skipped++
+			return
+		}
+		defer f.Close()
+		hdr, err := zip.FileInfoHeader(info)
+		if err != nil {
+			skipped++
+			return
+		}
+		hdr.Name = arcName(arc)
+		hdr.Method = zip.Deflate
+		out, err := zw.CreateHeader(hdr)
+		if err != nil {
+			skipped++
+			return
+		}
+		if _, err := io.Copy(out, f); err != nil {
+			skipped++
+			return
+		}
+		count++
+	}
+	for _, s1 := range srcs {
+		if !s1.dir {
+			addFile(s1.abs, path.Base(s1.canon))
+			continue
+		}
+		_ = filepath.WalkDir(s1.abs, func(pth string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			name := d.Name()
+			if strings.HasPrefix(name, ".") {
+				if d.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if d.IsDir() {
+				return nil
+			}
+			rel, rerr := filepath.Rel(s1.abs, pth)
+			if rerr != nil {
+				skipped++
+				return nil
+			}
+			addFile(pth, path.Join(s1.canon, filepath.ToSlash(rel)))
+			return nil
+		})
+	}
+	_ = zw.Close()
+	a.audit(user.Username, "FILES_ZIPPED", fmt.Sprintf("%d item(s)", len(srcs)), fmt.Sprintf("files=%d skipped=%d", count, skipped))
 }
 
 func (a *App) handlePin(w http.ResponseWriter, r *http.Request) {
