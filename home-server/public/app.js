@@ -1185,7 +1185,8 @@
     });
   }
 
-  function uploadOne(file, idx, total, destPath, onProgress, label) {
+  var activeUploadXhrs = new Set();
+  function uploadOne(file, idx, total, destPath, onProgress, label, silent) {
     var nativePlugin = nativeApiPlugin();
     if (nativePlugin && typeof nativePlugin.beginUpload === 'function') {
       return uploadOneNative(nativePlugin, file, idx, total, destPath, onProgress);
@@ -1197,10 +1198,12 @@
       fd.append('path', destPath);
       fd.append('file', file);
       var xhr = new XMLHttpRequest();
+      activeUploadXhrs.add(xhr);
       xhr.open('POST', apiUrl('/api/files/upload'));
       xhr.withCredentials = true;
       xhr.setRequestHeader('X-Home-App', '1');
       xhr.upload.onprogress = function (e) {
+        if (silent) { if (onProgress) onProgress(e.lengthComputable ? Math.round((e.loaded / Math.max(1, e.total)) * 100) : null, e.loaded); return; }
         var pct = e.lengthComputable ? Math.round((e.loaded / Math.max(1, e.total)) * 100) : null;
         var bucket = pct === null ? -2 : Math.floor(pct / 5); // throttle status/AT updates
         if (bucket === lastBucket) return;
@@ -1213,7 +1216,7 @@
         status.querySelector('.up-fill').style.width = (pct === null ? 0 : pct) + '%';
         if (onProgress) onProgress(pct);
       };
-      xhr.onload = function () {
+      xhr.onload = function () { activeUploadXhrs.delete(xhr);
         var data = {};
         try { data = JSON.parse(xhr.responseText || '{}'); } catch (err) { /* ignore */ }
         if (xhr.status === 401) { loginRedirect(); reject(new Error('Signed out.')); return; }
@@ -1226,28 +1229,102 @@
         else reject(new Error(data.error || ('Upload failed (' + xhr.status + ')')));
       };
       xhr.onerror = function () { reject(new Error('Upload failed — connection error.')); };
+
+        activeUploadXhrs.delete(xhr);
+        if (xhr._pauseAbort) { var pe = new Error('Paused'); pe.code = 'PAUSED'; reject(pe); return; }
+      xhr.onabort = function () { activeUploadXhrs.delete(xhr); var ae = new Error(xhr._pauseAbort ? 'Paused' : 'Upload cancelled.'); ae.code = xhr._pauseAbort ? 'PAUSED' : 'ABORTED'; reject(ae); };
       xhr.send(fd);
     });
   }
 
-  function uploadFilesTo(destPath, files, after) {
-    var status = $('uploadStatus');
-    var ok = 0, failed = 0, firstError = '';
-    var chain = Promise.resolve();
-    files.forEach(function (f, idx) {
-      chain = chain.then(function () {
-        return uploadOne(f, idx, files.length, destPath).then(function () { ok++; }, function (e) {
-          failed++;
-          if (!firstError) firstError = e.message;
+    /* -------- upload engine: bounded-parallel queue, pause/resume, lot ETA -------- */
+  var uploadControl = { paused: false, stopped: false, running: false };
+  function sleepMs(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function pauseUploads() {
+    uploadControl.paused = true;
+    activeUploadXhrs.forEach(function (x) { x._pauseAbort = true; try { x.abort(); } catch (e) {} });
+    updateUploadPanel();
+  }
+  function runUploadJobs(jobs, opts) {
+    opts = opts || {};
+    var concurrency = 3;
+    var totalBytes = jobs.reduce(function (sum, j) { return sum + j.file.size; }, 0);
+    var doneBytes = 0, doneCount = 0, failed = 0, firstErr = '';
+    var inFlight = {};
+    var lastBytes = 0, lastT = Date.now(), rate = 0;
+    var queue = jobs.slice();
+    uploadControl = { paused: false, stopped: false, running: true };
+    state.transferActive = true;
+    function lotLine() {
+      var inflightBytes = 0;
+      Object.keys(inFlight).forEach(function (k) { inflightBytes += inFlight[k] || 0; });
+      var cur = doneBytes + inflightBytes;
+      var now = Date.now();
+      if (now - lastT >= 500) {
+        var r = (cur - lastBytes) / ((now - lastT) / 1000);
+        if (r > 0) rate = rate ? (rate * 0.6 + r * 0.4) : r;
+        lastBytes = cur; lastT = now;
+      }
+      var remain = Math.max(0, totalBytes - cur);
+      var eta = rate > 0 ? fmtDuration(remain / rate) : '';
+      var el = $('uploadLotLine');
+      if (el) el.textContent = 'Lot: ' + doneCount + '/' + jobs.length + ' files \u00b7 ' + fmtSize(cur) + ' / ' + fmtSize(totalBytes) + (rate ? ' \u00b7 ' + fmtRate(rate) : '') + (eta ? ' \u00b7 lot ' + eta + ' left' : '');
+      return cur;
+    }
+    function waitWhilePaused() {
+      return (function loop() {
+        if (uploadControl.stopped || !uploadControl.paused) return Promise.resolve();
+        return sleepMs(200).then(loop);
+      })();
+    }
+    function worker() {
+      if (uploadControl.stopped || !queue.length) return Promise.resolve();
+      var job = queue.shift();
+      var myIdx = jobs.indexOf(job);
+      return waitWhilePaused().then(function () {
+        if (uploadControl.stopped) return;
+        return uploadOne(job.file, myIdx, jobs.length, job.dest, function (pct, loaded) {
+          inFlight[myIdx] = loaded || 0; lotLine();
+        }, job.label, true).then(function () {
+          delete inFlight[myIdx];
+          doneCount++; doneBytes += job.file.size;
+          if (opts.onFileDone) opts.onFileDone(job);
+          lotLine();
+        }, function (e) {
+          delete inFlight[myIdx];
+          if ((e && e.code === 'PAUSED') || uploadControl.paused) { queue.unshift(job); return waitWhilePaused().then(worker); }
+          failed++; if (!firstErr) firstErr = e.message;
+          lotLine();
         });
-      });
+      }).then(function () { return waitWhilePaused().then(worker); });
+    }
+    var workers = [];
+    for (var w = 0; w < concurrency; w++) workers.push(worker());
+    updateUploadPanel();
+    return Promise.all(workers).then(function () {
+      uploadControl.running = false;
+      state.transferActive = false;
+      updateUploadPanel();
+      if (opts.onDone) opts.onDone(doneCount, failed, firstErr);
+      return { ok: doneCount, failed: failed, firstErr: firstErr };
     });
-    return chain.then(function () {
-      status.innerHTML = '';
-      if (failed && ok) toast(ok + ' uploaded, ' + failed + ' failed: ' + firstError, true);
-      else if (failed) toast('Upload failed: ' + firstError, true);
-      else toast(files.length > 1 ? ('\u2713 ' + ok + ' files uploaded successfully') : '\u2713 File uploaded successfully');
-      if (after) after();
+  }
+  function stopUploadQueue() {
+    uploadControl.stopped = true;
+    uploadControl.paused = false;
+    activeUploadXhrs.forEach(function (x) { x._pauseAbort = true; try { x.abort(); } catch (e) {} });
+  }
+
+  function uploadFilesTo(destPath, files, after) {
+    var jobs = files.map(function (f) { return { file: f, dest: destPath, label: f.name }; });
+    return runUploadJobs(jobs, {
+      onDone: function (ok, failed, firstErr) {
+        var status = $('uploadStatus'); if (status) status.innerHTML = '';
+        if (failed && ok) toast(ok + ' uploaded, ' + failed + ' failed: ' + firstErr, true);
+        else if (failed) toast('Upload failed: ' + firstErr, true);
+        else toast(files.length > 1 ? ('\u2713 ' + ok + ' files uploaded successfully') : '\u2713 File uploaded successfully');
+        if (after) after();
+      }
     });
   }
 
@@ -1276,37 +1353,25 @@
     if (sess && sess.id) api('/api/files/upload-session/' + encodeURIComponent(sess.id), { method: 'DELETE' }).catch(function () {});
     refreshResumeBar();
   }
-  function refreshResumeBar() {
-    var bar = $('uploadResumeBar');
-    if (!bar) return;
+  function refreshResumeBar() { updateUploadPanel(); }
+  function updateUploadPanel() {
+    var panel = $('uploadPanel');
+    if (!panel) return;
     var sess = pendingSession();
-    if (!sess || !sess.id || !has('files.upload')) { bar.hidden = true; return; }
-    var doneN = (sess.done || []).length;
-    $('uploadResumeText').textContent = 'Upload interrupted: ' + doneN + ' of ' + sess.items.length + ' file(s) done' + (sess.dest ? ' into ' + sess.dest : '') + '.';
-    bar.hidden = false;
+    var running = uploadControl.running;
+    var show = running || (sess && sess.id && has('files.upload'));
+    panel.hidden = !show;
+    if (!show) return;
+    var txt = $('uploadResumeText');
+    if (txt) {
+      if (running) txt.textContent = uploadControl.paused ? 'Paused.' : 'Uploading\u2026';
+      else if (sess) txt.textContent = 'Upload interrupted: ' + (sess.done || []).length + ' of ' + sess.items.length + ' file(s) done' + (sess.dest ? ' into ' + sess.dest : '') + '.';
+    }
+    var pb = $('uploadPauseBtn'), rb = $('uploadResumeBtn');
+    if (pb) pb.disabled = !running || uploadControl.paused;
+    if (rb) rb.disabled = !(uploadControl.paused || (!running && sess));
   }
-  function uploadSummary(destPath, items) {
-    var folders = {};
-    var bytes = 0;
-    var top = {};
-    items.forEach(function (it) {
-      bytes += it.file.size;
-      var seg = it.rel.split('/');
-      if (seg.length > 1) {
-        for (var i = 1; i < seg.length; i++) folders[seg.slice(0, i).join('/')] = true;
-        top[seg[0]] = (top[seg[0]] || 0) + 1;
-      }
-    });
-    var topParts = Object.keys(top).sort(function (a, b) { return top[b] - top[a]; }).slice(0, 5)
-      .map(function (k) { return k + ': ' + top[k]; });
-    var mb = bytes >= 1024 * 1024 ? Math.round(bytes / (1024 * 1024)) + ' MB' : Math.round(bytes / 1024) + ' KB';
-    return {
-      text: items.length + ' files \u00b7 ' + Object.keys(folders).length + ' folders \u00b7 ' + mb + ' \u2192 ' + destPath,
-      summary: items.length + ' files, ' + Object.keys(folders).length + ' folders, ' + mb + (topParts.length ? ' [' + topParts.join(', ') + ']' : ''),
-      bytes: bytes
-    };
-  }
-  function createUploadSession(destPath, items) {
+function createUploadSession(destPath, items) {
     var sum = uploadSummary(destPath, items);
     toast('Upload queued: ' + sum.text + ' (progress is logged \u2014 refresh-safe)', false);
     return apiJSON('/api/files/upload-session', 'POST', {
@@ -1329,21 +1394,44 @@
   }
   function checkPendingUploadSession() {
     var sess = pendingSession();
-    if (!sess || !sess.id) return;
     refreshResumeBar();
-    // Reconcile with the server (it is the source of truth after a refresh).
-    api('/api/files/upload-session/' + encodeURIComponent(sess.id)).then(function (r) {
-      if (r && r.session) {
-        var done = [];
-        Object.keys(r.session.files || {}).forEach(function (rel) { if (r.session.files[rel].done) done.push(rel); });
-        sess.done = done;
-        savePendingSession(sess);
-        if (done.length >= sess.items.length) { clearPendingSession(sess); return; }
-        refreshResumeBar();
+    api('/api/files/upload-sessions').then(function (r) {
+      var list = (r && r.sessions) || [];
+      var active = null;
+      list.forEach(function (x) { if (x.done < x.total) active = x; });
+      if (!active) return;
+      if (!sess || sess.id !== active.id) {
+        // Adopt the newest server-side session (e.g. after refresh with
+        // multiple sessions started from this browser).
+        api('/api/files/upload-session/' + encodeURIComponent(active.id)).then(function (r2) {
+          if (!r2 || !r2.session) return;
+          var done = [];
+          var items = [];
+          Object.keys(r2.session.files || {}).sort().forEach(function (rel) {
+            var f = r2.session.files[rel];
+            items.push({ rel: rel, size: f.size });
+            if (f.done) done.push(rel);
+          });
+          sess = { id: r2.session.id, dest: r2.session.dest, items: items, done: done };
+          savePendingSession(sess);
+          refreshResumeBar();
+        }).catch(function () {});
+        return;
       }
+      // Reconcile local done-list with server truth.
+      api('/api/files/upload-session/' + encodeURIComponent(sess.id)).then(function (r2) {
+        if (r2 && r2.session) {
+          var done = [];
+          Object.keys(r2.session.files || {}).forEach(function (rel) { if (r2.session.files[rel].done) done.push(rel); });
+          sess.done = done;
+          savePendingSession(sess);
+          if (done.length >= sess.items.length) { clearPendingSession(sess); return; }
+          refreshResumeBar();
+        }
+      }).catch(function () {});
     }).catch(function () {});
   }
-  function resumeUploadSession() {
+function resumeUploadSession() {
     var sess = pendingSession();
     if (!sess) return;
     var doneSet = {};
@@ -1382,14 +1470,16 @@
     input.click();
   }
   document.addEventListener('click', function (e) {
-    if (e.target && e.target.id === 'uploadResumeBtn') resumeUploadSession();
+    if (e.target && e.target.id === 'uploadPauseBtn') pauseUploads();
+    if (e.target && e.target.id === 'uploadResumeBtn') {
+      if (uploadControl.running && uploadControl.paused) { uploadControl.paused = false; updateUploadPanel(); }
+      else resumeUploadSession();
+    }
     if (e.target && e.target.id === 'uploadResumeDiscard') { clearPendingSession(pendingSession()); toast('Upload session discarded'); }
   });
 
   function uploadFolderFiles(destPath, items, after, existingSess) {
     var sess = existingSess || null;
-    var sessReady = sess ? Promise.resolve(sess) : createUploadSession(destPath, items).then(function (r) { sess = r; });
-    // items: [{file, rel}] rel uses '/' separators (webkitRelativePath or drop entry path)
     var dirs = {};
     items.forEach(function (it) {
       var idx = it.rel.lastIndexOf('/');
@@ -1399,34 +1489,31 @@
       }
     });
     var dirList = Object.keys(dirs).sort(function (a, b) { return a.length - b.length; });
-    var chain = sessReady;
-    var firstErr = '';
+    var jobs = items.map(function (it) {
+      var relDir = it.rel.slice(0, it.rel.lastIndexOf('/'));
+      var dest = relDir && relDir !== it.rel ? joinDest(destPath, relDir) : destPath;
+      return { file: it.file, dest: dest, label: it.rel, rel: it.rel };
+    });
+    var chain = sess ? Promise.resolve(sess) : createUploadSession(destPath, items).then(function (r) { sess = r; });
     dirList.forEach(function (d) {
       chain = chain.then(function () {
         return apiJSON('/api/files/folder', 'POST', { path: joinDest(destPath, d) })
-          .catch(function (e) {
-            if (e && e.code !== 'EXISTS' && String(e.message || '').indexOf('already exists') < 0 && !firstErr) firstErr = e.message;
-          });
-      });
-    });
-    var ok = 0, failed = 0;
-    items.forEach(function (it, idx) {
-      chain = chain.then(function () {
-        var relDir = it.rel.slice(0, it.rel.lastIndexOf('/'));
-        var dest = relDir && relDir !== it.rel ? joinDest(destPath, relDir) : destPath;
-        return uploadOne(it.file, idx, items.length, dest, null, it.rel).then(
-          function () { ok++; markSessionDone(sess, it.rel); },
-          function (e) { failed++; if (!firstErr) firstErr = e.message; });
+          .catch(function () { /* exists / raced - uploads will surface real errors */ });
       });
     });
     return chain.then(function () {
-      var status = $('uploadStatus'); if (status) status.innerHTML = '';
-      if (failed) toast('Folder upload: ' + ok + ' ok, ' + failed + ' failed' + (firstErr ? ': ' + firstErr : ''), true);
-      else toast('Folder uploaded: ' + ok + ' file(s)');
-      if (sess && ok + (sess.done ? sess.done.length - ok : 0) >= 0 && sess.done && sess.done.length >= sess.items.length) clearPendingSession(sess);
-      if (after) after();
+      return runUploadJobs(jobs, {
+        onFileDone: function (job) { markSessionDone(sess, job.rel); },
+        onDone: function (ok, failed, firstErr) {
+          if (sess && sess.done && sess.done.length >= sess.items.length) clearPendingSession(sess);
+          if (failed) toast('Folder upload: ' + ok + ' ok, ' + failed + ' failed' + (firstErr ? ': ' + firstErr : ''), true);
+          else toast('Folder uploaded: ' + ok + ' file(s)');
+          if (after) after();
+        }
+      });
     });
   }
+
   function pickFolder(dest) {
     var input = document.createElement('input');
     input.type = 'file';
