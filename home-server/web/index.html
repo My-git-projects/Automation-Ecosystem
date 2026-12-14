@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Server</title>
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('home-theme'); } catch (e) {}
+  if (t !== 'day' && t !== 'night') {
+    t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'night' : 'day';
+  }
+  document.documentElement.setAttribute('data-theme', t);
+  window.__homeTheme = t;
+  window.__homeUiVersion = '__HOME_UI_VERSION__';
+  document.write('<link id="themeStylesheet" rel="stylesheet" href="/styles-' + t + '.css?v=' + window.__homeUiVersion + '">');
+})();
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F7CFF' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10.5 12 3l9 7.5'/%3E%3Cpath d='M5.5 9v11h13V9'/%3E%3Crect x='8.6' y='12.2' width='6.8' height='2.1' rx='1'/%3E%3Crect x='8.6' y='15.7' width='6.8' height='2.1' rx='1'/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

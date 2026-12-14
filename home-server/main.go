@@ -16,7 +16,10 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"mime"
@@ -32,6 +35,53 @@ import (
 
 //go:embed public
 var publicFS embed.FS
+
+// UI version: hash of all embedded public assets (React bundle included)
+// plus the UI-driving data stores. Served HTML embeds the combined hash;
+// clients poll /api/ui-version and hard-reload on change (no manual bumps).
+const uiVersionPlaceholder = "__HOME_UI_VERSION__"
+
+var assetVersion = computeAssetVersion()
+
+func computeAssetVersion() string {
+	h := sha256.New()
+	_ = fs.WalkDir(publicFS, "public", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		b, rerr := fs.ReadFile(publicFS, p)
+		if rerr != nil {
+			return nil
+		}
+		h.Write([]byte(p))
+		h.Write(b)
+		return nil
+	})
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
+
+func (a *App) uiVersionNow() string {
+	h := sha256.New()
+	h.Write([]byte(assetVersion))
+	if links, err := a.loadLinks(); err == nil {
+		if b, err := json.Marshal(links); err == nil {
+			h.Write(b)
+		}
+	}
+	if s, err := a.loadWifiSettings(); err == nil {
+		b, _ := json.Marshal(struct {
+			SSID     string
+			Security string
+		}{s.SSID, s.Security})
+		h.Write(b)
+	}
+	if roles, err := a.loadRoles(); err == nil {
+		if b, err := json.Marshal(roles); err == nil {
+			h.Write(b)
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
 
 type Config struct {
 	Addr            string
@@ -174,6 +224,9 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true, "app": "home-server", "version": "0.1.0"})
 	})
+	mux.HandleFunc("GET /api/ui-version", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]any{"version": a.uiVersionNow()})
+	})
 	mux.HandleFunc("POST /api/auth/login", a.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", a.handleLogout)
 	mux.HandleFunc("GET /api/auth/me", a.handleMe)
@@ -294,7 +347,7 @@ var mustChangeAllowedPaths = map[string]bool{
 	// /app.js MUST stay allowed: without it the SPA never loads and a
 	// temp-password user can never reach the change-password screen.
 	"/": true, "/index.html": true, "/app.js": true, "/api/auth/me": true,
-	"/api/auth/logout": true, "/api/auth/change-password": true,
+	"/api/auth/logout": true, "/api/auth/change-password": true, "/api/ui-version": true,
 }
 
 func sanitizeNext(raw string) string {
@@ -342,7 +395,7 @@ func isBrowserHTML(r *http.Request) bool {
 func (a *App) gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
-		if publicStaticPaths[path] || path == "/api/health" || path == "/api/auth/login" {
+		if publicStaticPaths[path] || strings.HasPrefix(path, "/assets/") || path == "/api/health" || path == "/api/auth/login" {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -363,7 +416,7 @@ func (a *App) gate(next http.Handler) http.Handler {
 		ctx := context.WithValue(r.Context(), userCtx, user)
 		ctx = context.WithValue(ctx, rolesCtx, roles)
 		r = r.WithContext(ctx)
-		if user.MustChangePassword && !mustChangeAllowedPaths[path] && !publicStaticPaths[path] {
+		if user.MustChangePassword && !mustChangeAllowedPaths[path] && !publicStaticPaths[path] && !strings.HasPrefix(path, "/assets/") {
 			writeJSON(w, 403, map[string]any{"error": "You must change your password first.", "code": "PASSWORD_CHANGE_REQUIRED"})
 			return
 		}
@@ -398,8 +451,12 @@ func (a *App) handleStatic(w http.ResponseWriter, r *http.Request) {
 	case "/styles.css": // legacy alias → day (neo-brutalist) theme
 		name = "styles-day.css"
 	default:
-		http.NotFound(w, r)
-		return
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			name = strings.TrimPrefix(r.URL.Path, "/")
+		} else {
+			http.NotFound(w, r)
+			return
+		}
 	}
 	b, err := fs.ReadFile(publicFS, "public/"+name)
 	if err != nil {
@@ -411,10 +468,16 @@ func (a *App) handleStatic(w http.ResponseWriter, r *http.Request) {
 		ctype = "application/octet-stream"
 	}
 	w.Header().Set("Content-Type", ctype)
-	if strings.HasSuffix(name, ".css") || strings.HasSuffix(name, ".js") {
+	version := a.uiVersionNow()
+	w.Header().Set("X-Home-UI-Version", version)
+	if strings.HasPrefix(name, "assets/") {
+		// Content-hashed Vite bundle files: immutable forever.
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else if strings.HasSuffix(name, ".css") || strings.HasSuffix(name, ".js") {
 		w.Header().Set("Cache-Control", "private, max-age=3600")
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
+		b = []byte(strings.ReplaceAll(string(b), uiVersionPlaceholder, version))
 	}
 	_, _ = w.Write(b)
 }

@@ -66,10 +66,11 @@ function Invoke-Smoke {
         $roles = (curl.exe -k -s -f -m 10 -b $jar "$base/api/admin/roles") | ConvertFrom-Json
         Write-Host "roles OK ($($roles.roleNames -join ', '))"
         $index = (curl.exe -k -s -f -m 10 -b $jar "$base/") -join "`n"
-        if ($index -notmatch 'fileGrid') { throw 'index missing fileGrid (not the home-server SPA?)' }
-        if ($index -notmatch 'sysCard') { Write-Host 'note: sysCard absent on this branch (p5f feature) - not a failure' }
-        $js = (curl.exe -k -s -f -m 10 -b $jar "$base/app.js") -join "`n"
-        if ($js -notmatch 'loadPortal') { throw 'app.js missing loadPortal (stale binary?)' }
+        if ($index -notmatch 'id="root"') { throw 'index missing React root (not the home-server SPA?)' }
+        if ($index -notmatch '/assets/index-[^"]+\.js') { throw 'index missing React bundle reference (stale build?)' }
+        $bundlePath = [regex]::Match($index, '/assets/index-[^"]+\.js').Value
+        $js = (curl.exe -k -s -f -m 10 -b $jar "$base$bundlePath") -join "`n"
+        if ($js -notmatch 'loadPortal' -and $js -notmatch 'Home Server') { throw 'bundle missing app markers (stale binary?)' }
         Write-Host 'assets OK (index + app.js current, curl)'
         Write-Host 'SMOKE PASS'
         return
@@ -92,10 +93,11 @@ function Invoke-Smoke {
     Write-Host "roles OK ($($roles.roleNames -join ', '))"
 
     $index = Invoke-WebRequest "$base/" -WebSession $sess -UseBasicParsing -TimeoutSec 10
-    if ($index.Content -notmatch 'fileGrid') { throw 'index missing fileGrid (not the home-server SPA?)' }
-    if ($index.Content -notmatch 'sysCard') { Write-Host 'note: sysCard absent on this branch (p5f feature) - not a failure' }
-    $js = Invoke-WebRequest "$base/app.js" -WebSession $sess -UseBasicParsing -TimeoutSec 10
-    if ($js.Content -notmatch 'loadPortal') { throw 'app.js missing loadPortal (stale binary?)' }
+    if ($index.Content -notmatch 'id="root"') { throw 'index missing React root (not the home-server SPA?)' }
+    if ($index.Content -notmatch '/assets/index-[^"]+\.js') { throw 'index missing React bundle reference (stale build?)' }
+    $bundlePath = [regex]::Match($index.Content, '/assets/index-[^"]+\.js').Value
+    $js = Invoke-WebRequest "$base$bundlePath" -WebSession $sess -UseBasicParsing -TimeoutSec 10
+    if ($js.Content -notmatch 'loadPortal' -and $js.Content -notmatch 'Home Server') { throw 'bundle missing app markers (stale binary?)' }
     Write-Host 'assets OK (index + app.js current)'
     Write-Host 'SMOKE PASS'
 }
@@ -130,6 +132,14 @@ if ($NoBuild -and (Test-Path $exe)) {
 } else {
 Push-Location $root
 try {
+    Write-Host '== react build (web -> public/) =='
+    Push-Location web
+    try {
+        if (-not (Test-Path node_modules)) { npm install }
+        if ($LASTEXITCODE -ne 0) { throw 'npm install failed' }
+        npm run build
+        if ($LASTEXITCODE -ne 0) { throw 'react build failed' }
+    } finally { Pop-Location }
     Write-Host '== go vet + test =='
     & $go vet ./...
     & $go test ./...
