@@ -1329,9 +1329,33 @@
     $('uploadResumeText').textContent = 'Upload interrupted: ' + doneN + ' of ' + sess.items.length + ' file(s) done' + (sess.dest ? ' into ' + sess.dest : '') + '.';
     bar.hidden = false;
   }
+  function uploadSummary(destPath, items) {
+    var folders = {};
+    var bytes = 0;
+    var top = {};
+    items.forEach(function (it) {
+      bytes += it.file.size;
+      var seg = it.rel.split('/');
+      if (seg.length > 1) {
+        for (var i = 1; i < seg.length; i++) folders[seg.slice(0, i).join('/')] = true;
+        top[seg[0]] = (top[seg[0]] || 0) + 1;
+      }
+    });
+    var topParts = Object.keys(top).sort(function (a, b) { return top[b] - top[a]; }).slice(0, 5)
+      .map(function (k) { return k + ': ' + top[k]; });
+    var mb = bytes >= 1024 * 1024 ? Math.round(bytes / (1024 * 1024)) + ' MB' : Math.round(bytes / 1024) + ' KB';
+    return {
+      text: items.length + ' files \u00b7 ' + Object.keys(folders).length + ' folders \u00b7 ' + mb + ' \u2192 ' + destPath,
+      summary: items.length + ' files, ' + Object.keys(folders).length + ' folders, ' + mb + (topParts.length ? ' [' + topParts.join(', ') + ']' : ''),
+      bytes: bytes
+    };
+  }
   function createUploadSession(destPath, items) {
+    var sum = uploadSummary(destPath, items);
+    toast('Upload queued: ' + sum.text + ' (progress is logged \u2014 refresh-safe)', false);
     return apiJSON('/api/files/upload-session', 'POST', {
       dest: destPath,
+      summary: sum.summary,
       items: items.map(function (it) { return { rel: it.rel, size: it.file.size }; })
     }).then(function (r) {
       var sess = { id: r.session.id, dest: destPath, items: items.map(function (it) { return { rel: it.rel, size: it.file.size }; }), done: [] };
