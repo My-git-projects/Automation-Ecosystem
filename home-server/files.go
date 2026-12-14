@@ -1448,11 +1448,13 @@ type uploadSessionFile struct {
 }
 
 type uploadSession struct {
-	ID        string                        `json:"id"`
-	Owner     string                        `json:"owner"`
-	Dest      string                        `json:"dest"`
-	CreatedAt string                        `json:"createdAt"`
-	Files     map[string]*uploadSessionFile `json:"files"`
+	ID         string                        `json:"id"`
+	Owner      string                        `json:"owner"`
+	Dest       string                        `json:"dest"`
+	CreatedAt  string                        `json:"createdAt"`
+	Files      map[string]*uploadSessionFile `json:"files"`
+	Summary    string                        `json:"summary,omitempty"`
+	TotalBytes int64                         `json:"totalBytes,omitempty"`
 }
 
 func (a *App) uploadSessionPath(id string) string {
@@ -1474,14 +1476,46 @@ func (a *App) saveUploadSession(sess *uploadSession) error {
 	return writeJSONAtomic(a.uploadSessionPath(sess.ID), sess)
 }
 
+// handleListUploadSessions lists the caller's own upload sessions with
+// progress - the durable "what is missing" log for interrupted uploads.
+func (a *App) handleListUploadSessions(w http.ResponseWriter, r *http.Request) {
+	user := mustUser(r)
+	items, err := os.ReadDir(filepath.Join(a.cfg.DataDir, "upload-sessions"))
+	out := []map[string]any{}
+	if err == nil {
+		for _, it := range items {
+			if it.IsDir() || !strings.HasSuffix(it.Name(), ".json") {
+				continue
+			}
+			sess := a.loadUploadSession(strings.TrimSuffix(it.Name(), ".json"))
+			if sess == nil || sess.Owner != user.Username {
+				continue
+			}
+			done := 0
+			missing := []string{}
+			for rel, f := range sess.Files {
+				if f.Done {
+					done++
+				} else {
+					missing = append(missing, rel)
+				}
+			}
+			sort.Strings(missing)
+			out = append(out, map[string]any{"id": sess.ID, "dest": sess.Dest, "createdAt": sess.CreatedAt, "summary": sess.Summary, "totalBytes": sess.TotalBytes, "done": done, "total": len(sess.Files), "missing": missing})
+		}
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "sessions": out})
+}
+
 func (a *App) handleCreateUploadSession(w http.ResponseWriter, r *http.Request) {
 	user, roles := mustUser(r), mustRoles(r)
 	if !requirePerm(w, user, roles, "files.upload") {
 		return
 	}
 	var body struct {
-		Dest  string `json:"dest"`
-		Items []struct {
+		Dest    string `json:"dest"`
+		Summary string `json:"summary"`
+		Items   []struct {
 			Rel  string `json:"rel"`
 			Size int64  `json:"size"`
 		} `json:"items"`
@@ -1498,19 +1532,24 @@ func (a *App) handleCreateUploadSession(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, 400, map[string]any{"error": "No files in this upload session.", "code": "BAD_REQUEST"})
 		return
 	}
-	sess := &uploadSession{ID: newID(), Owner: user.Username, Dest: body.Dest, CreatedAt: nowStr(), Files: map[string]*uploadSessionFile{}}
+	summary := body.Summary
+	if len(summary) > 500 {
+		summary = summary[:500]
+	}
+	sess := &uploadSession{ID: newID(), Owner: user.Username, Dest: body.Dest, CreatedAt: nowStr(), Summary: summary, Files: map[string]*uploadSessionFile{}}
 	for _, it := range body.Items {
 		rel := strings.TrimPrefix(strings.ReplaceAll(it.Rel, "\\", "/"), "/")
 		if rel == "" || rel == "." {
 			continue
 		}
 		sess.Files[rel] = &uploadSessionFile{Rel: rel, Size: it.Size}
+		sess.TotalBytes += it.Size
 	}
 	if err := a.saveUploadSession(sess); err != nil {
 		writeErr(w, err)
 		return
 	}
-	a.audit(user.Username, "UPLOAD_SESSION_CREATED", body.Dest, fmt.Sprintf("session=%s files=%d", sess.ID, len(sess.Files)))
+	a.audit(user.Username, "UPLOAD_SESSION_CREATED", body.Dest, fmt.Sprintf("session=%s files=%d bytes=%d summary=%s", sess.ID, len(sess.Files), sess.TotalBytes, sess.Summary))
 	writeJSON(w, 201, map[string]any{"ok": true, "session": sess})
 }
 

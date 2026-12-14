@@ -221,6 +221,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/files/trash/restore", a.handleTrashRestore)
 	mux.HandleFunc("DELETE /api/files/trash/{id}", a.handleTrashPurge)
 	mux.HandleFunc("POST /api/files/download-zip", a.handleDownloadZip)
+	mux.HandleFunc("GET /api/files/upload-sessions", a.handleListUploadSessions)
 	mux.HandleFunc("POST /api/files/upload-session", a.handleCreateUploadSession)
 	mux.HandleFunc("GET /api/files/upload-session/{id}", a.handleGetUploadSession)
 	mux.HandleFunc("POST /api/files/upload-session/{id}/complete", a.handleCompleteUploadSessionFile)
