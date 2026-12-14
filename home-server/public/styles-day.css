@@ -642,7 +642,7 @@ label.field > span.pw-row { display: flex; }
 .trash-action-btn { width:100%; min-height:44px; white-space:normal; }
 @media (max-width: 680px) {
   #view-files .toolbar .grow { flex:1 1 100%; min-width:0; }
-  #view-files .toolbar #newFolderBtn, #view-files .toolbar #refreshFilesBtn { flex:1 1 0; min-height:44px; }
+  #view-files .toolbar #newFolderBtn, #view-files .toolbar #uploadFolderBtn, #view-files .toolbar #refreshFilesBtn { flex:1 1 0; min-height:44px; }
   .file-card .card-menu-btn { position:static !important; grid-area:menu; align-self:center; justify-self:end; z-index:4; }
   .file-card .card-menu { z-index:8; }
   #trashList .card { overflow:hidden; }
