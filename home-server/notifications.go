@@ -5,6 +5,7 @@ package main
 // data/notifications.json + data/notification-reads.json (atomic writes).
 
 import (
+	"fmt"
 	"net/http"
 	"os"
 	"sort"
@@ -105,6 +106,70 @@ func (a *App) recipientCount(audience string) int {
 	return count
 }
 
+/* ------------------------------------------------------------ live push (SSE) */
+
+// publishNotifications wakes every SSE subscriber with a non-blocking signal;
+// clients respond by re-fetching /api/notifications, so the payload is empty.
+func (a *App) publishNotifications() {
+	a.notifMu.Lock()
+	defer a.notifMu.Unlock()
+	for ch := range a.notifSubs {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func (a *App) handleNotificationsStream(w http.ResponseWriter, r *http.Request) {
+	user, roles := mustUser(r), mustRoles(r)
+	if !requirePerm(w, user, roles, "notifications.read") {
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeJSON(w, 500, map[string]any{"error": "Streaming unsupported.", "code": "STREAM_UNSUPPORTED"})
+		return
+	}
+	ch := make(chan struct{}, 1)
+	a.notifMu.Lock()
+	if a.notifSubs == nil {
+		a.notifSubs = map[chan struct{}]struct{}{}
+	}
+	a.notifSubs[ch] = struct{}{}
+	a.notifMu.Unlock()
+	defer func() {
+		a.notifMu.Lock()
+		delete(a.notifSubs, ch) // never close: a concurrent publish may still send on it
+		a.notifMu.Unlock()
+	}()
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.WriteHeader(http.StatusOK)
+	fmt.Fprint(w, "event: ready\ndata: ok\n\n")
+	flusher.Flush()
+
+	ticker := time.NewTicker(25 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-ticker.C:
+			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
+				return
+			}
+		case <-ch:
+			if _, err := fmt.Fprint(w, "event: changed\ndata: changed\n\n"); err != nil {
+				return
+			}
+		}
+		flusher.Flush()
+	}
+}
+
 /* ------------------------------------------------------------ user-facing */
 
 func (a *App) handleListNotifications(w http.ResponseWriter, r *http.Request) {
@@ -191,6 +256,7 @@ func (a *App) handleMarkNotificationRead(w http.ResponseWriter, r *http.Request)
 		writeErr(w, err)
 		return
 	}
+	a.publishNotifications()
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
@@ -233,6 +299,7 @@ func (a *App) handleMarkAllNotificationsRead(w http.ResponseWriter, r *http.Requ
 			writeErr(w, err)
 			return
 		}
+		a.publishNotifications()
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
@@ -330,6 +397,7 @@ func (a *App) handleCreateNotification(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	a.publishNotifications()
 	a.appendAudit(user.Username, "NOTIFICATION_CREATED", n.ID, "audience="+audience+" level="+level+" title="+title)
 	n.Recipients = a.recipientCount(audience)
 	writeJSON(w, 201, map[string]any{"ok": true, "notification": n})
@@ -372,6 +440,7 @@ func (a *App) handleDeleteNotification(w http.ResponseWriter, r *http.Request) {
 			_ = a.saveNotifReads(reads)
 		}
 	}
+	a.publishNotifications()
 	a.appendAudit(user.Username, "NOTIFICATION_DELETED", id, "")
 	writeJSON(w, 200, map[string]any{"ok": true})
 }

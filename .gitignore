@@ -35,3 +35,4 @@ shared-state/triage-cache.json
 shared-state/healer/
 shared-state/healer-history.json
 shared-state/chat-history.json
+shared-state/telegram-history.json

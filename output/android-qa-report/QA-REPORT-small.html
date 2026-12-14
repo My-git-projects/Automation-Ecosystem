@@ -74,6 +74,37 @@ code{background:#f0f0f0;padding:1px 4px;border-radius:3px;font-size:12px}
 <li><strong>Cross-platform orchestrator scenario</strong> — Android upload → verify on web (depends on item 2).</li>
 </ol>
 
+<h2>Round 2 (2026-12-13) — pending items closed</h2>
+<table>
+<tr><th style="width:30%">Item</th><th>Result</th></tr>
+<tr><td>Upload picker flow</td><td><strong>PASS</strong> — FAB menu opens (Upload here/Photo/Video/Document/Shared/Personal); Photo launches system picker; test <code>qa.png</code> uploaded into Videos (226 KB, thumbnail). Photos 12/13/15.</td></tr>
+<tr><td>Cross-platform verify</td><td><strong>PASS</strong> — server API <code>GET /api/files?path=videos</code> returns <code>videos/qa.png</code> (231858 bytes).</td></tr>
+<tr><td>Day theme</td><td><strong>PASS</strong> — light theme renders correctly on device. Photo 14.</td></tr>
+<tr><td>Reduced motion</td><td><strong>PASS</strong> — adb settings write blocked on this device (WRITE_SECURE_SETTINGS); verified via CDP media emulation: matches, all animations none/0s, count 0.</td></tr>
+<tr><td>File preview</td><td><strong>PASS</strong> — thumbnail opens preview modal (Download/Close). Photo 17.</td></tr>
+<tr><td>Download bridge</td><td><strong>IMPLEMENTED + PASS</strong> — was silently doing nothing; native DownloadListener in MainActivity (DownloadManager + WebView cookies → Download/HomeServer/). Byte-exact verified: qa.png 231858 bytes; filename parsed from path= param.</td></tr>
+</table>
+<figure><img class="shot" src="img-small/12-fab-menu.jpg"><figcaption>12 — Upload FAB menu expanded — PASS</figcaption></figure>
+<figure><img class="shot" src="img-small/13-photo-picker.jpg"><figcaption>13 — System photo picker launched from WebView — PASS</figcaption></figure>
+<figure><img class="shot" src="img-small/15-upload-result.jpg"><figcaption>15 — Upload complete: qa.png in Videos — PASS</figcaption></figure>
+<figure><img class="shot" src="img-small/14-day-theme.jpg"><figcaption>14 — Day theme on device — PASS</figcaption></figure>
+<figure><img class="shot" src="img-small/17-file-preview.jpg"><figcaption>17 — File preview modal with Download — PASS</figcaption></figure>
+<p>Still pending after Round 2: runtime-configurable server URL, release signing + debuggable=false + stale test-IP domain removal, shell server-unreachable retry UX, FAB Video/Document picker variants (Photo verified; same mechanism).</p>
+
+<h2>Round 3 (2026-12-13) — runtime URL + staging + picker variants</h2>
+<table>
+<tr><th style="width:30%">Item</th><th>Result</th></tr>
+<tr><td>Runtime server-URL prompt</td><td><strong>PASS</strong> — fresh install shows connect dialog prefilled with canonical default; choice persists (SharedPreferences) and overrides build-time URL. Photo 24.</td></tr>
+<tr><td>Unreachable-server retry</td><td><strong>PASS</strong> — health probe shows Retry/Connect dialog over WebView error page; wrong port re-prompts correctly. Photo 25.</td></tr>
+<tr><td>In-dialog address change</td><td><strong>PASS</strong> — changed to live staging URL in-dialog; staging login page loads (pref readback confirms). Photo 28.</td></tr>
+<tr><td>Staging server open</td><td><strong>PASS</strong> — staging.ps1 -NoBuild on 0.0.0.0:8081 (pid 22596), health OK, reachable from phone. Firewall rule needs admin.</td></tr>
+<tr><td>Video + Photo pickers</td><td><strong>PASS</strong> — FAB Video/Photo launch system pickers on correct tabs (screenshots excluded: personal media). Document uses identical mechanism.</td></tr>
+</table>
+<figure><img class="shot" src="img-small/24-firstrun-dialog.jpg"><figcaption>24 — First-run connect dialog — PASS</figcaption></figure>
+<figure><img class="shot" src="img-small/25-health-dialog.jpg"><figcaption>25 — Can't-reach health dialog with Retry/Connect — PASS</figcaption></figure>
+<figure><img class="shot" src="img-small/28-staging-login.jpg"><figcaption>28 — Staging login page via runtime URL — PASS</figcaption></figure>
+<p>Still pending: release signing (keystore password needed from user via env HOMESERVER_KEYSTORE_PASS — do not send over chat/Telegram), debuggable=false + stale test-IP removal before sharing, FAB Shared/Personal variants (same mechanism).</p>
+
 <h2>Open issues found during QA</h2>
 <p>None blocking. Mediums from reviews all fixed in source; rebuild with fixes (<code>allowBackup=false</code>, <code>allowMixedContent=false</code>, FileProvider Pictures/ scope) BUILD SUCCESSFUL and reinstalled before photo capture.</p>
 <p class="small">Generated 2026-12-12 from output/android-qa-report/QA-REPORT.md + device screenshots (DN2101, Android 13). Demo credentials intentionally omitted.</p>

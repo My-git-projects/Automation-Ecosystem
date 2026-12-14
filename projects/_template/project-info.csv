@@ -1,5 +1,5 @@
 Category,Key,Value,Notes,Last Updated
-link,web_app_url,,Frontend URL,
-link,api_base_url,,Backend API URL,
+link,web_app_url,https://bdl-frontend-omega.vercel.app,Frontend URL,
+link,api_base_url,https://bdl-frontend-omega.vercel.app,Backend API URL,
 credential,username,,,
 credential,password,,,
