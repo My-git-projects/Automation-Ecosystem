@@ -4,4 +4,5 @@
          not all of external storage. Widen only with a fresh review. -->
     <external-path name="my_images" path="Pictures/" />
     <cache-path name="my_cache_images" path="images/" />
+    <cache-path name="my_updates" path="updates/" />
 </paths>

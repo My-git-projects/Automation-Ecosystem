@@ -3,7 +3,11 @@ package com.family.homeserver;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.provider.Settings;
+
+import androidx.core.content.FileProvider;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -54,6 +58,10 @@ public class MainActivity extends BridgeActivity {
     // The web UI is bundled in the APK; this URL is only the API base the
     // bundled app talks to (exposed via ServerConfigPlugin).
     private static final String DEFAULT_SERVER_URL = "https://192.168.10.9";
+
+    // Centrino update bridge client state.
+    private long lastUpdateCheckMs = 0;
+    private AlertDialog updateDialog = null;
 
     // Opens http or https (HttpsURLConnection extends HttpURLConnection, so the
     // existing HttpURLConnection-typed code works for both schemes).
@@ -217,8 +225,148 @@ public class MainActivity extends BridgeActivity {
                 runOnUiThread(() -> showServerDialog(baseUrl, "Can't reach Home Server",
                         "No response from " + baseUrl + ".\nCheck the server is on and the phone is on the same Wi-Fi, then retry or change the address.",
                         (url) -> saveAndLoad(url), () -> { reloadBundledApp(); checkHealth(baseUrl); }));
+            } else {
+                lastUpdateCheckMs = System.currentTimeMillis();
+                checkForUpdate(baseUrl);
             }
         }).start();
+    }
+
+    /* -------- Centrino update bridge client (force auto-update) -------- */
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        long now = System.currentTimeMillis();
+        if (now - lastUpdateCheckMs > 60000) {
+            lastUpdateCheckMs = now;
+            String saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_SERVER_URL, "");
+            if (saved != null && !saved.isEmpty()) checkForUpdate(saved);
+        }
+    }
+
+    private void checkForUpdate(String baseUrl) {
+        new Thread(() -> {
+            try {
+                HttpURLConnection conn = openHttp(baseUrl + "/api/app/update");
+                conn.setConnectTimeout(4000);
+                conn.setReadTimeout(6000);
+                conn.setRequestMethod("GET");
+                conn.setRequestProperty("X-Home-App", "1");
+                String cookie = CookieManager.getInstance().getCookie(baseUrl);
+                if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
+                if (conn.getResponseCode() != 200) { conn.disconnect(); return; }
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                try (InputStream in = conn.getInputStream()) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) != -1) bos.write(buf, 0, n);
+                }
+                conn.disconnect();
+                org.json.JSONObject j = new org.json.JSONObject(bos.toString("UTF-8"));
+                int remoteCode = j.optInt("versionCode", 0);
+                String remoteName = j.optString("versionName", "");
+                String notes = j.optString("notes", "");
+                boolean force = j.optBoolean("force", true);
+                int ownCode = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+                Log.d("AppUpdate", "remote=" + remoteCode + " own=" + ownCode);
+                if (remoteCode > ownCode) {
+                    runOnUiThread(() -> showUpdateDialog(baseUrl, remoteName, notes, force));
+                }
+            } catch (Exception ignored) { }
+        }).start();
+    }
+
+    private void showUpdateDialog(String baseUrl, String remoteName, String notes, boolean force) {
+        if (updateDialog != null && updateDialog.isShowing()) return;
+        String msg = notes.isEmpty()
+                ? "A newer version of home-server is available (" + remoteName + ")."
+                : notes + "\n\nNew version: " + remoteName;
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle("Update available — v" + remoteName)
+                .setMessage(msg)
+                .setPositiveButton("Update now", (d, w) -> startUpdateDownload(baseUrl));
+        if (!force) {
+            b.setNegativeButton("Later", (d, w) -> updateDialog = null);
+        }
+        b.setCancelable(!force);
+        updateDialog = b.show();
+        updateDialog.setCanceledOnTouchOutside(false);
+    }
+
+    private void startUpdateDownload(String baseUrl) {
+        if (android.os.Build.VERSION.SDK_INT >= 26
+                && !getPackageManager().canRequestPackageInstalls()) {
+            Toast.makeText(this, "Allow installs for home-server, then tap Update now again.",
+                    Toast.LENGTH_LONG).show();
+            try {
+                Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception ignored) { }
+            return;
+        }
+        AlertDialog progress = new AlertDialog.Builder(this)
+                .setTitle("Downloading update…")
+                .setMessage("0%")
+                .setCancelable(false)
+                .create();
+        progress.show();
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                File dir = new File(getCacheDir(), "updates");
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+                File out = new File(dir, "home-server-latest.apk");
+                conn = openHttp(baseUrl + "/api/app/latest.apk");
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(60000);
+                conn.setRequestMethod("GET");
+                conn.setRequestProperty("X-Home-App", "1");
+                String cookie = CookieManager.getInstance().getCookie(baseUrl);
+                if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
+                if (conn.getResponseCode() != 200) throw new java.io.IOException("http " + conn.getResponseCode());
+                long total = conn.getContentLength();
+                long done = 0;
+                try (InputStream in = conn.getInputStream();
+                     FileOutputStream fos = new FileOutputStream(out)) {
+                    byte[] buf = new byte[32768];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        fos.write(buf, 0, n);
+                        done += n;
+                        if (total > 0) {
+                            final int pct = (int) (done * 100 / total);
+                            runOnUiThread(() -> progress.setMessage("Downloading update… " + pct + "%"));
+                        }
+                    }
+                }
+                conn.disconnect();
+                runOnUiThread(() -> { progress.dismiss(); installDownloadedApk(out); });
+            } catch (Exception e) {
+                if (conn != null) conn.disconnect();
+                runOnUiThread(() -> {
+                    progress.dismiss();
+                    Toast.makeText(MainActivity.this, "Update download failed — check the server and try again.",
+                            Toast.LENGTH_LONG).show();
+                });
+            }
+        }).start();
+    }
+
+    private void installDownloadedApk(File apk) {
+        try {
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apk);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(this, "Couldn't open the installer for the update.",
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     // Server-URL allowlist (security review 2026-12-13, High #2): the typed

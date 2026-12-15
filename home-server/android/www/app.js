@@ -127,8 +127,12 @@
   });
 
   /* -------- update log (what's new) -------- */
-  var APP_UI_VERSION = '1.0.2';
+  var APP_UI_VERSION = '1.0.3';
   var UPDATE_LOG = [
+    { version: '1.0.3', date: '2026-12-15', changes: [
+      'Automatic updates: the app now checks the home server on launch and updates itself to the newest version.',
+      'Photos and thumbnails load faster and stay cached in the app as you browse.'
+    ]},
     { version: '1.0.2', date: '2026-12-15', changes: [
       'Even faster navigation and thumbnail loading: images are cached properly in the app, so revisiting folders is instant.',
       'Smoother folder scrolling and searching, with much less work done on every tap.',

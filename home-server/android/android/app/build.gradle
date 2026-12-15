@@ -18,8 +18,8 @@ android {
         // Versioning (started 2026-12-15): semantic versionName MAJOR.MINOR.PATCH,
         // versionCode increments on every release build. Release APKs are named
         // home-server-v<versionName>.apk (live) / home-server-v<versionName>-staging.apk.
-        versionCode 3
-        versionName "1.0.2"
+        versionCode 4
+        versionName "1.0.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Defaults overridden per-flavor below (staging vs live, 2026-12-13).
         resValue "string", "app_name", "home-server"
