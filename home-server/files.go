@@ -25,6 +25,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -232,7 +233,7 @@ func (a *App) handleListFiles(w http.ResponseWriter, r *http.Request) {
 
 	if q != "" {
 		entries := a.searchFiles(user, roles, logical, q)
-		writeJSON(w, 200, map[string]any{"path": logical, "entries": entries})
+		writeJSON(w, 200, map[string]any{"path": logical, "entries": entries, "total": len(entries)})
 		return
 	}
 
@@ -310,12 +311,30 @@ func (a *App) handleListFiles(w http.ResponseWriter, r *http.Request) {
 	}
 	sortEntries(entries)
 	a.queuePrewarm(prewarmPaths)
-	truncated := false
-	if len(entries) > 500 {
-		entries = entries[:500]
-		truncated = true
+	total := len(entries)
+	// Server-side pagination: ?limit=1..500 (default 500) &offset=N.
+	// The SPA pages 15 at a time; older clients still get the first 500.
+	limit := 500
+	if v := strings.TrimSpace(r.URL.Query().Get("limit")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 500 {
+			limit = n
+		}
 	}
-	writeJSON(w, 200, map[string]any{"path": canon, "entries": entries, "truncated": truncated})
+	offset := 0
+	if v := strings.TrimSpace(r.URL.Query().Get("offset")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			offset = n
+		}
+	}
+	if offset > total {
+		offset = total
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	page := entries[offset:end]
+	writeJSON(w, 200, map[string]any{"path": canon, "entries": page, "total": total, "truncated": total > 500})
 }
 
 func cleanLogicalOrEmpty(p string) string {

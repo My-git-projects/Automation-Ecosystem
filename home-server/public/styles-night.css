@@ -862,3 +862,10 @@ label.field > span.pw-row { display: flex; }
   #tab-roles td:first-child,#tab-roles th:first-child{width:178px;min-width:178px;max-width:178px}
   #tab-roles .perm-name-cell{font-size:.82rem;line-height:1.35}
 }
+
+/* fix9: list view for files grid */
+.file-grid.list-view{grid-template-columns:1fr}
+.file-grid.list-view .file-card{display:flex;flex-direction:row;align-items:center;gap:.8rem;padding:.45rem .8rem;text-align:left}
+.file-grid.list-view .file-card .thumb{width:56px;height:56px;flex:0 0 auto}
+.file-grid.list-view .file-card .fname{flex:1 1 auto;min-width:0;text-align:left}
+.file-grid.list-view .file-card .file-card-foot{margin-left:auto;flex:0 0 auto}
