@@ -947,3 +947,6 @@ body{overflow-x:hidden}
 /* fix20: skip off-screen card paint for smoother grid scrolling */
 .file-card{content-visibility:auto;contain-intrinsic-size:auto 240px}
 .file-grid.list-view .file-card{contain-intrinsic-size:auto 76px}
+
+/* fix21: pager item-count sublabel must stack on its own line in dark theme (was rendering inline: Page 42 of 42623 items) */
+.files-pager .pager-sub{display:block;font-size:.8em;opacity:.75;margin-top:1px;line-height:1.25}
