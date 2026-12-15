@@ -606,6 +606,23 @@ func (a *App) migrateThumbCache() {
 	}
 }
 
+// thumbCall is one in-flight generation; followers wait on done.
+type thumbCall struct {
+	done chan struct{}
+}
+
+func (a *App) maybePruneThumbCache() {
+	now := time.Now().UnixNano()
+	last := atomic.LoadInt64(&a.thumbLastPrune)
+	if now-last < int64(time.Minute) {
+		return
+	}
+	if !atomic.CompareAndSwapInt64(&a.thumbLastPrune, last, now) {
+		return
+	}
+	go a.pruneThumbCache()
+}
+
 func (a *App) ensureThumb(abs string, info os.FileInfo, sizeClass string) (string, error) {
 	key := thumbCacheKey(abs, info, sizeClass)
 	cachePath := filepath.Join(a.thumbDir(), key+".jpg")
@@ -620,17 +637,40 @@ func (a *App) ensureThumb(abs string, info os.FileInfo, sizeClass string) (strin
 		touchCache()
 		return cachePath, nil
 	}
-	a.thumbMu.Lock()
-	defer a.thumbMu.Unlock()
-	if _, err := os.Stat(cachePath); err == nil {
-		touchCache()
+	// Singleflight: concurrent requests for the same thumb share one
+	// generation; distinct thumbs generate on a bounded worker pool (2)
+	// instead of one global lock, so a folder of fresh thumbs fills in
+	// parallel (disk IO overlaps) and prune no longer blocks serving.
+	for {
+		a.thumbMu.Lock()
+		if c, ok := a.thumbInflight[cachePath]; ok {
+			a.thumbMu.Unlock()
+			<-c.done
+			if _, err := os.Stat(cachePath); err == nil {
+				touchCache()
+				return cachePath, nil
+			}
+			continue // leader failed; try to become the leader
+		}
+		c := &thumbCall{done: make(chan struct{})}
+		a.thumbInflight[cachePath] = c
+		a.thumbMu.Unlock()
+
+		a.thumbSem <- struct{}{}
+		genErr := a.generateThumb(abs, cachePath, sizeClass)
+		<-a.thumbSem
+
+		a.thumbMu.Lock()
+		delete(a.thumbInflight, cachePath)
+		close(c.done)
+		a.thumbMu.Unlock()
+
+		if genErr != nil {
+			return "", genErr
+		}
+		a.maybePruneThumbCache()
 		return cachePath, nil
 	}
-	if err := a.generateThumb(abs, cachePath, sizeClass); err != nil {
-		return "", err
-	}
-	a.pruneThumbCache()
-	return cachePath, nil
 }
 
 // queuePrewarm generates 1280px previews in the background for images in a
@@ -847,7 +887,9 @@ func (a *App) pruneThumbCache() {
 	}
 }
 
-// resizeToWidth: simple bilinear resample, never upscales.
+// resizeToWidth: simple bilinear resample, never upscales. Column/row
+// sample positions and weights are precomputed once (the old version did
+// float64 divisions per pixel); inner loop is float32 on the Pix slice.
 func resizeToWidth(src image.Image, targetW int) image.Image {
 	b := src.Bounds()
 	sw, sh := b.Dx(), b.Dy()
@@ -859,36 +901,57 @@ func resizeToWidth(src image.Image, targetW int) image.Image {
 	if dh < 1 {
 		dh = 1
 	}
+	// Fast path for the common decoded types (YCbCr JPEGs): sample via
+	// fastColorAt into row buffers; generic images use the same sampler.
+	type colSamp struct {
+		x0, x1 int
+		fx     float32
+	}
+	cols := make([]colSamp, dw)
+	xStep := float64(sw) / float64(dw)
+	for x := 0; x < dw; x++ {
+		sx := float64(x) * xStep
+		x0 := int(sx)
+		x1 := x0 + 1
+		if x1 >= sw {
+			x1 = sw - 1
+		}
+		cols[x] = colSamp{x0, x1, float32(sx - float64(x0))}
+	}
 	dst := image.NewRGBA(image.Rect(0, 0, dw, dh))
+	yStep := float64(sh) / float64(dh)
 	for y := 0; y < dh; y++ {
-		sy := float64(y) * float64(sh) / float64(dh)
+		sy := float64(y) * yStep
 		y0 := int(sy)
 		y1 := y0 + 1
 		if y1 >= sh {
 			y1 = sh - 1
 		}
-		fy := sy - float64(y0)
+		fy := float32(sy - float64(y0))
+		wfyt := 1 - fy
+		iy0, iy1 := b.Min.Y+y0, b.Min.Y+y1
+		off := y * dst.Stride
 		for x := 0; x < dw; x++ {
-			sx := float64(x) * float64(sw) / float64(dw)
-			x0 := int(sx)
-			x1 := x0 + 1
-			if x1 >= sw {
-				x1 = sw - 1
+			cs := cols[x]
+			fx := cs.fx
+			wfxt := 1 - fx
+			c00 := fastColorAt(src, b.Min.X+cs.x0, iy0)
+			c10 := fastColorAt(src, b.Min.X+cs.x1, iy0)
+			c01 := fastColorAt(src, b.Min.X+cs.x0, iy1)
+			c11 := fastColorAt(src, b.Min.X+cs.x1, iy1)
+			lerp := func(aa, bb, cc, dd uint32) uint8 {
+				t := float32(aa)*wfxt + float32(bb)*fx
+				bo := float32(cc)*wfxt + float32(dd)*fx
+				iv := uint32(t*wfyt + bo*fy + 0.5)
+				if iv > 65535 {
+					iv = 65535
+				}
+				return uint8(iv >> 8)
 			}
-			fx := sx - float64(x0)
-			c00 := fastColorAt(src, b.Min.X+x0, b.Min.Y+y0)
-			c10 := fastColorAt(src, b.Min.X+x1, b.Min.Y+y0)
-			c01 := fastColorAt(src, b.Min.X+x0, b.Min.Y+y1)
-			c11 := fastColorAt(src, b.Min.X+x1, b.Min.Y+y1)
-			lerp := func(a, bb, cc, dd uint32) uint32 {
-				top := float64(a)*(1-fx) + float64(bb)*fx
-				bot := float64(cc)*(1-fx) + float64(dd)*fx
-				return uint32(top*(1-fy) + bot*fy + 0.5)
-			}
-			r := lerp(c00[0], c10[0], c01[0], c11[0]) >> 8
-			g := lerp(c00[1], c10[1], c01[1], c11[1]) >> 8
-			bl := lerp(c00[2], c10[2], c01[2], c11[2]) >> 8
-			dst.SetRGBA(x, y, color.RGBA{uint8(r), uint8(g), uint8(bl), 255})
+			dst.Pix[off+x*4+0] = lerp(c00[0], c10[0], c01[0], c11[0])
+			dst.Pix[off+x*4+1] = lerp(c00[1], c10[1], c01[1], c11[1])
+			dst.Pix[off+x*4+2] = lerp(c00[2], c10[2], c01[2], c11[2])
+			dst.Pix[off+x*4+3] = 255
 		}
 	}
 	return dst

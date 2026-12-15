@@ -33,7 +33,16 @@
   };
   var has = function (p) { return state.perms.has(p); };
   var contentUrl = function (p) { return '/api/files/content?path=' + encodeURIComponent(p); };
-  var thumbUrl = function (p, size) { return '/api/files/thumb?path=' + encodeURIComponent(p) + '&size=' + (size || 'thumb'); };
+  var entryModTimes = {}; // path -> ISO modTime (for cache-busting thumb URLs)
+  function entryModTimeOf(m) {
+    if (!m) return 0;
+    var t = typeof m === 'number' ? m : Date.parse(m);
+    return (isNaN(t) || t <= 0) ? 0 : Math.floor(t / 1000);
+  }
+  var thumbUrl = function (p, size, modTime) {
+    var mt = entryModTimeOf(modTime);
+    return '/api/files/thumb?path=' + encodeURIComponent(p) + '&size=' + (size || 'thumb') + (mt ? '&v=' + mt : '');
+  };
 
   /* Day (neo-brutalist) / night (glass) theme toggle — choice persists
      per browser in localStorage; first visit follows prefers-color-scheme
@@ -118,8 +127,13 @@
   });
 
   /* -------- update log (what's new) -------- */
-  var APP_UI_VERSION = '1.0.1';
+  var APP_UI_VERSION = '1.0.2';
   var UPDATE_LOG = [
+    { version: '1.0.2', date: '2026-12-15', changes: [
+      'Even faster navigation and thumbnail loading: images are cached properly in the app, so revisiting folders is instant.',
+      'Smoother folder scrolling and searching, with much less work done on every tap.',
+      'Folder thumbnails now appear faster (generated in parallel) when first opened.'
+    ]},
     { version: '1.0.1', date: '2026-12-15', changes: [
       'Navigation is now lightning-fast: folder listings, Portal, Notes, Trash and Admin stay cached as you move around, so repeat visits open instantly with no re-download.',
       'The next folder page and the Files home screen preload in the background while you browse.',
@@ -911,8 +925,9 @@
   function renderShelf(el, entries, emptyMsg) {
     if (!entries.length) { el.innerHTML = '<p class="muted small">' + esc(emptyMsg) + '</p>'; return; }
     el.innerHTML = entries.map(function (e) {
+      entryModTimes[e.path] = e.modTime;
       var media = isImage(e.name)
-        ? '<img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy" decoding="async">'
+        ? '<img src="' + esc(thumbUrl(e.path, 'thumb', e.modTime)) + '" alt="" loading="lazy" decoding="async">'
         : '<span class="shelf-fallback">' + iconFor(e.name) + '</span>';
       return '<button type="button" class="shelf-item" data-path="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + media +
         '<div class="sname">' + esc(e.name) + '</div></button>';
@@ -1133,47 +1148,71 @@
     updateViewToggleBtn();
     $('filesEmpty').hidden = state.entries.length > 0;
     updateFilesPager();
-    grid.innerHTML = filesPageEntries().map(function (e) {
-      var extLc = (e.name.split('.').pop() || '').toLowerCase();
-      var kind = kindFor(e.name);
-      var thumb;
-      if (e.type === 'dir') {
-        var fi = folderIconFor(e);
-        thumb = '<button type="button" class="thumb" data-open="' + esc(e.path) + '">' + svgIcon(fi.icon, fi.cls) + '</button>';
-      } else if (isImage(e.name)) {
-        thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy" decoding="async"></button>';
-      } else if (isVideo(e.name)) {
-        thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><span class="play-badge"></span><span class="type-badge">' + svgIcon('video') + '</span></button>';
-      } else if (extLc === 'pdf' || ['txt', 'md', 'json', 'log', 'csv'].indexOf(extLc) >= 0) {
-        thumb = '<button type="button" class="thumb doc-thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + iconFor(e.name) + '<span class="type-badge">' + svgIcon(kind.icon) + '</span></button>';
-      } else {
-        thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + iconFor(e.name) + '<span class="type-badge">' + svgIcon(kind.icon) + '</span></button>';
-      }
-      var topLevel = e.path === '' || e.path.indexOf('/') < 0 || /^personal\/[^/]+$/.test(e.path);
-      var menuItems = '';
-      if (e.type === 'dir') {
-        menuItems += '<button type="button" data-open="' + esc(e.path) + '">' + svgIcon('folder') + 'Open</button>';
-      } else {
-        if (has('files.download')) menuItems += '<button type="button" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + svgIcon('eye') + 'Preview</button>';
-        if (has('files.download')) menuItems += '<a href="' + esc(contentUrl(e.path)) + '" download>' + svgIcon('download') + 'Download</a>';
-        if (has('files.pin')) menuItems += '<button type="button" data-pin="' + esc(e.path) + '">' + svgIcon('pin') + (state.favSet.has(e.path) ? 'Unpin' : 'Pin') + '</button>';
-      }
-      if (has('files.rename') && !topLevel) menuItems += '<button type="button" data-rename="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + svgIcon('edit') + 'Rename</button>';
-      if (has('files.move') && !topLevel) menuItems += '<button type="button" data-move="' + esc(e.path) + '">' + svgIcon('move') + 'Move</button>';
-      if (has('files.delete') && !topLevel) menuItems += '<button type="button" class="menu-danger" data-delete="' + esc(e.path) + '">' + svgIcon('trash') + 'Delete</button>';
-      var menuBtn = menuItems ? '<button type="button" class="btn small-btn card-menu-btn" data-menu-btn aria-haspopup="menu" aria-expanded="false" aria-label="More actions for ' + esc(e.name) + '">' + svgIcon('more') + '</button>' : '';
-      var menuHtml = menuItems ? '<div class="card-menu" role="menu" hidden>' + menuItems + '</div>' : '';
-      var canSelect = !topLevel && (has('files.move') || has('files.delete') || has('files.download'));
-      var selectHtml = canSelect ? '<label class="file-select"><input type="checkbox" data-select="' + esc(e.path) + '"' + (state.selected.has(e.path) ? ' checked' : '') + ' aria-label="Select ' + esc(e.name) + '"></label>' : '';
-      return '<div class="card file-card' + (state.selected.has(e.path) ? ' selected' : '') + '" data-card-path="' + esc(e.path) + '" data-card-name="' + esc(e.name) + '" data-card-type="' + esc(e.type) + '">' + selectHtml + thumb + menuHtml +
-        '<div class="fname">' + esc(e.name) + '</div>' +
-        '<div class="file-card-foot"><div class="fmeta">' + (e.type === 'dir' ? 'Folder' : fmtSize(e.size)) + ' · ' + esc(fmtDate(e.modTime)) + '</div>' + menuBtn + '</div></div>';
-    }).join('');
+    var pageEntries = filesPageEntries();
+    // Render-signature skip: revisiting the same folder/page with the same
+    // data (common with the listing cache) keeps the live DOM — no innerHTML
+    // rebuild, no image re-decode, no listener churn.
+    var sig = state.viewMode + '|' + state.path + '|' + (state.filesPage || 0) + '|' + $('fileSearch').value.trim() + '|' +
+      pageEntries.map(function (e) { return e.path + ':' + e.size + ':' + e.modTime + ':' + (state.favSet.has(e.path) ? 1 : 0); }).join(',') +
+      '|sel:' + Array.from(state.selected).sort().join(',');
+    if (state._filesSig !== sig || !grid.children.length) {
+      state._filesSig = sig;
+      grid.innerHTML = pageEntries.map(function (e, idx) {
+        entryModTimes[e.path] = e.modTime;
+        var extLc = (e.name.split('.').pop() || '').toLowerCase();
+        var kind = kindFor(e.name);
+        var thumb;
+        if (e.type === 'dir') {
+          var fi = folderIconFor(e);
+          thumb = '<button type="button" class="thumb" data-open="' + esc(e.path) + '">' + svgIcon(fi.icon, fi.cls) + '</button>';
+        } else if (isImage(e.name)) {
+          thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><img src="' + esc(thumbUrl(e.path, 'thumb', e.modTime)) + '" alt="" loading="lazy" decoding="async"' + (idx < 4 ? ' fetchpriority="high"' : '') + '></button>';
+        } else if (isVideo(e.name)) {
+          thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><span class="play-badge"></span><span class="type-badge">' + svgIcon('video') + '</span></button>';
+        } else if (extLc === 'pdf' || ['txt', 'md', 'json', 'log', 'csv'].indexOf(extLc) >= 0) {
+          thumb = '<button type="button" class="thumb doc-thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + iconFor(e.name) + '<span class="type-badge">' + svgIcon(kind.icon) + '</span></button>';
+        } else {
+          thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + iconFor(e.name) + '<span class="type-badge">' + svgIcon(kind.icon) + '</span></button>';
+        }
+        var topLevel = e.path === '' || e.path.indexOf('/') < 0 || /^personal\/[^/]+$/.test(e.path);
+        var menuItems = '';
+        if (e.type === 'dir') {
+          menuItems += '<button type="button" data-open="' + esc(e.path) + '">' + svgIcon('folder') + 'Open</button>';
+        } else {
+          if (has('files.download')) menuItems += '<button type="button" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + svgIcon('eye') + 'Preview</button>';
+          if (has('files.download')) menuItems += '<a href="' + esc(contentUrl(e.path)) + '" download>' + svgIcon('download') + 'Download</a>';
+          if (has('files.pin')) menuItems += '<button type="button" data-pin="' + esc(e.path) + '">' + svgIcon('pin') + (state.favSet.has(e.path) ? 'Unpin' : 'Pin') + '</button>';
+        }
+        if (has('files.rename') && !topLevel) menuItems += '<button type="button" data-rename="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + svgIcon('edit') + 'Rename</button>';
+        if (has('files.move') && !topLevel) menuItems += '<button type="button" data-move="' + esc(e.path) + '">' + svgIcon('move') + 'Move</button>';
+        if (has('files.delete') && !topLevel) menuItems += '<button type="button" class="menu-danger" data-delete="' + esc(e.path) + '">' + svgIcon('trash') + 'Delete</button>';
+        var menuBtn = menuItems ? '<button type="button" class="btn small-btn card-menu-btn" data-menu-btn aria-haspopup="menu" aria-expanded="false" aria-label="More actions for ' + esc(e.name) + '">' + svgIcon('more') + '</button>' : '';
+        var menuHtml = menuItems ? '<div class="card-menu" role="menu" hidden>' + menuItems + '</div>' : '';
+        var canSelect = !topLevel && (has('files.move') || has('files.delete') || has('files.download'));
+        var selectHtml = canSelect ? '<label class="file-select"><input type="checkbox" data-select="' + esc(e.path) + '"' + (state.selected.has(e.path) ? ' checked' : '') + ' aria-label="Select ' + esc(e.name) + '"></label>' : '';
+        return '<div class="card file-card' + (state.selected.has(e.path) ? ' selected' : '') + '" data-card-path="' + esc(e.path) + '" data-card-name="' + esc(e.name) + '" data-card-type="' + esc(e.type) + '">' + selectHtml + thumb + menuHtml +
+          '<div class="fname">' + esc(e.name) + '</div>' +
+          '<div class="file-card-foot"><div class="fmeta">' + (e.type === 'dir' ? 'Folder' : fmtSize(e.size)) + ' \u00b7 ' + esc(fmtDate(e.modTime)) + '</div>' + menuBtn + '</div></div>';
+      }).join('');
+    }
+    updateFileBulkBar();
 
-    grid.querySelectorAll('[data-menu-btn]').forEach(function (btn) {
-      btn.addEventListener('click', function (ev) {
+    $('newFolderBtn').classList.toggle('hidden', !has('files.create_folder'));
+    var ufb = $('uploadFolderBtn');
+    if (ufb) ufb.classList.toggle('hidden', !(has('files.upload') && has('files.create_folder')));
+  }
+
+  /* Delegated file-grid events, bound once (renderFiles attaches no
+     per-card listeners anymore; the render-signature skip keeps the
+     DOM alive across cached revisits). */
+  (function () {
+    var grid = $('fileGrid');
+    if (!grid) return;
+    grid.addEventListener('click', function (ev) {
+      var menuBtn = ev.target.closest('[data-menu-btn]');
+      if (menuBtn) {
         ev.stopPropagation();
-        var card = btn.closest('.file-card');
+        var card = menuBtn.closest('.file-card');
         var menu = card ? card.querySelector('.card-menu') : null;
         if (!card || !menu) return;
         var willOpen = menu.hidden;
@@ -1181,102 +1220,91 @@
         if (willOpen) {
           menu.hidden = false;
           card.classList.add('menu-open');
-          btn.setAttribute('aria-expanded', 'true');
+          menuBtn.setAttribute('aria-expanded', 'true');
           var firstItem = menu.querySelector('button, a');
           if (firstItem) firstItem.focus();
         }
-      });
-      var menuEl = btn.closest('.file-card').querySelector('.card-menu');
-      if (menuEl) {
-        menuEl.addEventListener('keydown', function (ev) {
-          var items = Array.prototype.slice.call(menuEl.querySelectorAll('button, a'));
-          var idx = items.indexOf(document.activeElement);
-          if (ev.key === 'Escape') {
-            closeFileMenus();
-            btn.focus();
-          } else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
-            ev.preventDefault();
-            var next = ev.key === 'ArrowDown' ? Math.min(items.length - 1, idx + 1) : Math.max(0, idx - 1);
-            if (items[next]) items[next].focus();
-          } else if (ev.key === 'Tab') {
-            var atEdge = ev.shiftKey ? idx <= 0 : idx >= items.length - 1;
-            if (atEdge) { closeFileMenus(); btn.focus(); ev.preventDefault(); }
-          }
-        });
+        return;
       }
-    });
-
-    grid.querySelectorAll('[data-select]').forEach(function (cb) {
-      cb.addEventListener('change', function () {
-        if (cb.checked) state.selected.add(cb.dataset.select); else state.selected.delete(cb.dataset.select);
-        var card = cb.closest('.file-card');
-        if (card) card.classList.toggle('selected', cb.checked);
-        updateFileBulkBar();
-      });
-    });
-    updateFileBulkBar();
-
-    grid.querySelectorAll('.file-card').forEach(function (card) {
-      card.addEventListener('click', function (ev) {
-        if (ev.target.closest('button, a, input, label, .card-menu, .file-select')) return;
-        var p = card.dataset.cardPath;
-        if (!p && p !== '') return;
-        if (card.dataset.cardType === 'dir') { $('fileSearch').value = ''; loadFiles(p, true); }
-        else preview(p, card.dataset.cardName);
-      });
-    });
-
-    grid.querySelectorAll('[data-open]').forEach(function (b) {
-      b.addEventListener('click', function () { $('fileSearch').value = ''; loadFiles(b.dataset.open, true); });
-    });
-    grid.querySelectorAll('[data-preview]').forEach(function (b) {
-      b.addEventListener('click', function () { preview(b.dataset.preview, b.dataset.name); });
-    });
-    if (has('files.pin')) grid.querySelectorAll('[data-pin]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var p = b.dataset.pin, pinned = !state.favSet.has(p);
-        apiJSON('/api/files/pin', 'POST', { path: p, pinned: pinned }).then(function () {
+      var openEl = ev.target.closest('[data-open]');
+      if (openEl) { $('fileSearch').value = ''; loadFiles(openEl.dataset.open, true); return; }
+      var prevEl = ev.target.closest('[data-preview]');
+      if (prevEl) { preview(prevEl.dataset.preview, prevEl.dataset.name); return; }
+      var pinEl = ev.target.closest('[data-pin]');
+      if (pinEl) {
+        var pp = pinEl.dataset.pin, pinned = !state.favSet.has(pp);
+        apiJSON('/api/files/pin', 'POST', { path: pp, pinned: pinned }).then(function () {
           toast(pinned ? 'Pinned to favorites' : 'Removed from favorites');
-          if (pinned) state.favSet.add(p); else state.favSet.delete(p);
+          if (pinned) state.favSet.add(pp); else state.favSet.delete(pp);
           renderFiles();
         }).catch(function (e) { toast(e.message, true); });
-      });
-    });
-    if (has('files.rename')) grid.querySelectorAll('[data-rename]').forEach(function (b) {
-      b.addEventListener('click', function () {
+        return;
+      }
+      var renEl = ev.target.closest('[data-rename]');
+      if (renEl) {
         openActionModal({
           title: 'Rename', confirmLabel: 'Rename',
           build: function (body) {
-            body.innerHTML = '<label class="field"><span>New name</span><input type="text" id="actionInput" value="' + esc(b.dataset.name) + '" required></label>';
+            body.innerHTML = '<label class="field"><span>New name</span><input type="text" id="actionInput" value="' + esc(renEl.dataset.name) + '" required></label>';
           },
           onConfirm: function (body) {
             var nn = body.querySelector('#actionInput').value.trim();
-            if (!nn || nn === b.dataset.name) { setActionError('Enter a different name.'); return false; }
-            apiJSON('/api/files/rename', 'POST', { path: b.dataset.rename, newName: nn })
+            if (!nn || nn === renEl.dataset.name) { setActionError('Enter a different name.'); return false; }
+            apiJSON('/api/files/rename', 'POST', { path: renEl.dataset.rename, newName: nn })
               .then(function () { toast('Renamed'); loadFiles(state.path); })
               .catch(function (e) { toast(e.message, true); });
           }
         });
-      });
-    });
-    if (has('files.move')) grid.querySelectorAll('[data-move]').forEach(function (b) {
-      b.addEventListener('click', function () { openMovePicker(b.dataset.move); });
-    });
-    if (has('files.delete')) grid.querySelectorAll('[data-delete]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var target = b.dataset.delete;
+        return;
+      }
+      var mvEl = ev.target.closest('[data-move]');
+      if (mvEl) { openMovePicker(mvEl.dataset.move); return; }
+      var delEl = ev.target.closest('[data-delete]');
+      if (delEl) {
+        var target = delEl.dataset.delete;
         confirmAction('Move to trash?', 'You can restore it from Trash.', 'Move to trash', false, function () {
           apiJSON('/api/files/trash', 'POST', { paths: [target] })
             .then(function () { toast('Moved to trash'); loadFiles(state.path); })
             .catch(function (e) { toast(e.message, true); });
         });
-      });
+        return;
+      }
+      var cardEl = ev.target.closest('.file-card');
+      if (cardEl && !ev.target.closest('button, a, input, label, .card-menu, .file-select')) {
+        var cp = cardEl.dataset.cardPath;
+        if (!cp && cp !== '') return;
+        if (cardEl.dataset.cardType === 'dir') { $('fileSearch').value = ''; loadFiles(cp, true); }
+        else preview(cp, cardEl.dataset.cardName);
+      }
     });
-
-    $('newFolderBtn').classList.toggle('hidden', !has('files.create_folder'));
-    var ufb = $('uploadFolderBtn');
-    if (ufb) ufb.classList.toggle('hidden', !(has('files.upload') && has('files.create_folder')));
-  }
+    grid.addEventListener('change', function (ev) {
+      var cb = ev.target.closest('[data-select]');
+      if (!cb) return;
+      if (cb.checked) state.selected.add(cb.dataset.select); else state.selected.delete(cb.dataset.select);
+      var card = cb.closest('.file-card');
+      if (card) card.classList.toggle('selected', cb.checked);
+      updateFileBulkBar();
+    });
+    grid.addEventListener('keydown', function (ev) {
+      var menuEl = ev.target.closest('.card-menu');
+      if (!menuEl) return;
+      var card = menuEl.closest('.file-card');
+      var btn = card ? card.querySelector('[data-menu-btn]') : null;
+      var items = Array.prototype.slice.call(menuEl.querySelectorAll('button, a'));
+      var idx = items.indexOf(document.activeElement);
+      if (ev.key === 'Escape') {
+        closeFileMenus();
+        if (btn) btn.focus();
+      } else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        var next = ev.key === 'ArrowDown' ? Math.min(items.length - 1, idx + 1) : Math.max(0, idx - 1);
+        if (items[next]) items[next].focus();
+      } else if (ev.key === 'Tab') {
+        var atEdge = ev.shiftKey ? idx <= 0 : idx >= items.length - 1;
+        if (atEdge) { closeFileMenus(); if (btn) btn.focus(); ev.preventDefault(); }
+      }
+    });
+  })();
 
   var searchTimer = null;
   $('fileSearch').addEventListener('input', function () {
@@ -1808,14 +1836,14 @@ function resumeUploadSession() {
       img.alt = name;
       img.onload = function () { if (body.contains(img) || !body.querySelector('.preview-img')) body.replaceChildren(img); };
       img.onerror = function () { body.innerHTML = '<p class="muted">Preview unavailable for this image — use Download.</p>'; };
-      img.src = thumbUrl(p, 'thumb');
+      img.src = thumbUrl(p, 'thumb', entryModTimes[p]);
       body.replaceChildren(img);
       var hi = new Image();
       hi.onload = function () {
         if (img.isConnected) { img.src = hi.src; }
       };
       hi.onerror = function () { /* keep the 320px thumb on screen */ };
-      hi.src = thumbUrl(p, 'preview');
+      hi.src = thumbUrl(p, 'preview', entryModTimes[p]);
     } else if (isVideo(name)) {
       body.innerHTML = '<video controls preload="metadata" src="' + esc(contentUrl(p)) + '"></video>';
     } else if (ext === 'pdf') {

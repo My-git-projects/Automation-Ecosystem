@@ -103,12 +103,15 @@ type Config struct {
 }
 
 type App struct {
-	cfg     Config
-	secret  string
-	mu      sync.Mutex // users/roles/trash/meta mutations
-	auditMu sync.Mutex
-	thumbMu sync.Mutex
-	fsMu    sync.Mutex // filesystem check+rename critical sections
+	cfg            Config
+	secret         string
+	mu             sync.Mutex // users/roles/trash/meta mutations
+	auditMu        sync.Mutex
+	thumbMu        sync.Mutex // guards thumbInflight only (not generation)
+	thumbSem       chan struct{}
+	thumbInflight  map[string]*thumbCall
+	thumbLastPrune int64      // atomic unixnano; prune throttle
+	fsMu           sync.Mutex // filesystem check+rename critical sections
 
 	attempts map[string]*attemptRec
 	loginSem chan struct{} // bounds concurrent scrypt verifications (1-core)
@@ -177,7 +180,7 @@ func envOr(key, def string) string {
 }
 
 func NewApp(cfg Config) (*App, error) {
-	a := &App{cfg: cfg, startedAt: time.Now(), attempts: map[string]*attemptRec{}, loginSem: make(chan struct{}, 2), revoked: map[string]int64{}}
+	a := &App{cfg: cfg, startedAt: time.Now(), attempts: map[string]*attemptRec{}, loginSem: make(chan struct{}, 2), revoked: map[string]int64{}, thumbSem: make(chan struct{}, 2), thumbInflight: map[string]*thumbCall{}}
 	for _, d := range []string{
 		a.authDir(),
 		filepath.Join(cfg.DataDir, "trash"),
