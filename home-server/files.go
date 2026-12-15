@@ -519,7 +519,21 @@ func (a *App) handleThumb(w http.ResponseWriter, r *http.Request) {
 	}
 	cachePath, err := a.ensureThumb(abs, info, sizeClass)
 	if err != nil {
-		writeJSON(w, 415, map[string]any{"error": "Preview unavailable for this file.", "code": "NO_PREVIEW"})
+		// Some camera JPEGs (e.g. MPO/multi-picture files with unstuffed
+		// entropy markers) fail Go's strict decoder but decode fine in
+		// browsers. Serve the original as the preview (download permission
+		// required, exactly like the webp-original path above).
+		if !requirePerm(w, user, roles, "files.download") {
+			return
+		}
+		f, ferr := os.Open(abs)
+		if ferr != nil {
+			notFound(w)
+			return
+		}
+		defer f.Close()
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		http.ServeContent(w, r, info.Name(), info.ModTime(), f)
 		return
 	}
 	_ = canon
