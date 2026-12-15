@@ -906,3 +906,29 @@ label.field > span.pw-row { display: flex; }
 
 /* fix10c: eco tile column must not wrap into a second column */
 @media (max-width:680px){ .eco-tile{flex-wrap:nowrap} }
+
+/* fix11: eco tile - title+dot on one line up top, single status sentence below */
+.eco-tile{flex-direction:column;align-items:stretch;justify-content:center;gap:.35rem}
+.eco-tile .eco-head{display:flex;align-items:center;gap:.7rem}
+.eco-tile .eco-head h3{margin:0;white-space:nowrap}
+.eco-tile .eco-head .status-dot{flex:0 0 auto;margin-left:.1rem}
+.eco-tile .eco-text{padding-left:calc(52px + .7rem)}
+@media (max-width:680px){
+  .eco-tile .eco-text{padding-left:0}
+}
+
+/* fix12: explicit grid density (5 laptop / 4 tablet / 2 phone) + list-view meta no shred */
+.file-grid{grid-template-columns:repeat(5,1fr)}
+@media (max-width:1024px){ .file-grid{grid-template-columns:repeat(4,1fr)} }
+@media (max-width:680px){
+  .file-grid{grid-template-columns:repeat(2,1fr)}
+  .file-grid.list-view{grid-template-columns:1fr}
+  .file-grid .fmeta{font-size:.72rem;overflow-wrap:anywhere}
+}
+.file-grid.list-view .file-card .fname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-grid.list-view .file-card .fmeta{white-space:nowrap}
+.file-grid.list-view .file-card .file-card-foot{flex:0 0 auto}
+
+/* fix12b: list-view meta ellipsizes instead of overflowing the card */
+.file-grid.list-view .file-card .fmeta{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:680px){ .file-grid.list-view .file-card .fmeta{max-width:118px} }
