@@ -139,9 +139,9 @@
     <div class="bulk-bar" id="fileBulkBar">
       <label class="bulk-select-all"><input type="checkbox" id="fileSelectAll" aria-label="Select all"><span class="select-all-text">Select all</span></label>
       <span class="muted small" id="fileSelectedCount"></span>
-      <button type="button" class="btn small-btn" id="fileMoveAllBtn">Move all</button>
-      <button type="button" class="btn small-btn" id="fileDownloadBtn">Download</button>
-      <button type="button" class="btn small-btn danger" id="fileDeleteAllBtn">Delete</button>
+      <button type="button" class="btn small-btn" id="fileMoveAllBtn">Move</button>
+      <button type="button" class="btn small-btn" id="fileDownloadBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg>Download</button>
+      <button type="button" class="btn small-btn danger" id="fileDeleteAllBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>Delete</button>
     </div>
 
     <div class="grid file-grid" id="fileGrid"></div>
@@ -221,9 +221,10 @@
       </div>
       <div class="card table-scroll" style="margin-top:0.9rem">
         <table>
-          <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last login</th><th>Quota</th><th>Actions</th></tr></thead>
+          <thead><tr><th>User</th><th>Role</th><th>Last login</th><th>Quota</th><th>Actions</th></tr></thead>
           <tbody id="usersTbody"></tbody>
         </table>
+        <div class="files-pager" id="usersPager"><button type="button" class="btn small-btn" id="usersPrevBtn">Prev</button><span class="muted small" id="usersPageLabel"></span><button type="button" class="btn small-btn" id="usersNextBtn">Next</button></div>
       </div>
     </div>
 
@@ -361,6 +362,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 
+<div class="card-menu user-action-menu" id="userActionMenu" role="menu" hidden></div>
 <script src="/app.js?v=__HOME_UI_VERSION__"></script>
 </body>
 </html>

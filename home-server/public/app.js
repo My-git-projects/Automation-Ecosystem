@@ -2013,47 +2013,145 @@ function resumeUploadSession() {
     }).catch(function (ex) { toast(ex.message, true); });
   });
 
+
+  /* Row action dropdown (admin users): one shared fixed-position menu,
+     anchored to the clicked \u22ef button; opens downward where there is
+     space, upward near the bottom. */
+  function closeUserActionMenu() {
+    var m = $('userActionMenu');
+    if (m) m.hidden = true;
+    if (closeUserActionMenu._btn) {
+      closeUserActionMenu._btn.setAttribute('aria-expanded', 'false');
+      closeUserActionMenu._btn = null;
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var m = $('userActionMenu');
+    if (m && !m.hidden && !m.contains(e.target) && !(e.target.closest && e.target.closest('[data-menu-for]'))) closeUserActionMenu();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeUserActionMenu(); });
+  window.addEventListener('scroll', function () {
+    if (Date.now() - (closeUserActionMenu._at || 0) < 400) return;
+    if (window.scrollY === (closeUserActionMenu._scrollY || 0)) return;
+    closeUserActionMenu();
+  }, true);
+
+  function runUserAction(act, target, isDisabled) {
+    if (act === 'perms') {
+      var u = (state.usersList || []).filter(function (x) { return x.username === target; })[0];
+      if (u) openPermModal(u);
+    } else if (act === 'toggle') {
+      var disable = !isDisabled;
+      apiJSON('/api/admin/users/' + encodeURIComponent(target), 'PUT', { disabled: disable })
+        .then(function () { toast(target + (disable ? ' disabled' : ' enabled')); loadUsers(); })
+        .catch(function (e) { toast(e.message, true); });
+    } else if (act === 'reset') {
+      openActionModal({
+        title: 'Reset password \u2014 ' + target, confirmLabel: 'Reset password',
+        build: function (body) {
+          body.innerHTML = '<p class="muted small">They must change it at next sign-in; existing sessions are signed out.</p>' +
+            '<label class="field"><span>New temporary password</span><span class="pw-row"><input type="password" id="actionPw" autocomplete="new-password" required><button type="button" class="btn small-btn" id="actionPwToggle" aria-pressed="false" aria-label="Show password">Show</button></span></label>' +
+            '<p class="muted small">At least 6 characters, with a number and one of !@#$%^&amp;*.</p>';
+          body.querySelector('#actionPwToggle').addEventListener('click', function () {
+            var input = body.querySelector('#actionPw');
+            var show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            this.textContent = show ? 'Hide' : 'Show';
+            this.setAttribute('aria-pressed', show ? 'true' : 'false');
+            this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+          });
+        },
+        onConfirm: function (body) {
+          var pw = body.querySelector('#actionPw').value;
+          var v = validPassword(pw);
+          if (v) { setActionError(v); return false; }
+          apiJSON('/api/admin/users/' + encodeURIComponent(target) + '/reset-password', 'POST', { password: pw })
+            .then(function () { toast('Password reset for ' + target); loadUsers(); })
+            .catch(function (e) { toast(e.message, true); });
+        }
+      });
+    } else if (act === 'delete') {
+      confirmAction('Delete user ' + target + '?', 'Their personal files are kept in an orphaned folder for review \u2014 nothing is deleted with the account.', 'Delete user', true, function () {
+        api('/api/admin/users/' + encodeURIComponent(target), { method: 'DELETE' })
+          .then(function () { toast('User deleted'); loadUsers(); })
+          .catch(function (e) { toast(e.message, true); });
+      });
+    }
+  }
+
+  function openUserActionMenu(btn) {
+    var menu = $('userActionMenu');
+    if (!menu) return;
+    var target = btn.dataset.menuFor;
+    var isDisabled = btn.dataset.disabled === '1';
+    menu.innerHTML =
+      '<button type="button" data-action="perms">Permissions</button>' +
+      '<button type="button" data-action="reset">Reset password</button>' +
+      (target === state.me.username ? '' : '<button type="button" data-action="toggle">' + (isDisabled ? 'Enable' : 'Disable') + '</button>') +
+      '<button type="button" class="menu-danger" data-action="delete">Delete</button>';
+    menu.hidden = false;
+    menu.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var act = b.dataset.action;
+        closeUserActionMenu();
+        runUserAction(act, target, isDisabled);
+      });
+    });
+    closeUserActionMenu._btn = btn;
+    closeUserActionMenu._at = Date.now();
+    closeUserActionMenu._scrollY = window.scrollY;
+    btn.setAttribute('aria-expanded', 'true');
+    var r = btn.getBoundingClientRect();
+    menu.style.left = '0px';
+    menu.style.top = '0px';
+    var left = Math.max(8, Math.min(r.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8));
+    var above = r.bottom + menu.offsetHeight + 8 > window.innerHeight;
+    menu.style.left = left + 'px';
+    menu.style.top = (above ? Math.max(8, r.top - menu.offsetHeight - 6) : r.bottom + 6) + 'px';
+  }
+
   function loadUsers() {
     api('/api/admin/users').then(function (data) {
       state.allPerms = data.permissions || [];
+      state.usersList = data.users || [];
       var roles = data.roles || ['admin', 'owner', 'family'];
-      $('usersTbody').innerHTML = (data.users || []).map(function (u) {
+      if (state.usersPage == null) state.usersPage = 0;
+      var perPage = 5;
+      var pages = Math.max(1, Math.ceil(state.usersList.length / perPage));
+      if (state.usersPage > pages - 1) state.usersPage = pages - 1;
+      if (state.usersPage < 0) state.usersPage = 0;
+      var pageUsers = state.usersList.slice(state.usersPage * perPage, state.usersPage * perPage + perPage);
+      $('usersTbody').innerHTML = pageUsers.map(function (u) {
         var roleOpts = roles.map(function (r) {
           return '<option value="' + esc(r) + '"' + (r === u.role ? ' selected' : '') + '>' + esc(r) + '</option>';
         }).join('');
         var isAdminRow = u.role === 'admin';
+        var statusIcon = u.disabled
+          ? '<span class="status-icon off" title="Disabled" aria-label="Disabled">\u2717</span>'
+          : '<span class="status-icon on" title="Active" aria-label="Active">\u2713</span>';
         return '<tr>' +
           '<td><strong>' + esc(u.username) + '</strong>' + (u.mustChangePassword ? ' <span class="muted small">(must change password)</span>' : '') + '</td>' +
-          '<td>' + (isAdminRow ? '<span class="superuser-badge">Super-user</span>' : '<select data-role-for="' + esc(u.username) + '">' + roleOpts + '</select>') + '</td>' +
-          '<td>' + (u.disabled ? '<span style="color:var(--rose)">Disabled</span>' : '<span style="color:var(--green)">Active</span>') + '</td>' +
+          '<td>' + (isAdminRow ? '<span class="superuser-badge">Super-user</span>' : '<select data-role-for="' + esc(u.username) + '">' + roleOpts + '</select>') + statusIcon + '</td>' +
           '<td>' + esc(fmtDate(u.lastLoginAt)) + '</td>' +
-          '<td>' + (u.quotaMB ? fmtSize(u.quotaMB * 1024 * 1024) : '—') + '</td>' +
+          '<td>' + (u.quotaMB ? fmtSize(u.quotaMB * 1024 * 1024) : '\u2014') + '</td>' +
           '<td>' + (isAdminRow
             ? '<span class="muted small">Super-user</span>'
             : '<div class="row-actions user-row-actions">' +
-              '<button type="button" class="btn small-btn" data-menu-for="' + esc(u.username) + '" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ' + esc(u.username) + '">\u22ef</button>' +
-              '<div class="card-menu user-action-menu" role="menu" hidden>' +
-              '<button type="button" data-perms-for="' + esc(u.username) + '">Permissions</button>' +
-              '<button type="button" data-reset-for="' + esc(u.username) + '">Reset password</button>' +
-              (u.username === state.me.username ? '' : '<button type="button" data-toggle-for="' + esc(u.username) + '" data-disabled="' + (u.disabled ? '1' : '0') + '">' + (u.disabled ? 'Enable' : 'Disable') + '</button>') +
-              '<button type="button" class="menu-danger" data-delete-user="' + esc(u.username) + '">Delete</button>' +
-              '</div></div>') + '</td></tr>';
-      }).join('');
+              '<button type="button" class="btn small-btn" data-menu-for="' + esc(u.username) + '" data-disabled="' + (u.disabled ? '1' : '0') + '" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ' + esc(u.username) + '">\u22ef</button>' +
+              '</div>') + '</td></tr>';
+      }).join('') || '<tr><td colspan="5" class="muted">No users.</td></tr>';
+      var lbl = $('usersPageLabel');
+      if (lbl) lbl.textContent = state.usersList.length ? ('Page ' + (state.usersPage + 1) + ' of ' + pages) : '';
+      var pvb = $('usersPrevBtn'), nxb = $('usersNextBtn');
+      if (pvb) pvb.disabled = state.usersPage <= 0;
+      if (nxb) nxb.disabled = state.usersPage >= pages - 1;
 
       $('usersTbody').querySelectorAll('[data-menu-for]').forEach(function (btn) {
         btn.addEventListener('click', function (ev) {
           ev.stopPropagation();
-          var menu = btn.parentElement.querySelector('.user-action-menu');
-          var wasHidden = menu.hidden;
-          document.querySelectorAll('.user-action-menu').forEach(function (m) { m.hidden = true; });
-          document.querySelectorAll('[data-menu-for]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
-          if (wasHidden) { menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); }
+          if (closeUserActionMenu._btn === btn && !$('userActionMenu').hidden) { closeUserActionMenu(); return; }
+          openUserActionMenu(btn);
         });
-      });
-      document.addEventListener('click', function (e) {
-        if (!e.target.closest || !e.target.closest('.user-row-actions')) {
-          document.querySelectorAll('.user-action-menu').forEach(function (m) { m.hidden = true; });
-        }
       });
       $('usersTbody').querySelectorAll('[data-role-for]').forEach(function (sel) {
         sel.addEventListener('change', function () {
@@ -2062,61 +2160,12 @@ function resumeUploadSession() {
             .catch(function (e) { toast(e.message, true); loadUsers(); });
         });
       });
-      $('usersTbody').querySelectorAll('[data-toggle-for]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var disable = b.dataset.disabled !== '1';
-          apiJSON('/api/admin/users/' + encodeURIComponent(b.dataset.toggleFor), 'PUT', { disabled: disable })
-            .then(function () { toast(b.dataset.toggleFor + (disable ? ' disabled' : ' enabled')); loadUsers(); })
-            .catch(function (e) { toast(e.message, true); });
-        });
-      });
-      $('usersTbody').querySelectorAll('[data-reset-for]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var target = b.dataset.resetFor;
-          openActionModal({
-            title: 'Reset password — ' + target, confirmLabel: 'Reset password',
-            build: function (body) {
-              body.innerHTML = '<p class="muted small">They must change it at next sign-in; existing sessions are signed out.</p>' +
-                '<label class="field"><span>New temporary password</span><span class="pw-row"><input type="password" id="actionPw" autocomplete="new-password" required><button type="button" class="btn small-btn" id="actionPwToggle" aria-pressed="false" aria-label="Show password">Show</button></span></label>' +
-                '<p class="muted small">At least 6 characters, with a number and one of !@#$%^&amp;*.</p>';
-              body.querySelector('#actionPwToggle').addEventListener('click', function () {
-                var input = body.querySelector('#actionPw');
-                var show = input.type === 'password';
-                input.type = show ? 'text' : 'password';
-                this.textContent = show ? 'Hide' : 'Show';
-                this.setAttribute('aria-pressed', show ? 'true' : 'false');
-                this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-              });
-            },
-            onConfirm: function (body) {
-              var pw = body.querySelector('#actionPw').value;
-              var v = validPassword(pw);
-              if (v) { setActionError(v); return false; }
-              apiJSON('/api/admin/users/' + encodeURIComponent(target) + '/reset-password', 'POST', { password: pw })
-                .then(function () { toast('Password reset for ' + target); loadUsers(); })
-                .catch(function (e) { toast(e.message, true); });
-            }
-          });
-        });
-      });
-      $('usersTbody').querySelectorAll('[data-delete-user]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var target = b.dataset.deleteUser;
-          confirmAction('Delete user ' + target + '?', 'Their personal files are kept in an orphaned folder for review — nothing is deleted with the account.', 'Delete user', true, function () {
-            api('/api/admin/users/' + encodeURIComponent(target), { method: 'DELETE' })
-              .then(function () { toast('User deleted'); loadUsers(); })
-              .catch(function (e) { toast(e.message, true); });
-          });
-        });
-      });
-      $('usersTbody').querySelectorAll('[data-perms-for]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var u = (data.users || []).filter(function (x) { return x.username === b.dataset.permsFor; })[0];
-          if (u) openPermModal(u);
-        });
-      });
     }).catch(function (e) { toast(e.message, true); });
   }
+  var upPrev = $('usersPrevBtn');
+  if (upPrev) upPrev.addEventListener('click', function () { if (state.usersPage > 0) { state.usersPage--; loadUsers(); } });
+  var upNext = $('usersNextBtn');
+  if (upNext) upNext.addEventListener('click', function () { state.usersPage++; loadUsers(); });
 
   var PERM_LABELS = {
     'files.browse': 'Browse folders & file lists',
@@ -2142,34 +2191,7 @@ function resumeUploadSession() {
   };
   function permLabel(p) { return PERM_LABELS[p] || ''; }
 
-  function permCheckboxes(selected) {
-    return state.allPerms.map(function (p) {
-      return '<label><input type="checkbox" value="' + esc(p) + '"' + (selected.indexOf(p) >= 0 ? ' checked' : '') + '> <span>' + esc(p) + ' <span class="muted small">— ' + esc(permLabel(p)) + '</span></span></label>';
-    }).join('');
-  }
-  function openPermModal(u) {
-    state.permTarget = u.username;
-    $('permUserName').textContent = u.username;
-    $('extraPermsBox').innerHTML = permCheckboxes(u.extraPerms || []);
-    $('denyPermsBox').innerHTML = permCheckboxes(u.denyPerms || []);
-    openModal($('permBackdrop'), $('permBackdrop').querySelector('input[type="checkbox"]'));
-  }
-  function collectChecked(boxId) {
-    return Array.prototype.slice.call(document.querySelectorAll('#' + boxId + ' input:checked')).map(function (i) { return i.value; });
-  }
-  $('permSaveBtn').addEventListener('click', function () {
-    apiJSON('/api/admin/users/' + encodeURIComponent(state.permTarget), 'PUT', {
-      extraPerms: collectChecked('extraPermsBox'), denyPerms: collectChecked('denyPermsBox')
-    }).then(function () {
-      closeModal($('permBackdrop'));
-      toast('Permissions updated for ' + state.permTarget);
-      loadUsers();
-    }).catch(function (e) { toast(e.message, true); });
-  });
-  $('permCancelBtn').addEventListener('click', function () { closeModal($('permBackdrop')); });
-  $('permBackdrop').addEventListener('click', function (e) { if (e.target === this) closeModal(this); });
-
-  function loadRoles() {
+    function loadRoles() {
     api('/api/admin/roles').then(function (data) {
       state.rolesData = data;
       state.allPerms = data.permissions || state.allPerms;
@@ -2179,15 +2201,47 @@ function resumeUploadSession() {
         return '<th>' + esc(n) + '</th>';
       }).join('') + '</tr></thead><tbody>';
       perms.forEach(function (p) {
-        html += '<tr><td>' + esc(p) + '<div class="muted small">' + esc(permLabel(p)) + '</div></td>' + names.map(function (n) {
+        html += '<tr class="perm-main-row"><td class="perm-name-cell" data-perm-toggle="' + esc(p) + '">' + esc(p) + '<div class="muted small">' + esc(permLabel(p)) + '</div></td>' + names.map(function (n) {
           var def = data.roles[n] || { permissions: [] };
           var on = (def.permissions || []).indexOf(p) >= 0;
           return '<td><label class="matrix-check"><input type="checkbox" data-role-perm="' + esc(n) + '" value="' + esc(p) + '"' + (on ? ' checked' : '') + ' aria-label="' + esc(p) + ' for ' + esc(n) + '"></label></td>';
         }).join('') + '</tr>';
+        html += '<tr class="perm-detail-row" hidden><td colspan="' + (names.length + 1) + '"><div class="perm-detail">' + names.map(function (n) {
+          var def = data.roles[n] || { permissions: [] };
+          var on = (def.permissions || []).indexOf(p) >= 0;
+          return '<label class="perm-detail-item"><span>' + esc(n) + '</span><input type="checkbox" class="perm-detail-input" data-role-perm="' + esc(n) + '" data-perm="' + esc(p) + '" value="' + esc(p) + '"' + (on ? ' checked' : '') + ' aria-label="' + esc(p) + ' for ' + esc(n) + '"></label>';
+        }).join('') + '</div></td></tr>';
       });
       html += '</tbody></table>';
       $('rolesMatrix').innerHTML = html;
     }).catch(function (e) { toast(e.message, true); });
+  }
+  var rolesMatrixEl = $('rolesMatrix');
+  if (rolesMatrixEl && !rolesMatrixEl.dataset.bound) {
+    rolesMatrixEl.dataset.bound = '1';
+    rolesMatrixEl.addEventListener('click', function (e) {
+      var cell = e.target.closest ? e.target.closest('.perm-name-cell') : null;
+      if (!cell) return;
+      var row = cell.closest('tr');
+      var detail = row && row.nextElementSibling;
+      if (detail && detail.classList.contains('perm-detail-row')) {
+        var open = detail.hidden;
+        detail.hidden = !open;
+        detail.setAttribute('data-open', open ? '1' : '0');
+        if (open) {
+          detail.querySelectorAll('.perm-detail-input').forEach(function (di) {
+            var main = document.querySelector('input[data-role-perm="' + di.dataset.rolePerm + '"][value="' + di.dataset.perm + '"]:not(.perm-detail-input)');
+            if (main) di.checked = main.checked;
+          });
+        }
+      }
+    });
+    rolesMatrixEl.addEventListener('change', function (e) {
+      var di = e.target;
+      if (!di.classList || !di.classList.contains('perm-detail-input')) return;
+      var main = document.querySelector('input[data-role-perm="' + di.dataset.rolePerm + '"][value="' + di.dataset.perm + '"]:not(.perm-detail-input)');
+      if (main) main.checked = di.checked;
+    });
   }
   $('saveRolesBtn').addEventListener('click', function () {
     if (!state.rolesData) return;
@@ -2195,7 +2249,7 @@ function resumeUploadSession() {
     (state.rolesData.roleNames || ['admin', 'owner', 'family']).forEach(function (n) {
       roles[n] = {
         label: (state.rolesData.roles[n] || {}).label || n,
-        permissions: Array.prototype.slice.call(document.querySelectorAll('input[data-role-perm="' + n + '"]:checked')).map(function (i) { return i.value; })
+        permissions: Array.prototype.slice.call(document.querySelectorAll('input[data-role-perm="' + n + '"]:not(.perm-detail-input):checked')).map(function (i) { return i.value; })
       };
     });
     apiJSON('/api/admin/roles', 'PUT', { roles: roles })

@@ -738,8 +738,8 @@ label.field > span.pw-row { display: flex; }
   #tab-audit th:nth-child(5),#tab-audit td:nth-child(5){display:none}
   #tab-users .table-scroll{overflow:visible}
   #tab-users table{min-width:0;width:100%}
-  #tab-users th:nth-child(4),#tab-users td:nth-child(4),
-  #tab-users th:nth-child(5),#tab-users td:nth-child(5){display:none}
+  #tab-users th:nth-child(3),#tab-users td:nth-child(3),
+  #tab-users th:nth-child(4),#tab-users td:nth-child(4){display:none}
   #tab-users td{vertical-align:middle}
   #tab-users select{min-width:96px;min-height:42px}
   #tab-roles .table-scroll{overflow-x:auto}
@@ -748,3 +748,42 @@ label.field > span.pw-row { display: flex; }
 }
 
 #tab-roles td:first-child,#tab-roles th:first-child{background:#151c30}
+
+/* fix2: symmetrical eco/storage, fixed user menu, pager alignment, admin/mobile layouts */
+.portal-top{align-items:stretch}
+.portal-top>*{min-height:0}
+.eco-wrap{height:100%}
+.eco-tile{height:100%;align-items:center;box-sizing:border-box}
+.eco-tile .eco-text{flex:1 1 auto;min-width:0}
+@media (min-width:681px){
+  .eco-tile .eco-head{flex:0 0 auto}
+  .eco-tile h3{white-space:nowrap}
+}
+#userActionMenu{position:fixed;z-index:120;min-width:190px;display:flex;flex-direction:column;padding:.35rem}
+#userActionMenu[hidden]{display:none}
+.user-action-menu button{display:block;width:100%;text-align:left;padding:.55rem .7rem}
+.files-pager{flex-wrap:wrap;row-gap:.4rem}
+.files-pager .muted{flex:1 1 auto;text-align:center;min-width:110px}
+#view-admin .tabs{align-items:stretch}
+#view-admin .tabs .tab-btn{display:flex;align-items:center;justify-content:center;min-height:48px}
+@media (max-width:680px){
+  .files-pager .muted{order:-1;flex-basis:100%}
+  #fileBulkBar .btn{display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:.45rem .65rem}
+  #fileBulkBar .btn svg{width:18px;height:18px}
+  #view-files .toolbar{align-items:stretch}
+  #view-files .toolbar .btn{min-height:48px}
+  #view-files .toolbar #refreshFilesBtn{flex:0 0 52px}
+  #tab-roles thead th:nth-child(n+2){display:none}
+  #tab-roles tbody tr:not(.perm-detail-row) td:nth-child(n+2){display:none}
+  .perm-detail-row{display:none}
+  .perm-detail-row[data-open="1"]{display:table-row}
+  .perm-name-cell{cursor:pointer}
+  .perm-detail{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;align-items:center}
+  .perm-detail-item{display:inline-flex;align-items:center;gap:.4rem;text-transform:capitalize}
+}
+.topbar-utils .btn svg{width:19px;height:19px;flex:0 0 auto}
+.brand .mark svg{width:22px;height:22px}
+.status-icon{font-weight:800;margin-left:.4rem}
+.status-icon.on{color:var(--green)}
+.status-icon.off{color:var(--rose)}
+#tab-users td{vertical-align:middle}
