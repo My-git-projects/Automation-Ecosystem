@@ -37,7 +37,9 @@ public class ApiProxyPlugin extends Plugin {
 
     // Opens http or https (HttpsURLConnection extends HttpURLConnection).
     static java.net.HttpURLConnection openHttp(String url) throws java.io.IOException {
-        return (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        MainActivity.applyLanHostnameVerifier(conn);
+        return conn;
     }
 
     private File uploadTemp;

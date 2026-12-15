@@ -12,6 +12,7 @@
         <trust-anchors>
             <certificates src="user" />
             <certificates src="system" />
+            <certificates src="@raw/mkcert_root" />
         </trust-anchors>
     </domain-config>
     <base-config cleartextTrafficPermitted="false">

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Home Server — Sign in</title>
+<script src="/api-shim.js"></script>
 <script>
 (function () {
   var t = null;
@@ -13,7 +14,7 @@
   }
   document.documentElement.setAttribute('data-theme', t);
   window.__homeTheme = t;
-  document.write('<link id="themeStylesheet" rel="stylesheet" href="/login-' + t + '.css">');
+  document.write('<link id="themeStylesheet" rel="stylesheet" href="/login-' + t + '.css?v=__HOME_UI_VERSION__">');
 })();
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F7CFF' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10.5 12 3l9 7.5'/%3E%3Cpath d='M5.5 9v11h13V9'/%3E%3Crect x='8.6' y='12.2' width='6.8' height='2.1' rx='1'/%3E%3Crect x='8.6' y='15.7' width='6.8' height='2.1' rx='1'/%3E%3C/svg%3E">
@@ -35,13 +36,13 @@
     <form id="loginForm" novalidate>
       <label class="field">
         <span>Username</span>
-        <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <input id="username" name="username" type="text" autocomplete="username" required>
       </label>
 
       <label class="field">
         <span>Password</span>
         <span class="pw-row">
-          <input id="password" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
           <button type="button" id="togglePw" class="btn small-btn" aria-label="Show password">Show</button>
         </span>
       </label>
@@ -60,6 +61,7 @@
     </form>
   </section>
 </main>
+<script src="/api-shim.js"></script>
 <script>
 (function () {
   var form = document.getElementById('loginForm');
@@ -145,24 +147,8 @@
     });
   })();
 
-  // API base: relative on the website; in the bundled Android app the
-  // native ServerConfig plugin supplies the configured server URL.
-  var API_BASE = '';
-  var apiBaseReady = (function () {
-    try {
-      var plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ServerConfig;
-      if (plugin && typeof plugin.getServerUrl === 'function') {
-        return plugin.getServerUrl().then(function (r) {
-          if (r && r.url) API_BASE = String(r.url).replace(/\/+$/, '');
-        }).catch(function () {});
-      }
-    } catch (e) { /* not in the app shell */ }
-    return Promise.resolve();
-  })();
-  function apiUrl(p) { return API_BASE + p; }
-
   // Already signed in → bounce onward.
-  apiBaseReady.then(function () { return fetch(apiUrl('/api/auth/me'), { headers: { 'X-Home-App': '1' }, credentials: 'include' }); })
+  fetch('/api/auth/me', { headers: { 'X-Home-App': '1' } })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (me) { if (me && me.authenticated) location.replace(next); })
     .catch(function () {});
@@ -182,30 +168,13 @@
 
     submitBtn.disabled = true;
     submitBtn.textContent = 'Signing in…';
-    var loginHeaders = { 'Content-Type': 'application/json', 'X-Home-App': '1' };
-    var loginBody = JSON.stringify({ username: u, password: p });
-    var nativePlugin = null;
-    try { nativePlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ApiProxy; } catch (e) { /* website */ }
-    var loginPromise;
-    if (nativePlugin && typeof nativePlugin.fetchNative === 'function') {
-      // Bundled app: native transport (interception cannot forward POST bodies).
-      loginPromise = nativePlugin.fetchNative({ method: 'POST', path: '/api/auth/login', headers: loginHeaders, body: loginBody })
-        .then(function (res) {
-          var data = {};
-          try { data = JSON.parse(res.body || '{}'); } catch (e) { /* ignore */ }
-          return { ok: res.status >= 200 && res.status < 300, data: data };
-        });
-    } else {
-      loginPromise = apiBaseReady.then(function () { return fetch(apiUrl('/api/auth/login'), {
-        method: 'POST',
-        credentials: 'include',
-        headers: loginHeaders,
-        body: loginBody
-      }); }).then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (data) { return { ok: r.ok, data: data }; });
-      });
-    }
-    loginPromise.then(function (res) {
+    fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Home-App': '1' },
+      body: JSON.stringify({ username: u, password: p })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) { return { ok: r.ok, data: data }; });
+    }).then(function (res) {
       if (res.ok) { location.replace(next); return; }
       showError(res.data.error || 'Invalid username or password.');
     }).catch(function () {

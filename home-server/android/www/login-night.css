@@ -80,12 +80,7 @@ input:focus { outline: 2px solid var(--indigo); outline-offset: 1px; }
 @keyframes shake { 10%, 90% { transform: translateX(-1px); } 20%, 80% { transform: translateX(2px); } 30%, 50%, 70% { transform: translateX(-4px); } 40%, 60% { transform: translateX(4px); } }
 .shake { animation: shake 0.4s ease; }
 
-@keyframes login-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
-.login-card { animation: login-in 0.35s ease-out backwards; }
-.btn { transition: transform 0.12s ease; }
-.btn:active { transform: scale(0.98); }
-
-@media (prefers-reduced-motion: reduce) { .shake, .login-card { animation: none; } .btn:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
 
 /* p5d: compact landscape + button focus (exam U-08) */
 .btn:focus-visible { outline: 3px solid var(--indigo); outline-offset: 2px; }

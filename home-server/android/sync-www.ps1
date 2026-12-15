@@ -1,12 +1,47 @@
-<# Copies the web UI (home-server/public) into android/www so Capacitor
-   bundles the app inside the APK. Run after changing anything in public/,
-   then: npx cap sync android
+<# Bundles the LIVE web UI into android/www for the Capacitor APK.
+   Source of truth is the `livefix-vanilla` branch (the vanilla live UI —
+   NOT the React migration on the mainline branch). Extracts that branch's
+   home-server/public/* via git archive, then injects the Android-only
+   api-shim.js into the COPIED index.html/login.html (never the source).
+   Then copy www\* -> android\app\src\main\assets\public\ (manual fallback
+   while `npx cap sync` is broken by node_modules corruption), or cap sync.
 #>
 $ErrorActionPreference = 'Stop'
-$src = Join-Path $PSScriptRoot '..\public'
+$LiveRef = 'livefix-vanilla'
+$repoRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $dst = Join-Path $PSScriptRoot 'www'
-if (-not (Test-Path $src)) { throw "web source not found: $src" }
+
+$tmpZip = Join-Path $env:TEMP 'livefix-public.zip'
+$tmpDir = Join-Path $env:TEMP 'livefix-extract'
+Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue
+Remove-Item $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+git -C $repoRoot archive --format=zip -o $tmpZip $LiveRef home-server/public
+if ($LASTEXITCODE -ne 0) { throw "git archive failed for ref $LiveRef" }
+Expand-Archive $tmpZip -DestinationPath $tmpDir -Force
+$srcPublic = Join-Path $tmpDir 'home-server\public'
+if (-not (Test-Path $srcPublic)) { throw "extracted public/ not found under $tmpDir" }
+
+if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
 New-Item -ItemType Directory -Force $dst | Out-Null
-Copy-Item (Join-Path $src '*') $dst -Recurse -Force
-Write-Output "synced $src -> $dst"
+Copy-Item (Join-Path $srcPublic '*') $dst -Recurse -Force
+
+# Android-only transport shim (fetch/XHR -> ApiProxy plugin).
+Copy-Item (Join-Path $PSScriptRoot 'api-shim.js') (Join-Path $dst 'api-shim.js') -Force
+foreach ($name in @('index.html', 'login.html')) {
+    $p = Join-Path $dst $name
+    if (-not (Test-Path $p)) { continue }
+    $html = Get-Content $p -Raw -Encoding UTF8
+    if ($html -notmatch 'api-shim\.js') {
+        $tag = '<script src="/api-shim.js"></script>'
+        if ($html -match '<script') {
+            $html = $html -replace '(<script)', ($tag + "`n" + '$1')
+        } else {
+            $html = $html -replace '</body>', ($tag + "`n</body>")
+        }
+        [System.IO.File]::WriteAllText($p, $html, (New-Object System.Text.UTF8Encoding $false))
+    }
+}
+Write-Output "synced livefix-vanilla:home-server/public -> $dst (+ api-shim.js injected)"
 Get-ChildItem $dst -File | ForEach-Object { "  $($_.Name) ($($_.Length) bytes)" }
+Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue
+Remove-Item $tmpDir -Recurse -Force -ErrorAction SilentlyContinue

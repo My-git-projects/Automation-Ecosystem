@@ -375,7 +375,7 @@ td select { width: auto; min-height: 38px; padding: 0.3rem 0.5rem; }
 .modal pre.text-preview { background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 0.8rem; overflow: auto; max-height: 60vh; font-size: 0.85rem; white-space: pre-wrap; }
 
 .toast {
-  position: fixed; left: 50%; bottom: 1.3rem; transform: translateX(-50%) translateY(16px);
+  position: fixed; left: 50%; bottom: 1.3rem; transform: translateX(-50%);
   background: #fff; border: 2px solid var(--ink); color: var(--ink);
   box-shadow: 4px 4px 0 var(--ink);
   padding: 0.65rem 1.15rem; border-radius: 12px; opacity: 0; pointer-events: none;
@@ -496,49 +496,6 @@ label.matrix-check { display: flex; min-height: 44px; align-items: center; justi
 .notif-meta { color: var(--muted); font-size: 0.78rem; font-family: var(--mono); }
 .portal-banner-warn { border-left: 8px solid var(--amber); }
 .portal-banner-alert { border-left: 8px solid var(--rose); background: #FFF5F7; }
-/* web-animations: broadcast heads-up (one-shot, transform/opacity only;
-   global prefers-reduced-motion rules above disable all of these) */
-@keyframes banner-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes badge-pop { 0% { transform: scale(0.5); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
-@keyframes bell-wiggle { 0%, 100% { transform: rotate(0deg); } 20% { transform: rotate(12deg); } 40% { transform: rotate(-9deg); } 60% { transform: rotate(5deg); } 80% { transform: rotate(-2deg); } }
-.portal-banner-warn, .portal-banner-alert { animation: banner-in 0.28s ease-out; }
-.bell-badge.pop { animation: badge-pop 0.3s ease-out; }
-.bell-btn.wiggle svg { animation: bell-wiggle 0.5s ease; transform-origin: top center; }
-/* web-animations (dynamic pass): periodic unread pulse, staggered card
-   entrances (replay on every re-render via loadPortal/loadFiles/etc.),
-   smooth hover lift. animation-fill backwards so hover transform is not
-   overridden after the entrance finishes. */
-@keyframes bell-pulse { 0%, 16%, 100% { transform: rotate(0deg); } 4% { transform: rotate(10deg); } 8% { transform: rotate(-8deg); } 12% { transform: rotate(4deg); } }
-@keyframes card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-.bell-btn.has-unread svg { animation: bell-pulse 3s ease-in-out infinite; transform-origin: top center; }
-.areas > *, .file-grid > *, .link-tiles > *, .notes-grid > * { animation: card-in 0.35s ease-out backwards; }
-.areas > :nth-child(2), .file-grid > :nth-child(2), .link-tiles > :nth-child(2), .notes-grid > :nth-child(2) { animation-delay: 0.05s; }
-.areas > :nth-child(3), .file-grid > :nth-child(3), .link-tiles > :nth-child(3), .notes-grid > :nth-child(3) { animation-delay: 0.1s; }
-.areas > :nth-child(4), .file-grid > :nth-child(4), .link-tiles > :nth-child(4), .notes-grid > :nth-child(4) { animation-delay: 0.15s; }
-.areas > :nth-child(5), .file-grid > :nth-child(5), .link-tiles > :nth-child(5), .notes-grid > :nth-child(5) { animation-delay: 0.2s; }
-.areas > :nth-child(6), .file-grid > :nth-child(6), .link-tiles > :nth-child(6), .notes-grid > :nth-child(6) { animation-delay: 0.25s; }
-.areas > :nth-child(7), .file-grid > :nth-child(7), .link-tiles > :nth-child(7), .notes-grid > :nth-child(7) { animation-delay: 0.3s; }
-.areas > :nth-child(8), .file-grid > :nth-child(8), .link-tiles > :nth-child(8), .notes-grid > :nth-child(8) { animation-delay: 0.35s; }
-.tile { transition: transform 0.18s ease, box-shadow 0.18s ease; }
-.file-card, .link-tile, .note-card { transition: transform 0.18s ease; }
-.file-card:hover, .link-tile:hover, .note-card:hover { transform: translateY(-3px); }
-@media (prefers-reduced-motion: reduce) { .file-card:hover, .link-tile:hover, .note-card:hover { transform: none; } }
-/* web-animations (build pass 2): modal pop, FAB stagger (menu re-renders on
-   every open, so the entrance replays), button press, upload progress bar */
-@keyframes modal-in { from { opacity: 0; transform: scale(0.97) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }
-@keyframes fab-in { from { opacity: 0; transform: translateY(8px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
-.modal-backdrop.open .modal { animation: modal-in 0.22s ease-out; }
-.fab-menu .fab-opt { animation: fab-in 0.18s ease-out backwards; }
-.fab-menu .fab-opt:nth-last-child(2) { animation-delay: 0.03s; }
-.fab-menu .fab-opt:nth-last-child(3) { animation-delay: 0.06s; }
-.fab-menu .fab-opt:nth-last-child(4) { animation-delay: 0.09s; }
-.fab-menu .fab-opt:nth-last-child(5) { animation-delay: 0.12s; }
-.fab-menu .fab-opt:nth-last-child(6) { animation-delay: 0.15s; }
-.btn { transition: transform 0.12s ease; }
-.btn:not(.tile):active { transform: scale(0.97); }
-.upload-status .up-bar { flex: 1 1 120px; height: 8px; border-radius: 999px; background: #fff; border: 2px solid var(--ink); overflow: hidden; }
-.upload-status .up-fill { display: block; height: 100%; width: 0; background: var(--acid); transition: width 0.2s ease; }
-@media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } .upload-status .up-fill { transition: none; } }
 
 /* p5f-2: header restructure, bottom nav, profile, tabs, bell (day) */
 .profile-card { max-width: 560px; margin: 0 auto; }
@@ -673,8 +630,227 @@ label.field > span.pw-row { display: flex; }
   .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
 }
 
-/* Row action dropdown (admin users) */
-.user-action-menu{position:fixed;z-index:120;min-width:190px;padding:.35rem;display:flex;flex-direction:column;gap:.15rem;background:var(--card);border:2px solid var(--line);border-radius:.6rem;box-shadow:4px 4px 0 rgba(20,22,26,.85)}
-.user-action-menu button{text-align:left;background:transparent;border:0;padding:.45rem .6rem;border-radius:.4rem;font:inherit;cursor:pointer;color:inherit}
-.user-action-menu button:hover{background:var(--line-soft)}
-.user-action-menu button.danger{color:var(--rose)}
+/* p5f-7: bulk selection, preview favourite switch, mobile leveling fixes */
+.bulk-bar { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin:.4rem 0 .8rem; }
+.bulk-select-all { display:flex; gap:.45rem; align-items:center; font-weight:700; min-height:44px; cursor:pointer; }
+.bulk-select-all input, .file-select input { width:20px; height:20px; accent-color:var(--acid-dark); cursor:pointer; }
+.file-card .file-select { position:absolute; top:.45rem; left:.45rem; z-index:3; display:flex; min-width:44px; min-height:44px; align-items:center; justify-content:center; }
+.file-card.selected { outline:3px solid var(--acid); outline-offset:2px; }
+.fav-switch { display:flex; gap:.45rem; align-items:center; font-weight:700; cursor:pointer; min-height:44px; }
+.fav-switch input { width:20px; height:20px; accent-color:var(--acid-dark); cursor:pointer; }
+.trash-actions { display:grid; grid-template-columns:1fr 1fr; gap:.4rem; min-width:210px; }
+.trash-action-btn { width:100%; min-height:44px; white-space:normal; }
+@media (max-width: 680px) {
+  #view-files .toolbar .grow { flex:1 1 100%; min-width:0; }
+  #view-files .toolbar #newFolderBtn, #view-files .toolbar #uploadFolderBtn, #view-files .toolbar #refreshFilesBtn { flex:1 1 0; min-height:44px; }
+  .file-card .card-menu-btn { position:static !important; grid-area:menu; align-self:center; justify-self:end; z-index:4; }
+  .file-card .card-menu { z-index:8; }
+  #trashList .card { overflow:hidden; }
+  #trashList .table-scroll { overflow-x:auto; max-width:100%; }
+  #trashList table { min-width:620px; }
+  .bottom-nav { justify-content:space-between; }
+  .bottom-nav [data-view] { flex:1 1 0 !important; min-width:0; }
+  .bottom-nav [data-view] span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+}
+
+.file-card.menu-open { z-index: 20; }
+
+/* p5f-8: whole file card clickable */
+.file-card { cursor: pointer; }
+
+/* p5f-9: trash item cards — actions out of the table column, aligned beside Delete all bar */
+.trash-items { display:flex; flex-direction:column; gap:.7rem; }
+.trash-item { display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; padding:.8rem .9rem; }
+.trash-select { display:flex; align-items:center; min-width:44px; min-height:44px; justify-content:center; cursor:pointer; }
+.trash-select input { width:20px; height:20px; cursor:pointer; }
+.trash-main { flex:1 1 220px; min-width:0; }
+.trash-main strong { overflow-wrap:anywhere; }
+.trash-main span { display:block; overflow-wrap:anywhere; }
+.trash-row-actions { display:flex; gap:.5rem; margin-left:auto; }
+.trash-row-actions .trash-action-btn { flex:1 1 0; min-width:132px; min-height:44px; }
+@media (max-width: 680px) {
+  .trash-row-actions { flex-basis:100%; margin-left:0; }
+  .trash-row-actions .trash-action-btn { min-width:0; }
+}
+
+/* p5f-10: server monitor, audit log, transfer visibility */
+.sys-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.sys-row{display:flex;justify-content:space-between;gap:1rem;padding:.35rem 0;border-bottom:1px solid var(--line,rgba(127,127,127,.25))}
+.sys-row:last-child{border-bottom:0}
+.sys-log-row{display:grid;gap:.1rem;padding:.45rem 0;border-bottom:1px solid var(--line,rgba(127,127,127,.25));overflow-wrap:anywhere}
+.sys-log-row:last-child{border-bottom:0}
+@media(max-width:680px){.sys-grid{grid-template-columns:1fr}}
+
+.sys-pager{display:flex;gap:.6rem;align-items:center;margin-top:.6rem}
+
+/* step1: preview overlay nav, favourite star, upload panel, eco tile, admin tabs/menu */
+.preview-stage{position:relative}
+.preview-nav-btn{position:absolute;top:50%;transform:translateY(-50%);z-index:6;width:48px;height:48px;border-radius:999px;font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center;background:rgba(8,12,24,.55);color:#fff;border:1px solid rgba(255,255,255,.4);cursor:pointer}
+.preview-nav-btn:disabled{opacity:.3;cursor:default}
+.preview-nav-prev{left:10px}
+.preview-nav-next{right:10px}
+.fav-star{background:none;border:0;cursor:pointer;font-size:24px;line-height:1;padding:6px 8px;color:var(--muted,#888)}
+.fav-star.on{color:#f5b301}
+.upload-panel{border:2px solid var(--acid,#3b5bdb);border-radius:14px;padding:.6rem .8rem;margin:.2rem 0 .8rem;background:rgba(127,150,255,.08)}
+.eco-tile .eco-text{min-width:0;flex:1 1 auto}
+.eco-wrap:has(.eco-edit-btn) .eco-tile{padding-right:5.2rem}
+.superuser-badge{font-weight:700;font-size:.8rem;padding:.2rem .55rem;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.user-row-actions{position:relative}
+.user-action-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;min-width:190px}
+@media (max-width:680px){
+  #view-admin .tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:.5rem;padding-bottom:.35rem;scrollbar-width:thin}
+  #view-admin .tabs .tab-btn{flex:0 0 auto;white-space:nowrap;min-height:44px}
+}
+
+/* livefix: eco tile desktop alignment, admin tables/menus, mobile toolbar/bulk/topbar */
+.eco-tile .eco-text{flex:1 1 auto;min-width:0;padding-right:.4rem}
+.eco-tile .eco-status-line{overflow-wrap:anywhere}
+.user-row-actions{position:relative}
+.user-action-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:80;min-width:185px;display:flex;flex-direction:column;padding:.35rem}
+.user-action-menu[hidden]{display:none}
+.user-action-menu button{display:block;width:100%;text-align:left;padding:.55rem .7rem;background:none;border:0;border-radius:8px;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}
+.user-action-menu button:hover{background:rgba(127,150,255,.14)}
+#view-admin .tabs .tab-btn{white-space:nowrap}
+@media (max-width: 1024px){
+  .user-chip .who{display:none}
+  #logoutBtn .logout-text{display:none}
+  #logoutBtn{min-width:44px;padding-left:.55rem;padding-right:.55rem}
+}
+@media (max-width: 680px){
+  #view-admin .tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  #view-admin .tabs .tab-btn{width:100%;white-space:normal;text-align:center}
+  #view-files .toolbar{display:flex;flex-wrap:wrap}
+  #view-files .toolbar .grow{flex:1 1 100%}
+  #view-files .toolbar #newFolderBtn,#view-files .toolbar #uploadFolderBtn{flex:1 1 0}
+  #view-files .toolbar #refreshFilesBtn{flex:0 0 48px;padding-left:.4rem;padding-right:.4rem}
+  .refresh-text{display:none}
+  #fileBulkBar{flex-wrap:nowrap;overflow-x:auto;padding-bottom:.3rem}
+  #fileBulkBar .bulk-select-all .select-all-text{display:none}
+  #fileBulkBar .btn{flex:0 0 auto}
+  #fileSelectedCount{display:none}
+  #tab-audit table{table-layout:fixed;width:100%}
+  #tab-audit td{overflow-wrap:anywhere;font-size:.82rem}
+  #tab-audit th:nth-child(5),#tab-audit td:nth-child(5){display:none}
+  #tab-users .table-scroll{overflow:visible}
+  #tab-users table{min-width:0;width:100%}
+  #tab-users th:nth-child(3),#tab-users td:nth-child(3),
+  #tab-users th:nth-child(4),#tab-users td:nth-child(4){display:none}
+  #tab-users td{vertical-align:middle}
+  #tab-users select{min-width:96px;min-height:42px}
+  #tab-roles .table-scroll{overflow-x:auto}
+  #tab-roles table{border-collapse:separate;border-spacing:0}
+  #tab-roles td:first-child,#tab-roles th:first-child{position:sticky;left:0;z-index:2;min-width:150px;max-width:190px;overflow-wrap:anywhere}
+}
+
+#tab-roles td:first-child,#tab-roles th:first-child{background:#fff}
+
+/* fix2: symmetrical eco/storage, fixed user menu, pager alignment, admin/mobile layouts */
+.portal-top{align-items:stretch}
+.portal-top>*{min-height:0}
+.eco-wrap{height:100%}
+.eco-tile{height:100%;align-items:center;box-sizing:border-box}
+.eco-tile .eco-text{flex:1 1 auto;min-width:0}
+@media (min-width:681px){
+  .eco-tile .eco-head{flex:0 0 auto}
+  .eco-tile h3{white-space:nowrap}
+}
+#userActionMenu{position:fixed;z-index:120;min-width:190px;display:flex;flex-direction:column;padding:.35rem}
+#userActionMenu[hidden]{display:none}
+.user-action-menu button{display:block;width:100%;text-align:left;padding:.55rem .7rem}
+.files-pager{flex-wrap:wrap;row-gap:.4rem}
+.files-pager .muted{flex:1 1 auto;text-align:center;min-width:110px}
+#view-admin .tabs{align-items:stretch}
+#view-admin .tabs .tab-btn{display:flex;align-items:center;justify-content:center;min-height:48px}
+@media (max-width:680px){
+  .files-pager .muted{order:-1;flex-basis:100%}
+  #fileBulkBar .btn{display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:.45rem .65rem}
+  #fileBulkBar .btn svg{width:18px;height:18px}
+  #view-files .toolbar{align-items:stretch}
+  #view-files .toolbar .btn{min-height:48px}
+  #view-files .toolbar #refreshFilesBtn{flex:0 0 52px}
+  #tab-roles thead th:nth-child(n+2){display:none}
+  #tab-roles tbody tr:not(.perm-detail-row) td:nth-child(n+2){display:none}
+  .perm-detail-row{display:none}
+  .perm-detail-row[data-open="1"]{display:table-row}
+  .perm-name-cell{cursor:pointer}
+  .perm-detail{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;align-items:center}
+  .perm-detail-item{display:inline-flex;align-items:center;gap:.4rem;text-transform:capitalize}
+}
+.topbar-utils .btn svg{width:19px;height:19px;flex:0 0 auto}
+.brand .mark svg{width:22px;height:22px}
+.status-icon{font-weight:800;margin-left:.4rem}
+.status-icon.on{color:var(--green)}
+.status-icon.off{color:var(--rose)}
+#tab-users td{vertical-align:middle}
+
+/* fix3: compact eco/storage symmetry, compact fixed user menu, pager + bulk + topbar alignment */
+.portal-top{align-items:stretch}
+.portal-top>*{min-height:0}
+.eco-wrap{height:100%}
+.eco-tile{height:100%;align-items:center;box-sizing:border-box;padding:.8rem 1.05rem}
+.eco-tile .eco-text{flex:1 1 auto;min-width:0}
+.eco-tile .eco-status-line{flex-wrap:wrap;line-height:1.35}
+@media (min-width:681px){
+  .eco-tile .eco-head{display:contents}
+  .eco-tile h3{white-space:normal}
+}
+.storage-card{display:flex;flex-direction:column;justify-content:center;height:100%;box-sizing:border-box}
+#userActionMenu{position:fixed;left:auto;right:auto;top:auto;width:max-content;max-width:min(300px,92vw);height:auto;max-height:70vh;overflow:auto}
+#userActionMenu button{padding:.55rem .85rem;font-size:.95rem;line-height:1.3}
+.brand .mark svg{width:26px;height:26px}
+.topbar-utils .btn svg{width:20px;height:20px}
+#view-admin .tabs{box-sizing:border-box;width:100%;max-width:100%}
+#view-admin .tabs .tab-btn{min-width:0;box-sizing:border-box}
+@media (max-width:680px){
+  #view-admin .tabs .tab-btn{min-height:52px}
+  #fileBulkBar .btn{line-height:1.15}
+  #fileBulkBar .btn svg{display:block;margin:0 auto}
+  .files-pager{flex-wrap:wrap;row-gap:.35rem}
+  .files-pager .muted{flex:1 1 100%;order:-1;text-align:center}
+  .files-pager .btn{flex:1 1 0;min-height:44px}
+  #view-trash .card{margin-top:.7rem}
+  #view-trash>p{margin-bottom:.4rem}
+  #tab-users .card{overflow:visible}
+}
+
+#userActionMenu{bottom:auto;height:auto;max-height:80vh}
+
+/* fix4: pager spacing, icon-only bulk buttons on mobile, roles wrap, compact topbar */
+.files-pager{width:100%;justify-content:space-between;box-sizing:border-box}
+.files-pager .muted{flex:1 1 auto;text-align:center;min-width:120px}
+#tab-roles table{table-layout:fixed;width:100%}
+#tab-roles .perm-name-cell{overflow-wrap:anywhere}
+#tab-roles td{overflow-wrap:anywhere}
+.user-chip{padding:.32rem .65rem;font-size:.82rem}
+.topbar-utils .btn{padding:.38rem .55rem}
+@media (max-width:680px){
+  #fileBulkBar .btn-label{display:none}
+  #fileBulkBar .btn{flex-direction:row;min-width:48px;justify-content:center;padding:.5rem .6rem}
+  #tab-roles .table-scroll{overflow:visible}
+  #tab-roles table{min-width:0}
+  .perm-name-cell{overflow-wrap:anywhere;line-height:1.35}
+  .files-pager .muted{flex-basis:100%}
+}
+
+/* fix5: roles permission names wrap to two lines on mobile (both themes) */
+@media (max-width:680px){
+  #tab-roles .table-scroll{overflow-x:auto;overflow-y:visible}
+  #tab-roles table{min-width:0;width:100%}
+  #tab-roles td:first-child,#tab-roles th:first-child{min-width:168px;max-width:190px}
+  #tab-roles .perm-name-cell{overflow-wrap:anywhere;word-break:break-word;line-height:1.35}
+  #tab-roles td{overflow-wrap:anywhere}
+}
+
+/* fix5 (day theme only): pager spacing + button shadow clearance */
+.files-pager{width:100%;box-sizing:border-box;padding:.45rem .8rem .85rem;margin:.45rem 0 .25rem}
+.files-pager .btn{margin-bottom:2px}
+
+/* fix5b: mobile roles single-column wrap (no sticky needed once role cols hidden) */
+@media (max-width:680px){
+  #tab-roles td:first-child,#tab-roles th:first-child{position:static;min-width:0;max-width:none;width:auto}
+  #tab-roles .muted{overflow-wrap:anywhere}
+}
+
+/* fix5c: permission name cell wraps despite perm-matrix nowrap */
+#tab-roles .perm-name-cell{white-space:normal}
+#tab-roles .perm-name-cell .muted{white-space:normal;overflow-wrap:anywhere}

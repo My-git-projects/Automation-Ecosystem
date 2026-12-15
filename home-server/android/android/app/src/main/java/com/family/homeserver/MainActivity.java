@@ -26,25 +26,50 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.KeyStore;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateFactory;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import javax.net.ssl.HttpsURLConnection;
 
 public class MainActivity extends BridgeActivity {
 
     static final String PREFS = "homeserver";
     static final String KEY_SERVER_URL = "server_url";
-    // Centrino default over Tailscale HTTPS (publicly valid cert via
-    // `tailscale cert`, verified 2026-12-14; MagicDNS name on the tailnet).
-    // Fallback direct-LAN URL: https://192.168.10.9 (mkcert home CA).
+    // Centrino live default: direct-LAN HTTPS https://192.168.10.9 (port 443,
+    // mkcert home CA — bundled as @raw/mkcert_root trust anchor). The
+    // Tailscale MagicDNS name (https://alpine-home.tail8add60.ts.net,
+    // publicly valid cert) remains an allowed alternative in the dialog.
     // The web UI is bundled in the APK; this URL is only the API base the
     // bundled app talks to (exposed via ServerConfigPlugin).
-    private static final String DEFAULT_SERVER_URL = "https://alpine-home.tail8add60.ts.net";
+    private static final String DEFAULT_SERVER_URL = "https://192.168.10.9";
 
     // Opens http or https (HttpsURLConnection extends HttpURLConnection, so the
     // existing HttpURLConnection-typed code works for both schemes).
     static java.net.HttpURLConnection openHttp(String url) throws java.io.IOException {
-        return (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        applyLanHostnameVerifier(conn);
+        return conn;
+    }
+
+    // Centrino's LE cert is issued for the tailnet MagicDNS name only (no IP
+    // SAN), so default hostname verification rejects https://192.168.10.9
+    // even though the chain validates. Accept private-LAN/localhost hosts
+    // when the chain is valid (custom verifier runs AFTER chain validation);
+    // all other hosts keep the strict default verification.
+    static void applyLanHostnameVerifier(java.net.HttpURLConnection conn) {
+        if (!(conn instanceof HttpsURLConnection)) return;
+        HttpsURLConnection https = (HttpsURLConnection) conn;
+        https.setHostnameVerifier((host, session) -> {
+            if (host.equals("localhost") || host.startsWith("192.168.")
+                    || host.startsWith("10.") || host.startsWith("172.")) {
+                return true;
+            }
+            return HttpsURLConnection.getDefaultHostnameVerifier().verify(host, session);
+        });
     }
 
 
@@ -119,7 +144,7 @@ public class MainActivity extends BridgeActivity {
         String saved = prefs.getString(KEY_SERVER_URL, null);
         if (saved == null || saved.isEmpty()) {
             showServerDialog(DEFAULT_SERVER_URL, "Connect to your Home Server",
-                    "Enter the server address (example: https://alpine-home.tail8add60.ts.net). "
+                    "Enter the server address (example: https://192.168.10.9). "
                             + "Leave as-is if you are not sure; you can change it later by clearing app storage.",
                     (url) -> {
                         saveAndLoad(url);
@@ -203,7 +228,7 @@ public class MainActivity extends BridgeActivity {
                     if (!url.startsWith("http://") && !url.startsWith("https://")) url = "https://" + url;
                     while (url.endsWith("/")) url = url.substring(0, url.length() - 1);
                     if (!isAllowedServerUrl(url)) {
-                        Toast.makeText(this, "Only home-network addresses are allowed (e.g. https://alpine-home.tail8add60.ts.net).", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, "Only home-network addresses are allowed (e.g. https://192.168.10.9).", Toast.LENGTH_LONG).show();
                         showServerDialog(url, title, message, onSave, onCancel);
                         return;
                     }
