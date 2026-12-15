@@ -2,7 +2,7 @@
 
 Run (from the assistant/ folder, venv active):
     python server.py
-Then open http://127.0.0.1:8765
+Then open http://127.0.0.1:8770 (ports 8765/8766 are never bound; see PORT below)
 
 Everything binds to 127.0.0.1 only. The model can only call the whitelisted tools in tools.py.
 Uploaded files live in memory only (they disappear when the server stops).
@@ -18,6 +18,11 @@ import sys
 import uuid
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Optional
+
+import hashlib
+import hmac
+import secrets
+from urllib.parse import urlparse
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
@@ -36,12 +41,43 @@ INDEX_HTML = BASE_DIR / "static" / "index.html"
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 DEFAULT_MODEL = os.environ.get("ASSISTANT_MODEL", "qwen3:4b")
 HOST = os.environ.get("ASSISTANT_HOST", "127.0.0.1")
-PORT = int(os.environ.get("ASSISTANT_PORT", "8765"))
+# Ports 8765/8766 must never be occupied by the assistant (user constraint,
+# phase 6.9): remap to the next allowed port starting at 8770.
+FORBIDDEN_PORTS = {8765, 8766}
+PORT = int(os.environ.get("ASSISTANT_PORT", "8770"))
+while PORT in FORBIDDEN_PORTS:
+    PORT += 1
+# --- Per-launch token auth (phase 6.14, bughunter+QA reviewed) ---
+# Token comes from ASSISTANT_TOKEN (launcher-generated) or is minted per-process.
+# ASSISTANT_NO_AUTH=1 is a loud dev/test bypass, refused on non-loopback binds.
+NO_AUTH = os.environ.get("ASSISTANT_NO_AUTH") == "1" and HOST in ("127.0.0.1", "localhost", "::1")
+TOKEN_FROM_ENV = bool(os.environ.get("ASSISTANT_TOKEN"))
+AUTH_TOKEN = os.environ.get("ASSISTANT_TOKEN") or secrets.token_urlsafe(32)
+AUTH_TOKEN_HASH = hashlib.sha256(AUTH_TOKEN.encode()).hexdigest()
+TOKEN_ID = AUTH_TOKEN_HASH[:8]
+
+
+def _token_ok(candidate: str) -> bool:
+    if NO_AUTH:
+        return True
+    if not candidate:
+        return False
+    return hmac.compare_digest(hashlib.sha256(candidate.encode()).hexdigest(), AUTH_TOKEN_HASH)
+
+
+def _token_file() -> Path:
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home())
+    return Path(base) / "AutomationAssistant" / "token.txt"
+
+
 # 4 GB VRAM: default to 4K for lower KV-cache pressure; allow an 8K override.
 NUM_CTX = max(2048, min(8192, int(os.environ.get("ASSISTANT_NUM_CTX", "4096"))))
 # qwen3 "thinking": off by default (faster, no raw reasoning in the reply). ASSISTANT_THINK=1 turns it on;
 # any reasoning the model still returns is shown in a collapsible section instead of the answer.
-THINK = os.environ.get("ASSISTANT_THINK", "0") == "1"
+# p6.17 measured: think=true is FASTER to first answer token than think=false on
+# this Ollama+qwen3 build (39s vs 60-98s) because think=false leaks reasoning into
+# content at full length, while proper thinking streams separately and stops.
+THINK = os.environ.get("ASSISTANT_THINK", "1") == "1"
 MAX_TOOL_ROUNDS = 3
 FITS_4GB_MAX_GB = 3.2  # rough: weights above this tend to spill to CPU on a 4 GB card
 CHARS_PER_TOKEN = 3.5
@@ -51,7 +87,10 @@ MAX_FILES = 8
 TOOL_INTENT_RE = re.compile(
     r"\b(run\s+(?:the\s+)?(?:tests?|test suite|e2e|playwright)|start\s+(?:the\s+)?dashboard|"
     r"check\s+(?:the\s+)?status|current\s+status|list\s+(?:android\s+)?devices|"
-    r"latest\s+report|last\s+run|append\s+(?:a\s+)?note)\b",
+    r"latest\s+report|last\s+run|append\s+(?:a\s+)?note|"
+    r"triage|failed\s+cases?|why\s+did\s+.{0,30}fail|inspect\s+(?:the\s+)?script|healing\s+patch|heal\s+(?:the\s+)?test|"
+    r"how\s+(?:do|can)\s+i|faq|home[-\s]?server|centrino|search\s+(?:the\s+)?web|look\s+up\s+online|latest\s+news|"
+    r"weather|forecast|current\s+(?:time|date|temperature)|today'?s\s+(?:news|weather)|stock\s+price|who\s+won)\b",
     re.I,
 )
 GROUNDING_RE = re.compile(
@@ -87,18 +126,66 @@ QUICK_ACTIONS: Dict[str, Dict[str, Any]] = {
     "start_dashboard": {"tool": "start_dashboard", "args": {}},
     "run_e2e": {"tool": "run_test_suite", "args": {"suite": "test:e2e"}},
     "summarize_last_run": {"tool": "parse_latest_report", "args": {"project": "all"}},
+    "ai_triage": {"tool": "triage_failures", "args": {"project": "local-sandbox"}},
 }
 
 app = FastAPI(title="Automation-Ecosystem Assistant", docs_url=None, redoc_url=None)
 LOGGER = logging.getLogger("automation_assistant")
+
+
+@app.middleware("http")
+async def _auth_middleware(request: Request, call_next):
+    # Host allowlist (DNS-rebinding defense-in-depth, applies to every route).
+    host_hdr = (request.headers.get("host") or "").rsplit("@", 1)[-1]
+    hostname = urlparse(f"//{host_hdr}").hostname or ""
+    if hostname not in ("127.0.0.1", "localhost", "::1", "testserver"):
+        return JSONResponse({"detail": "Invalid host."}, status_code=421)
+    path = request.url.path
+    if path == "/" and request.method == "GET":
+        return await call_next(request)
+    if path == "/api/health" and request.method == "GET":
+        if _token_ok(request.headers.get("x-assistant-token") or ""):
+            return await call_next(request)
+        return JSONResponse({"ok": True, "token_id": TOKEN_ID})
+    if not _token_ok(request.headers.get("x-assistant-token") or ""):
+        return JSONResponse({"detail": "Unauthorized: open the assistant via launch-assistant.bat."},
+                            status_code=401)
+    return await call_next(request)
 FILES: Dict[str, Dict[str, Any]] = {}  # file_id -> {id, name, kind, size_bytes, text, notes}
 
 
 @app.on_event("startup")
 async def warm_voice_model() -> None:
     """Warm STT off the event loop so model loading does not delay server startup."""
+    if NO_AUTH:
+        print("[auth] ASSISTANT_NO_AUTH=1: token auth DISABLED (dev/test only).", flush=True)
+    else:
+        try:
+            tf = _token_file()
+            tf.parent.mkdir(parents=True, exist_ok=True)
+            tf.write_text(AUTH_TOKEN, encoding="utf-8")
+        except Exception:
+            pass  # token file is a launcher-reuse convenience, never fatal
+    # Pre-warm the chat model (p6.17) so the first user message doesn't pay load time.
+    async def _prewarm() -> None:
+        try:
+            async with httpx.AsyncClient(timeout=120) as client:
+                await client.post(f"{OLLAMA_URL}/api/chat", json={
+                    "model": DEFAULT_MODEL, "stream": False, "keep_alive": "10m", "think": False,
+                    "messages": [{"role": "user", "content": "Reply with: ok"}],})
+        except Exception:
+            pass  # warm-up is best-effort; Ollama may simply be offline
+    asyncio.create_task(_prewarm())
     if voice._has_module("faster_whisper"):
         asyncio.create_task(asyncio.to_thread(voice.initialize_whisper))
+
+
+@app.on_event("shutdown")
+async def _remove_token_file() -> None:
+    try:
+        _token_file().unlink(missing_ok=True)
+    except Exception:
+        pass
 
 
 class Msg(BaseModel):
@@ -114,6 +201,7 @@ class ChatRequest(BaseModel):
     file_ids: List[str] = Field(default_factory=list)
     voice_input: bool = False
     confirmed_voice_tools: List[str] = Field(default_factory=list)
+    confirmed_tools: List[str] = Field(default_factory=list)
 
 
 class WakeRequest(BaseModel):
@@ -212,12 +300,92 @@ def fmt_report(res: Dict[str, Any]) -> str:
     return "\n".join(out)
 
 
+def fmt_triage(res: Dict[str, Any]) -> str:
+    """Read-only AI triage screen (rendered as Markdown in the chat UI)."""
+    if not res.get("ok"):
+        return f"**AI Triage unavailable.** {res.get('error', '')}"
+    cases = res.get("failedCases") or []
+    lines = [f"**AI Triage** — project `{res.get('project')}`, model `{res.get('model')}` "
+             f"(read-only, template {res.get('templateVersion')})", ""]
+    if not cases:
+        lines.append("No failed cases in this scope. Nothing to triage.")
+        return "\n".join(lines)
+    # Group identical fingerprints (same failure repeated across runs) into one entry.
+    groups: Dict[str, Dict[str, Any]] = {}
+    order: List[str] = []
+    for c in cases:
+        key = c.get("fingerprint") or f"{c.get('caseId')}|{c.get('classification')}"
+        if key not in groups:
+            groups[key] = {**c, "runs": [], "count": 0}
+            order.append(key)
+        groups[key]["runs"].append(c.get("runId"))
+        groups[key]["count"] += 1
+    lines.append(f"{len(cases)} failed case(s) in {len(order)} distinct failure(s):")
+    lines.append("")
+    for key in order:
+        c = groups[key]
+        runs_txt = ", ".join(str(r) for r in dict.fromkeys(c["runs"]) if r)
+        mult = f" · ×{c['count']} runs" if c["count"] > 1 else ""
+        lines.append(f"- **{c.get('classification')}** ({c.get('confidence')}) · `{c.get('caseId')}`"
+                     f"{mult} in {runs_txt}" + (" · from cache" if c.get("fromCache") else ""))
+        if c.get("summary"):
+            lines.append(f"  {c['summary']}")
+        for ev in (c.get("evidence") or [])[:2]:
+            lines.append(f"  - evidence: {ev}")
+        for cause in (c.get("likelyCauses") or [])[:3]:
+            lines.append(f"  - likely: {cause}")
+        for nxt in (c.get("nextChecks") or [])[:3]:
+            lines.append(f"  - next: {nxt}")
+        if c.get("classification") == "script":
+            lines.append("  Script issue suspected. Shall I **inspect the script** for issues?")
+            lines.append("  If issues are confirmed, I will ask again before applying any healing patch.")
+        elif c.get("classification") == "runtime":
+            lines.append("  Runtime issue suspected; no test code will be changed.")
+        elif c.get("classification") == "unknown":
+            lines.append("  Investigation incomplete — retry **AI Triage** when Ollama responds; "
+                         "transient results are not cached.")
+    return "\n".join(lines)
+
+
 FORMATTERS = {
     "run_check_status": fmt_status,
     "start_dashboard": fmt_dashboard,
     "run_test_suite": fmt_run,
     "parse_latest_report": fmt_report,
+    "triage_failures": fmt_triage,
 }
+
+# Mutating tools always need explicit confirmation (text, voice, quick action).
+# apply_healing_patch additionally requires permitted=true (enforced in
+# triage.apply_healing_patch); the server injects it ONLY after confirmation.
+MUTATING_TOOLS = {"run_test_suite", "append_note", "apply_healing_patch"}
+
+# Tools gated behind an explicit confirmation prompt in the chat UI.
+CONFIRM_TOOLS = MUTATING_TOOLS | {"search_web"}
+
+
+def _confirmed_tools(req: ChatRequest) -> set:
+    return set(req.confirmed_voice_tools or []) | set(req.confirmed_tools or [])
+
+
+def confirmation_needed(name: str, confirmed) -> bool:
+    """True when a tool call must wait for the UI confirmation prompt."""
+    return name in CONFIRM_TOOLS and name not in set(confirmed or [])
+
+
+def with_confirmed_args(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    """Copy args, injecting the permission flags only after UI confirmation.
+
+    The model must never be able to grant itself permission: any
+    model-supplied permitted/opt_in value is overwritten here, and this is
+    only called when the tool is in the confirmed set.
+    """
+    out = dict(args or {})
+    if name == "apply_healing_patch":
+        out["permitted"] = True
+    elif name == "search_web":
+        out["opt_in"] = True
+    return out
 
 
 # ----------------------------------------------------------------------------
@@ -267,7 +435,15 @@ async def _stream_ollama(
         "messages": messages,
         "stream": True,
         "keep_alive": "10m",
-        "options": {"num_ctx": NUM_CTX, "temperature": 0.3},
+        # num_predict cap (p6.17): this Ollama+qwen3 build leaks reasoning into
+        # content; uncapped generation took 180-200s for one-line answers.
+        # 1024 bounds the worst case while leaving room for reasoning + answer.
+        # num_gpu=999 (p6.26 measured): forces full GPU offload on the 4 GB GTX
+        # 1650 Ti — baseline was a 38%CPU/62%GPU split at 13 tok/s; full GPU = 47 tok/s.
+        # Cap must leave room for reasoning + answer/tool-call when thinking is on
+        # (1024 was fully consumed by thinking on tool prompts -> empty replies, p6.30).
+        "options": {"num_ctx": NUM_CTX, "temperature": 0.3,
+                    "num_predict": 2048 if think else 1024, "num_gpu": 999},
     }
     if think is not None:
         payload["think"] = think  # qwen3: false skips the thinking phase (faster, no reasoning dump)
@@ -321,13 +497,17 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
             yield {"type": "error", "message": f"Unknown quick action '{req.quick_action}'"}
             return
         args = dict(qa["args"])
-        if req.voice_input and qa["tool"] in {"run_test_suite", "append_note"} and qa["tool"] not in req.confirmed_voice_tools:
+        if confirmation_needed(qa["tool"], _confirmed_tools(req)):
             yield {"type": "confirmation_required", "name": qa["tool"], "args": args}
             yield {"type": "done"}
             return
+        args = with_confirmed_args(qa["tool"], args)
         if req.quick_action == "summarize_last_run":
             ids = {p["id"] for p in _catalog_projects()}
             args["project"] = req.project if req.project in ids else "all"
+        if req.quick_action == "ai_triage":
+            import triage as _triage
+            args["project"] = req.project if req.project in _triage.ALLOWED_PROJECTS else "local-sandbox"
         result: Dict[str, Any] = {}
         try:
             async for ev in _exec_tool("qa-" + req.quick_action, qa["tool"], args):
@@ -362,6 +542,11 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
         yield {"type": "context", "files": report}
 
     system = SYSTEM_PROMPT
+    if "search_web" in _confirmed_tools(req):
+        # UI GenAI toggle (p6.28/p6.30): user pre-consented to realtime search.
+        system += ("\nWeb search is ENABLED for this request (user toggle on): for realtime or "
+                   "public-information questions (weather, news, current time/events), call "
+                   "search_web with a concise query instead of saying you have no access.")
     proj = next((p for p in _catalog_projects() if p["id"] == req.project), None)
     if proj:
         system += f" Selected project: {proj['name']} ({proj['id']})."
@@ -403,6 +588,7 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                 calls: List[Dict[str, Any]] = []
                 defer_qwen_content = "qwen3" in model.lower() and not send_think
                 qwen_content: List[str] = []
+                qwen_flushed = 0  # chars of post-</think> answer already streamed (p6.17 live flush)
                 try:
                     async for chunk in _stream_ollama(client, model, messages, tool_defs, send_think):
                         msg = chunk.get("message") or {}
@@ -411,12 +597,24 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                         if msg.get("content"):
                             if defer_qwen_content:
                                 qwen_content.append(msg["content"])
+                                # p6.17 live flush: once the reasoning tag closes,
+                                # stream the answer immediately instead of waiting
+                                # for end-of-generation.
+                                joined = "".join(qwen_content)
+                                if "</think>" in joined:
+                                    answer = joined.rsplit("</think>", 1)[-1]
+                                    if len(answer) > qwen_flushed:
+                                        delta = answer[qwen_flushed:]
+                                        qwen_flushed = len(answer)
+                                        text_parts.append(delta)
+                                        reply_text += delta
+                                        yield {"type": "token", "text": delta}
                             else:
                                 text_parts.append(msg["content"])
                                 reply_text += msg["content"]
                                 yield {"type": "token", "text": msg["content"]}
                         calls.extend(msg.get("tool_calls") or [])
-                    if defer_qwen_content:
+                    if defer_qwen_content and not qwen_flushed:
                         content = "".join(qwen_content)
                         # Some Ollama/Qwen builds put reasoning in `content` and only
                         # terminate it with </think>, even when think=false was sent.
@@ -447,11 +645,12 @@ async def _chat_events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
                     fn = call.get("function") or {}
                     name = str(fn.get("name", ""))
                     args = _parse_args(fn.get("arguments"))
-                    if req.voice_input and name in {"run_test_suite", "append_note"} and name not in req.confirmed_voice_tools:
+                    if confirmation_needed(name, _confirmed_tools(req)):
                         yield {"type": "confirmation_required", "name": name, "args": args}
                         confirmation_pending = True
                         confirmation_waiting = True
                         break
+                    args = with_confirmed_args(name, args)
                     tool_result: Dict[str, Any] = {}
                     async for ev in _exec_tool(f"t{round_no}-{i}", name, args):
                         yield ev
@@ -558,6 +757,147 @@ async def models() -> JSONResponse:
             {"models": [], "default": DEFAULT_MODEL, "error": f"Cannot read models from Ollama: {exc}"},
             status_code=502,
         )
+
+
+class RollbackRequest(BaseModel):
+    patch_id: str
+    confirmed: bool = False
+
+
+ENV_PATH = Path(__file__).resolve().parent.parent / "shared-state" / "assistant-env.json"
+
+
+@app.get("/api/env")
+async def get_env() -> Dict[str, Any]:
+    import triage as _triage
+    _triage.ENV_PATH = ENV_PATH
+    return {"ok": True, "env": _triage.current_env(), "allowed": list(_triage.ENVS)}
+
+
+@app.put("/api/env")
+async def put_env(req: Request) -> Dict[str, Any]:
+    import triage as _triage
+    _triage.ENV_PATH = ENV_PATH
+    try:
+        env = (await req.json()).get("env")
+    except Exception:
+        return {"ok": False, "error": "Invalid JSON."}
+    return _triage.set_env(str(env or ""))
+
+
+CHAT_HISTORY_PATH = Path(__file__).resolve().parent.parent / "shared-state" / "chat-history.json"
+CHAT_HISTORY_MAX_CHATS = 50
+CHAT_HISTORY_MAX_BYTES = 2 * 1024 * 1024
+
+
+@app.get("/api/chat-history")
+async def get_chat_history() -> Dict[str, Any]:
+    """Server-side chat history (p6.18) — token-authenticated via middleware."""
+    if not CHAT_HISTORY_PATH.exists():
+        return {"chats": []}
+    try:
+        data = json.loads(CHAT_HISTORY_PATH.read_text(encoding="utf-8"))
+        return {"chats": data if isinstance(data, list) else []}
+    except Exception:
+        return {"chats": []}
+
+
+@app.put("/api/chat-history")
+async def put_chat_history(req: Request) -> Dict[str, Any]:
+    body = await req.body()
+    if len(body) > CHAT_HISTORY_MAX_BYTES:
+        return {"ok": False, "error": "Chat history payload too large."}
+    try:
+        data = json.loads(body.decode("utf-8"))
+    except Exception:
+        return {"ok": False, "error": "Invalid JSON."}
+    chats = data.get("chats") if isinstance(data, dict) else None
+    if not isinstance(chats, list):
+        return {"ok": False, "error": "Expected {\"chats\": [...]}."}
+    CHAT_HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = CHAT_HISTORY_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(chats[:CHAT_HISTORY_MAX_CHATS], ensure_ascii=False), encoding="utf-8")
+    tmp.replace(CHAT_HISTORY_PATH)
+    return {"ok": True, "count": len(chats[:CHAT_HISTORY_MAX_CHATS])}
+
+
+EVIDENCE_IMG_DIRS = ("test-results", "reports", "dashboard")
+EVIDENCE_IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+
+
+@app.get("/api/evidence/file")
+async def evidence_file(path: str = Query(..., min_length=1, max_length=500)) -> FileResponse:
+    """Serve a failure screenshot for the triage evidence card (p6.13).
+
+    Contained to image files under test-results/, reports/, or dashboard/
+    inside the repo — everything else is refused."""
+    root = Path(__file__).resolve().parent.parent
+    target = (root / path.replace("\\", "/")).resolve()
+    allowed_roots = [(root / d).resolve() for d in EVIDENCE_IMG_DIRS]
+    if target.suffix.lower() not in EVIDENCE_IMG_EXTS or not target.exists() \
+            or not any(str(target).startswith(str(r) + "\\") or str(target).startswith(str(r) + "/")
+                       for r in allowed_roots):
+        raise HTTPException(404, "Evidence image not found.")
+    return FileResponse(target, headers={"Cache-Control": "private, max-age=300"})
+
+
+@app.get("/api/triage/context")
+async def triage_context(project: str = Query("local-sandbox"), case: Optional[str] = None,
+                         run: Optional[str] = None) -> Dict[str, Any]:
+    """Structured run context for the Home context bar / full inspector (read-only)."""
+    import triage as _triage
+    proj = project if project in _triage.ALLOWED_PROJECTS else "local-sandbox"
+    res = await asyncio.to_thread(_triage.triage_failures, proj)
+    if not res.get("ok"):
+        return {"ok": False, "error": res.get("error"), "project": proj}
+    cases = res.get("failedCases") or []
+    focused = None
+    if case:
+        focused = next((c for c in cases if c.get("caseId") == case), None)
+    if focused is None and run:
+        focused = next((c for c in cases if str(c.get("runId")) == str(run)), None)
+    if focused is None and cases:
+        focused = cases[0]
+    return {"ok": True, "project": proj, "model": res.get("model"),
+            "failedCases": cases, "focused": focused,
+            "counts": {"failed": len(cases),
+                       "script": sum(1 for c in cases if c.get("classification") == "script"),
+                       "runtime": sum(1 for c in cases if c.get("classification") == "runtime")}}
+
+
+@app.post("/api/healer/rollback")
+async def healer_rollback(req: RollbackRequest, request: Request) -> Dict[str, Any]:
+    """Undo an applied healing patch (git apply -R). Confirmation-gated server-side."""
+    # Same-origin guard (p6.11 security review): the UI always sends Origin on
+    # fetch POSTs; cross-site simple requests carry a foreign Origin -> refuse.
+    origin = request.headers.get("origin") or request.headers.get("referer") or ""
+    host = request.headers.get("host") or ""
+    if not origin or (urlparse(origin).netloc or "") != host:
+        return {"ok": False, "error": "Rollback refused: request did not originate from the assistant UI."}
+    if not req.confirmed:
+        return {"ok": False, "confirmation_required": True,
+                "error": "Rollback requires explicit user confirmation first."}
+    import triage as _triage
+    return await asyncio.to_thread(_triage.rollback_patch, req.patch_id)
+
+
+class VerifyRequest(BaseModel):
+    patch_id: str
+    confirmed: bool = False
+
+
+@app.post("/api/healer/verify")
+async def healer_verify(req: VerifyRequest, request: Request) -> Dict[str, Any]:
+    """Re-run the single patched spec (p6.12). Same-origin + confirmation gated."""
+    origin = request.headers.get("origin") or request.headers.get("referer") or ""
+    host = request.headers.get("host") or ""
+    if not origin or (urlparse(origin).netloc or "") != host:
+        return {"ok": False, "error": "Verify refused: request did not originate from the assistant UI."}
+    if not req.confirmed:
+        return {"ok": False, "confirmation_required": True,
+                "error": "Verification run requires explicit user confirmation first."}
+    import triage as _triage
+    return await asyncio.to_thread(_triage.verify_patch, req.patch_id)
 
 
 @app.post("/api/chat")
@@ -668,8 +1008,14 @@ async def control_wake_word(req: WakeRequest) -> Dict[str, Any]:
 
 @app.websocket("/ws/voice")
 async def voice_status_socket(websocket: WebSocket) -> None:
+    # Browser WS cannot set headers; the UI passes the token as the subprotocol.
+    protos = [p.strip() for p in (websocket.headers.get("sec-websocket-protocol") or "").split(",")]
+    candidate = next((p for p in protos if _token_ok(p)), "")
+    if not NO_AUTH and not candidate:
+        await websocket.close(code=4401)
+        return
     try:
-        await websocket.accept()
+        await websocket.accept(subprotocol=candidate or None)
         last_payload = None
         while True:
             payload = {"type": "voice_status", "voice": voice.status(), "wake_listener": voice_listener.listener.snapshot()}
@@ -686,6 +1032,10 @@ async def voice_status_socket(websocket: WebSocket) -> None:
 
 
 if __name__ == "__main__":
+    if HOST not in ("127.0.0.1", "localhost", "::1") and not (os.environ.get("ASSISTANT_ALLOW_LAN") == "1" and TOKEN_FROM_ENV and not NO_AUTH):
+        raise SystemExit(
+            f"Refusing to bind ASSISTANT_HOST={HOST!r}: LAN binds require ASSISTANT_ALLOW_LAN=1 AND an explicit ASSISTANT_TOKEN. "
+            "Use 127.0.0.1 (default). Note: token transits LAN in cleartext HTTP - trusted networks only.")
     import uvicorn
 
     uvicorn.run(app, host=HOST, port=PORT, log_level="info")

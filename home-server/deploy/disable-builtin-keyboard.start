@@ -1,0 +1,16 @@
+#!/bin/sh
+# Centrino (Alpine/OpenRC): disable the built-in PS/2 (i8042 serio0) keyboard
+# only. USB keyboards are unaffected and stay usable as a recovery path.
+# atkbd is built into the kernel, so a modprobe blacklist cannot disable it;
+# unbinding the driver from serio0 is the reversible equivalent.
+# Install: install -m 0755 disable-builtin-keyboard.start /etc/local.d/
+# Re-enable: echo serio0 > /sys/bus/serio/drivers/atkbd/bind
+#            (and remove this file so it stays enabled across reboots)
+
+unbind=/sys/bus/serio/drivers/atkbd/unbind
+dev=/sys/bus/serio/devices/serio0
+
+if [ -e "$dev/driver" ] && [ -w "$unbind" ]; then
+	echo serio0 >"$unbind"
+fi
+exit 0

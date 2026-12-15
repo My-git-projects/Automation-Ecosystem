@@ -127,17 +127,16 @@
   });
 
   /* -------- update log (what's new) -------- */
-  var APP_UI_VERSION = '1.0.8';
+  var APP_UI_VERSION = '1.0.9';
   // Latest version only, by policy: What's New never accumulates history
   // (in the app or on the website). Replace this entry on each release.
   var UPDATE_LOG = [
-    { version: '1.0.8', date: '2026-12-16', changes: [
-      'Logout now asks for confirmation first, so a stray tap no longer exits the portal window.',
-      'Update prompt redesigned: optional with Later, a red close icon at the prompt\u2019s corner, and a lit What\u2019s new button until you are on the latest app version.',
-      'What\u2019s new shows only the latest version \u2014 app updates in the app, website updates on the website.',
-      'Fingerprint / face unlock on the sign-in screen after 24 hours.',
-      'No more typing the server address: the app opens your home server directly.',
-      'Fixed dark-theme pagination label.'
+    { version: '1.0.9', date: '2026-12-16', changes: [
+      'Downloads now work in the app: single files and ZIP bulk downloads save to Downloads/HomeServer.',
+      'Fixed the file-card dropdown menu clipping on phones.',
+      'Thumbnails on later pages keep loading until they appear instead of failing silently.',
+      'Logout asks for confirmation, then lands on the sign-in screen with fingerprint unlock for the last user (switch user anytime below).',
+      'Fingerprint / face unlock on the sign-in screen (24-hour window from login).'
     ]}
   ];
   function inAppShell() {
@@ -1353,6 +1352,42 @@
     });
   })();
 
+  // Native downloads in the Android shell: WebView <a download> taps are
+  // swallowed by the API proxy (intercepted responses never reach the
+  // DownloadManager listener), and blob: ZIP downloads do not work in
+  // Capacitor WebViews at all. Route both through the native plugin,
+  // which streams with the session cookie into Downloads/HomeServer.
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[download]') : null;
+    if (!a || !inAppShell()) return;
+    e.preventDefault();
+    var href = a.getAttribute('href') || '';
+    var filename = a.getAttribute('download') || '';
+    if (!filename) {
+      try {
+        var pp = new URLSearchParams(href.split('?')[1] || '').get('path') || '';
+        filename = pp.split('/').pop() || 'download';
+      } catch (err) { filename = 'download'; }
+    }
+    var plug = window.Capacitor.Plugins.ServerConfig;
+    plug.downloadFile({ url: href, filename: filename }).then(function (r) {
+      toast(r && r.ok ? ('Downloaded ' + filename) : ('Download failed' + (r && r.error ? ': ' + r.error : '')));
+    }).catch(function () { toast('Download failed - check the connection and try again.', true); });
+  }, true);
+
+  // Thumb loads can time out behind the server generation queue (large
+  // folders / later pages): retry failed thumb <img> loads with backoff
+  // instead of leaving permanent broken tiles.
+  document.addEventListener('error', function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== 'IMG' || !t.src || t.src.indexOf('/api/files/thumb') === -1) return;
+    var n = parseInt(t.getAttribute('data-retry') || '0', 10);
+    if (n >= 3) return;
+    t.setAttribute('data-retry', String(n + 1));
+    var src = t.src;
+    setTimeout(function () { t.src = src; }, 1200 * (n + 1));
+  }, true);
+
   var searchTimer = null;
   $('fileSearch').addEventListener('input', function () {
     clearTimeout(searchTimer);
@@ -1387,6 +1422,14 @@
     if (!paths.length) return;
     state.transferActive = true;
     var btn = this; btn.disabled = true;
+    var zipPlug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ServerConfig;
+    if (inAppShell() && zipPlug && zipPlug.downloadZip) {
+      zipPlug.downloadZip({ paths: paths }).then(function (r) {
+        toast(r && r.ok ? ('Downloaded ' + (r.filename || 'download.zip')) : ('Download failed' + (r && r.error ? ': ' + r.error : '')));
+      }).catch(function () { toast('Download failed - check the connection and try again.', true); })
+        .then(function () { state.transferActive = false; btn.disabled = !state.selected.size; });
+      return;
+    }
     fetch('/api/files/download-zip', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'X-Home-App': '1', 'Content-Type': 'application/json' },

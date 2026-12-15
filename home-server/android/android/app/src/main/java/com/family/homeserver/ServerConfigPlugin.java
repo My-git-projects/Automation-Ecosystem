@@ -70,6 +70,45 @@ public class ServerConfigPlugin extends Plugin {
         call.resolve(result);
     }
 
+    // Downloads in the app shell (v1.0.9+): WebView <a download> taps are
+    // swallowed by the API proxy and blob: ZIP downloads do not work in
+    // Capacitor WebViews, so the web UI routes them here instead. Streams
+    // with the session cookie into Downloads/HomeServer via MediaStore.
+    @PluginMethod
+    public void downloadFile(PluginCall call) {
+        try {
+            MainActivity act = (MainActivity) getActivity();
+            if (act == null) { resolveDownload(call, false, null, "no-activity"); return; }
+            act.downloadNative(call, call.getString("url"), call.getString("filename"), null);
+        } catch (Exception e) {
+            resolveDownload(call, false, null, "bad-request");
+        }
+    }
+
+    @PluginMethod
+    public void downloadZip(PluginCall call) {
+        try {
+            MainActivity act = (MainActivity) getActivity();
+            if (act == null) { resolveDownload(call, false, null, "no-activity"); return; }
+            org.json.JSONArray arr = call.getArray("paths");
+            java.util.List<String> paths = new java.util.ArrayList<>();
+            if (arr != null) {
+                for (int i = 0; i < arr.length(); i++) paths.add(arr.optString(i));
+            }
+            act.downloadNative(call, "/api/files/download-zip", null, paths);
+        } catch (Exception e) {
+            resolveDownload(call, false, null, "bad-request");
+        }
+    }
+
+    private void resolveDownload(PluginCall call, boolean ok, String filename, String error) {
+        JSObject r = new JSObject();
+        r.put("ok", ok);
+        if (filename != null) r.put("filename", filename);
+        if (error != null) r.put("error", error);
+        call.resolve(r);
+    }
+
     // Login page "Unlock with fingerprint" button (v1.0.5+): runs the
     // native biometric prompt; resolves {unlocked:bool,error?} to JS.
     @PluginMethod

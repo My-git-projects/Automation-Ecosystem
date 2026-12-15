@@ -102,6 +102,7 @@
       $('#f-project').value = $('#hdr-project').value;
       loadHistory();
     }
+    if (screen === 'triage' && (!state.visited.has(screen) || force)) loadAiTriage();
     state.visited.add(screen);
   }
   window.addEventListener('hashchange', () => show(location.hash.slice(1)));
@@ -238,6 +239,164 @@
     } catch {}
     const showDot = hasFresh || hasNewProject;
     document.querySelectorAll('.runner-dot').forEach((el) => { el.hidden = !showDot; });
+  }
+
+  // ---------------------------------------------------------- AI Triage (Command Center tab)
+  let triagePage = 0, triageAllCases = [], triageCurrentProject = 'automation-ecosystem';
+  function shortCaseName(caseId) {
+    let s = String(caseId || 'unknown case');
+    s = s.replace(/^(chromium|firefox|webkit)-/, '').replace(/-spec-ts-/, ' ').replace(/-[a-f0-9]{6}$/, '');
+    s = s.replace(/-spec-ts$/, '').replace(/^web-functional-/, '');
+    return s.replace(/-/g, ' ').trim() || 'unknown case';
+  }
+  function renderTriageDetail(c) {
+    const det = $('#triage-detail');
+    if (!det) return;
+    det.innerHTML = ''; det.classList.add('filled');
+    const mk = (label, items) => { if (!items || !items.length) return; const ul = document.createElement('ul'); items.slice(0, 3).forEach((x) => { const li = document.createElement('li'); li.textContent = `${label}: ${x}`; ul.appendChild(li); }); det.appendChild(ul); };
+    const h = document.createElement('h3'); h.textContent = `${c.classification || 'unknown'} (${c.confidence || ''}) · ${c.caseId}`; det.appendChild(h);
+    const meta = document.createElement('p'); meta.className = 'section-meta'; meta.textContent = `Run ${c.runId || ''}${c.fromCache ? ' · verdict from cache' : ''}`; det.appendChild(meta);
+    if (c.summary) { const p = document.createElement('p'); p.textContent = c.summary; det.appendChild(p); }
+    mk('evidence', c.evidence); mk('likely', c.likelyCauses); mk('next', c.nextChecks);
+    if (c.classification === 'script') {
+      const a = document.createElement('a');
+      a.className = 'button primary';
+      a.href = `http://127.0.0.1:8770/?case=${encodeURIComponent(c.caseId)}&run=${encodeURIComponent(c.runId || '')}&project=${encodeURIComponent(triageCurrentProject)}`;
+      a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = 'Open chatbot to continue triage & resolve →';
+      a.title = 'Opens the assistant chatbot; there, ask to inspect/propose a patch for this case (confirmation-gated).';
+      det.appendChild(a);
+    } else {
+      const n = document.createElement('p'); n.className = 'section-meta';
+      n.textContent = c.classification === 'runtime' ? 'Runtime issue suspected; no test code will be changed.' : 'Investigation incomplete — refresh triage when Ollama responds.';
+      det.appendChild(n);
+    }
+    det.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+  }
+
+  function renderTriageCases() {
+    const box = $('#triage-cases');
+    if (!box) return;
+    const groups = [];
+    const byRun = new Map();
+    triageAllCases.forEach((c) => {
+      const key = c.runId || 'unknown run';
+      if (!byRun.has(key)) { byRun.set(key, []); groups.push(key); }
+      byRun.get(key).push(c);
+    });
+    const per = 5, pages = Math.max(1, Math.ceil(groups.length / per));
+    if (triagePage > pages - 1) triagePage = pages - 1;
+    if (triagePage < 0) triagePage = 0;
+    box.innerHTML = '';
+    const det0 = $('#triage-detail');
+    if (det0) { det0.innerHTML = '<p class="section-meta">Select an issue under a run above to see its complete triage details here.</p>'; det0.classList.remove('filled'); }
+    groups.slice(triagePage * per, triagePage * per + per).forEach((runId, gi) => {
+      const issues = byRun.get(runId);
+      const group = document.createElement('div'); group.className = 'run-group';
+      const head = document.createElement('button');
+      head.type = 'button'; head.className = 'run-head'; head.setAttribute('aria-expanded', String(gi === 0));
+      head.setAttribute('aria-label', `Run ${runId}, ${issues.length} issue(s) detected. Activate to toggle the issue list.`);
+      const runTitle = document.createElement('span'); runTitle.textContent = `Run ${runId}`;
+      const runCount = document.createElement('span'); runCount.className = 'run-count'; runCount.textContent = `${issues.length} issue(s)`;
+      head.append(runTitle, runCount);
+      const body = document.createElement('ul'); body.className = 'issue-list'; body.hidden = gi !== 0;
+      issues.forEach((c) => {
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'issue-row';
+        b.title = c.caseId || '';
+        const cls = document.createElement('span');
+        cls.className = 'issue-cls cls-' + (c.classification || 'unknown');
+        cls.textContent = c.classification || 'unknown';
+        const nm = document.createElement('span');
+        nm.className = 'issue-name';
+        nm.textContent = shortCaseName(c.caseId) + (c.fromCache ? ' · cached' : '');
+        b.append(cls, nm);
+        b.addEventListener('click', () => {
+          box.querySelectorAll('.issue-row.selected').forEach((x) => x.classList.remove('selected'));
+          b.classList.add('selected');
+          renderTriageDetail(c);
+        });
+        li.appendChild(b); body.appendChild(li);
+      });
+      head.addEventListener('click', () => { body.hidden = !body.hidden; head.setAttribute('aria-expanded', String(!body.hidden)); });
+      group.append(head, body);
+      box.appendChild(group);
+    });
+    if (!groups.length) { const p = document.createElement('p'); p.textContent = 'No failed cases in this scope. Nothing to triage.'; box.appendChild(p); }
+    const info = $('#triage-page-info'); if (info) info.textContent = `Page ${triagePage + 1} of ${pages} \u00b7 ${groups.length} run(s) \u00b7 ${triageAllCases.length} failure(s)`;
+    const prev = $('#triage-prev'), next = $('#triage-next');
+    if (prev) prev.disabled = triagePage <= 0;
+    if (next) next.disabled = triagePage >= pages - 1;
+    const badge = $('#triage-case-count'); if (badge) badge.textContent = triageAllCases.length;
+  }
+
+  function renderTriageStats(st, t) {
+    const cc = st.classificationCounts || {};
+    const distinct = st.distinct != null ? st.distinct : (t.failedCases || []).length;
+    const total = (cc.script || 0) + (cc.runtime || 0) + (cc.unknown || 0) || distinct;
+    const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
+    const cardsBox = $('#triage-cards'), graph = $('#triage-graph'), note = $('#triage-graph-note'), trend = $('#triage-trend'), healedList = $('#triage-healed'), healedCount = $('#triage-healed-count');
+    if (cardsBox) {
+      cardsBox.innerHTML = '';
+      const card = (cls, label, num, foot) => { const a = document.createElement('article'); a.className = 'outcome ' + cls; const h = document.createElement('h3'); h.textContent = label; const n = document.createElement('div'); n.className = 'o-num'; n.textContent = num; const p = document.createElement('p'); p.textContent = foot; a.append(h, n, p); cardsBox.appendChild(a); };
+      card('total', 'Distinct failures', distinct, 'fingerprints under triage');
+      card('fail', 'Script errors', `${cc.script || 0} (${pct(cc.script || 0)}%)`, 'fixable in test code');
+      card('pass', 'Runtime errors', `${cc.runtime || 0} (${pct(cc.runtime || 0)}%)`, 'app / environment side');
+      card('review', 'Unknown', `${cc.unknown || 0} (${pct(cc.unknown || 0)}%)`, 'needs another look');
+      card('pass', 'Healed by healer', st.healedCount || 0, 'failed earlier, passing now');
+      card('total', 'Cached verdicts', `${st.cacheHits || 0}/${total}`, 'model calls saved');
+    }
+    if (graph) {
+      graph.innerHTML = ''; graph.className = 'triage-bar';
+      graph.setAttribute('role', 'img');
+      graph.setAttribute('aria-label', `Classification mix — script ${cc.script || 0}, runtime ${cc.runtime || 0}, unknown ${cc.unknown || 0}`);
+      [['script', cc.script || 0], ['runtime', cc.runtime || 0], ['unknown', cc.unknown || 0]].forEach(([k, n]) => { if (!n) return; const seg = document.createElement('div'); seg.className = 'triage-seg seg-' + k; seg.style.width = pct(n) + '%'; seg.title = `${k}: ${n}`; if (pct(n) >= 12) seg.textContent = `${k} ${pct(n)}%`; graph.appendChild(seg); });
+      if (note) note.textContent = total ? `script ${cc.script || 0} · runtime ${cc.runtime || 0} · unknown ${cc.unknown || 0} — of ${total} distinct failure(s)` : 'No classified failures yet.';
+    }
+    if (trend) {
+      trend.innerHTML = ''; trend.className = 'triage-trend';
+      const rows = st.trend || []; const max = Math.max(1, ...rows.map((r) => r.failed || 0));
+      rows.forEach((r) => { const wrap = document.createElement('div'); wrap.className = 'trend-col'; const bar = document.createElement('div'); bar.className = 'trend-bar'; bar.style.height = Math.max(4, Math.round(((r.failed || 0) / max) * 56)) + 'px'; bar.title = `${r.runId} · ${r.failed} failed`; const lab = document.createElement('span'); lab.textContent = r.failed || 0; wrap.append(bar, lab); trend.appendChild(wrap); });
+      if (!rows.length) trend.textContent = 'No runs recorded for this project yet.';
+    }
+    if (healedList) {
+      healedList.innerHTML = '';
+      (st.healed || []).forEach((x) => { const li = document.createElement('li'); const s = document.createElement('span'); s.textContent = `${x.name} — failed in ${x.firstFailedRun}, passing since ${x.healedRun}`; li.appendChild(s); healedList.appendChild(li); });
+      if (!(st.healed || []).length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'No healed cases recorded yet for this project — patch a script failure in the chatbot, then re-run to see it land here.'; healedList.appendChild(li); }
+    }
+    if (healedCount) healedCount.textContent = st.healedCount || 0;
+  }
+
+  async function loadAiTriage() {
+    const status = $('#triage-status'), sum = $('#triage-summary'), box = $('#triage-cases');
+    if (!sum || !box) return;
+    const pSel = $('#triage-project');
+    const project = (pSel && pSel.value) || 'automation-ecosystem';
+    triageCurrentProject = project;
+    if (status) status.textContent = 'Classifying failures… (first look per failure takes ~30–45s; cached verdicts are instant)';
+    try {
+      const data = await api(`/api/ai-triage?projectId=${encodeURIComponent(project)}`);
+      const t = data.triage || {}, s = data.summary || {};
+      if (status) status.textContent = t.ok
+        ? `Project ${t.project} · model ${t.model || ''} · ${(t.failedCases || []).length} failed case(s)`
+        : ('Unavailable: ' + (t.error || 'unknown error'));
+      sum.textContent = s.ok
+        ? `Latest run ${s.report_started} (report ${s.report_file_modified}) · total ${s.totals.total} · passed ${s.totals.passed} · failed ${s.totals.failed} · skipped ${s.totals.skipped} · flaky ${s.totals.flaky}`
+        : 'No latest-run summary available yet.';
+      renderTriageStats(data.stats || {}, t);
+      triageAllCases = t.failedCases || [];
+      triagePage = 0;
+      renderTriageCases();
+    } catch (e) {
+      if (status) status.textContent = 'AI triage failed: ' + e.message;
+    }
+    const rBtn = $('#triage-refresh');
+    if (pSel && !pSel.dataset.bound) { pSel.dataset.bound = '1'; pSel.addEventListener('change', () => loadAiTriage()); }
+    if (rBtn && !rBtn.dataset.bound) { rBtn.dataset.bound = '1'; rBtn.addEventListener('click', () => loadAiTriage()); }
+    const prevBtn = $('#triage-prev'), nextBtn = $('#triage-next');
+    if (prevBtn && !prevBtn.dataset.bound) { prevBtn.dataset.bound = '1'; prevBtn.addEventListener('click', () => { triagePage -= 1; renderTriageCases(); }); }
+    if (nextBtn && !nextBtn.dataset.bound) { nextBtn.dataset.bound = '1'; nextBtn.addEventListener('click', () => { triagePage += 1; renderTriageCases(); }); }
   }
 
   async function loadOverview() {

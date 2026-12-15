@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "entries": [
+    {"question": "How do I install the home server on the Centrino?", "keywords": ["centrino", "install", "debian"],
+     "answer": "Follow home-server/README.md: Debian 12 i386 headless (never upgrade past 12), /srv/home data partition, copy dist/home-server-linux-386, systemd unit, first admin via CLI."},
+    {"question": "How do users and roles work on the home server?", "keywords": ["roles", "permissions", "users"],
+     "answer": "Roles are permission sets editable in Admin > Roles (viewer/editor/admin base roles). Personal folders are owner-only unless a role grants view-others."},
+    {"question": "How do I update the home server?", "keywords": ["update", "upgrade"],
+     "answer": "Replace the binary with a newer linux/386 build and restart the systemd service; data persists under /srv/home."}
+  ]
+}

@@ -477,6 +477,101 @@ public class MainActivity extends BridgeActivity {
         }).start();
     }
 
+    // Native downloads (v1.0.9): the WebView proxy intercepts /api/*
+    // requests, so <a download> taps and blob: ZIP downloads never reach
+    // the DownloadManager listener and silently fail on-device. The web
+    // UI routes downloads through ServerConfig.downloadFile/downloadZip
+    // instead; we stream with the session cookie into
+    // Downloads/HomeServer via MediaStore.
+    void downloadNative(PluginCall call, String relUrl, String filename, java.util.List<String> zipPaths) {
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                String base = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_SERVER_URL, "");
+                if (base == null || base.isEmpty() || relUrl == null || relUrl.isEmpty()) {
+                    resolveDownloadAct(call, false, null, "no-server");
+                    return;
+                }
+                String target = base + (relUrl.startsWith("/") ? relUrl : "/" + relUrl);
+                conn = openHttp(target);
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(300000);
+                conn.setRequestMethod(zipPaths != null ? "POST" : "GET");
+                conn.setRequestProperty("X-Home-App", "1");
+                String cookie = CookieManager.getInstance().getCookie(base);
+                if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
+                if (zipPaths != null) {
+                    conn.setRequestProperty("Content-Type", "application/json");
+                    conn.setDoOutput(true);
+                    org.json.JSONObject body = new org.json.JSONObject();
+                    body.put("paths", new org.json.JSONArray(zipPaths));
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                    }
+                }
+                if (conn.getResponseCode() != 200) {
+                    conn.disconnect();
+                    resolveDownloadAct(call, false, null, "http-" + conn.getResponseCode());
+                    return;
+                }
+                String fname = filename;
+                if (fname == null || fname.isEmpty()) {
+                    fname = URLUtil.guessFileName(target, conn.getHeaderField("Content-Disposition"), conn.getContentType());
+                }
+                writeDownloadToMediaStore(conn, fname);
+                conn.disconnect();
+                resolveDownloadAct(call, true, fname, null);
+            } catch (Exception e) {
+                if (conn != null) conn.disconnect();
+                resolveDownloadAct(call, false, null, "download-error");
+            }
+        }).start();
+    }
+
+    private void writeDownloadToMediaStore(HttpURLConnection conn, String filename) throws Exception {
+        String mime = conn.getContentType();
+        if (mime == null || mime.isEmpty()) mime = "application/octet-stream";
+        android.net.Uri uri = null;
+        OutputStream out = null;
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            android.content.ContentValues values = new android.content.ContentValues();
+            values.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, filename);
+            values.put(android.provider.MediaStore.Downloads.MIME_TYPE, mime);
+            values.put(android.provider.MediaStore.Downloads.RELATIVE_PATH,
+                    android.os.Environment.DIRECTORY_DOWNLOADS + "/HomeServer");
+            values.put(android.provider.MediaStore.Downloads.IS_PENDING, 1);
+            uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new java.io.IOException("mediastore insert failed");
+            out = getContentResolver().openOutputStream(uri, "w");
+        } else {
+            java.io.File dir = new java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "HomeServer");
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            out = new FileOutputStream(new File(dir, filename));
+        }
+        try (InputStream in = conn.getInputStream(); OutputStream os = out) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) != -1) os.write(buf, 0, n);
+            os.flush();
+        }
+        if (uri != null && android.os.Build.VERSION.SDK_INT >= 29) {
+            android.content.ContentValues values = new android.content.ContentValues();
+            values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0);
+            getContentResolver().update(uri, values, null, null);
+        }
+    }
+
+    private void resolveDownloadAct(PluginCall call, boolean ok, String filename, String error) {
+        try {
+            com.getcapacitor.JSObject r = new com.getcapacitor.JSObject();
+            r.put("ok", ok);
+            if (filename != null) r.put("filename", filename);
+            if (error != null) r.put("error", error);
+            call.resolve(r);
+        } catch (Exception ignored) { }
+    }
+
     // PackageInstaller Session API (replaces the ACTION_VIEW intent path,
     // whose InstallStaging/InstallInstalling activity chain wedged inside
     // this device's OEM installer on 2026-12-15). The system confirmation
@@ -891,7 +986,7 @@ public class MainActivity extends BridgeActivity {
                         + (uri.getEncodedQuery() != null ? "?" + uri.getEncodedQuery() : "");
                 conn = openHttp(target);
                 conn.setConnectTimeout(10000);
-                conn.setReadTimeout(60000); // thumb generation on the Centrino can take seconds
+                conn.setReadTimeout(180000); // thumb generation queue on the Centrino can take minutes for big folders
                 conn.setInstanceFollowRedirects(false);
                 conn.setRequestMethod("GET");
                 for (Map.Entry<String, String> h : request.getRequestHeaders().entrySet()) {
@@ -956,6 +1051,7 @@ public class MainActivity extends BridgeActivity {
                 return new WebResourceResponse("image/jpeg", "utf-8", 200, "OK", h,
                         new ByteArrayInputStream(bytes));
             } catch (Exception e) {
+                Log.d("ThumbCache", "ERR " + uri.getPath() + " " + e.getMessage());
                 if (conn != null) conn.disconnect();
                 return null;
             }

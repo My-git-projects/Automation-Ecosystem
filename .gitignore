@@ -23,9 +23,16 @@ assistant/__pycache__/
 # Shared cross-process dashboard run lock (runtime only)
 shared-state/.dashboard-run.lock
 
+# AI triage fingerprint cache (generated at runtime)
+shared-state/triage-cache.json
+
 # Local MCP captures and intake drops are working artifacts, not project sources
 /.playwright-mcp/
 /_inbox/
 
 # Login auth store (scrypt password hashes + session secret); keep local only
 /dashboard/phase3/data/auth/
+shared-state/healer/
+shared-state/healer-history.json
+shared-state/chat-history.json
+shared-state/telegram-history.json

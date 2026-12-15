@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "entries": [
+    {"question": "How do I run the Pulse Admin tests?", "keywords": ["pulse", "run tests", "playwright"],
+     "answer": "Use the dedicated project selector: `npm run test:pulse` or `npx playwright test --project=pulse-admin`. Never use a generic browser project for application tests (AGENTS.md project isolation)."},
+    {"question": "How do I run the BDL Fleet Management tests?", "keywords": ["bdl", "fleet"],
+     "answer": "`npm run test:bdl` or `npx playwright test --project=bdl-fleet-management`. BDL specs skip gracefully when credentials are absent."},
+    {"question": "Where do I start the dashboard (Command Center)?", "keywords": ["dashboard", "command center", "start"],
+     "answer": "Run `npm run dashboard` from the repo root, then open the local dashboard. Select project/suite in the Runner; the Live Monitor shows progress."},
+    {"question": "What is AI triage?", "keywords": ["triage", "ai triage", "failed cases"],
+     "answer": "A read-only assistant skill: it classifies failed cases as script or runtime issues from redacted run evidence, shows the triage screen, and only inspects scripts or applies a healing patch (tests/ only) after you explicitly permit it."},
+    {"question": "How do I ask the assistant by voice?", "keywords": ["voice", "wake", "jarvis", "microphone"],
+     "answer": "Say the wake word 'hey_jarvis' (when the wake listener is on) or use the microphone button. Mutating actions (running suites, notes, healing patches) always need your confirmation first."},
+    {"question": "Where is shared state between web and android tests?", "keywords": ["shared-state", "session", "cross-platform"],
+     "answer": "`shared-state/session.json` bridges dynamic IDs/tokens between web and Android. Never hardcode dynamic IDs; capture them from one app and pass them to the other."}
+  ]
+}
