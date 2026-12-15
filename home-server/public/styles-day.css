@@ -998,3 +998,8 @@ body{overflow-x:hidden}
 
 /* fix23: update-log modal close is a red icon-only button (top-right) */
 .modal-head .close-icon-btn{color:#D92D20;padding-left:.55rem;padding-right:.55rem}
+
+/* fix24: modal close stays at far-right corner even when title wraps */
+.modal-head{flex-wrap:nowrap}
+.modal-head strong{flex:1 1 auto;min-width:0}
+.modal-head .close-icon-btn{margin-left:auto;flex:0 0 auto}
