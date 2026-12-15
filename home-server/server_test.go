@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -518,9 +519,9 @@ func TestThemeStylesheetsServed(t *testing.T) {
 	e.seed(t, "themeadmin", "admin", "Admin1!", false)
 	cookie := e.mustLogin(t, "themeadmin", "Admin1!")
 	r := e.req(t, "GET", "/", nil, cookie)
-	if r.status != 200 || !strings.Contains(string(r.raw), "themeToggle") ||
+	if r.status != 200 || !strings.Contains(string(r.raw), "id=\"root\"") ||
 		!strings.Contains(string(r.raw), "home-theme") {
-		t.Fatalf("index must contain the theme toggle + bootstrap, got %d", r.status)
+		t.Fatalf("index must contain the React root + theme bootstrap, got %d", r.status)
 	}
 }
 
@@ -537,8 +538,16 @@ func TestMustChangeCanLoadAppJS(t *testing.T) {
 		t.Fatalf("create temp user: %d %s", cr.status, cr.raw)
 	}
 	cookie := e.mustLogin(t, "tempuser1", "Temp123!")
-	if r := e.req(t, "GET", "/app.js", nil, cookie); r.status != 200 {
-		t.Fatalf("must-change user must be able to load /app.js (F-01), got %d", r.status)
+	home := e.req(t, "GET", "/", nil, cookie)
+	if home.status != 200 {
+		t.Fatalf("must-change user must be able to load / (F-01), got %d", home.status)
+	}
+	m := regexp.MustCompile(`/assets/index-[^"]+\.js`).FindString(string(home.raw))
+	if m == "" {
+		t.Fatalf("index must reference the React bundle, got %q", string(home.raw)[:200])
+	}
+	if r := e.req(t, "GET", m, nil, cookie); r.status != 200 {
+		t.Fatalf("must-change user must be able to load the bundle %s (F-01), got %d", m, r.status)
 	}
 	if r := e.req(t, "GET", "/api/files?path=shared", nil, cookie); r.status != 403 {
 		t.Fatalf("must-change user must still be blocked from files, got %d", r.status)

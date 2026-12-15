@@ -49,17 +49,18 @@ var assetVersion = computeAssetVersion()
 
 func computeAssetVersion() string {
 	h := sha256.New()
-	for _, name := range []string{
-		"index.html", "login.html", "app.js",
-		"styles-day.css", "styles-night.css", "login-day.css", "login-night.css",
-	} {
-		b, err := fs.ReadFile(publicFS, "public/"+name)
-		if err != nil {
-			continue
+	_ = fs.WalkDir(publicFS, "public", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
 		}
-		h.Write([]byte(name))
+		b, rerr := fs.ReadFile(publicFS, p)
+		if rerr != nil {
+			return nil
+		}
+		h.Write([]byte(p))
 		h.Write(b)
-	}
+		return nil
+	})
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
@@ -376,7 +377,7 @@ func isBrowserHTML(r *http.Request) bool {
 func (a *App) gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
-		if publicStaticPaths[path] || path == "/api/health" || path == "/api/auth/login" {
+		if publicStaticPaths[path] || strings.HasPrefix(path, "/assets/") || path == "/api/health" || path == "/api/auth/login" {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -397,7 +398,7 @@ func (a *App) gate(next http.Handler) http.Handler {
 		ctx := context.WithValue(r.Context(), userCtx, user)
 		ctx = context.WithValue(ctx, rolesCtx, roles)
 		r = r.WithContext(ctx)
-		if user.MustChangePassword && !mustChangeAllowedPaths[path] && !publicStaticPaths[path] {
+		if user.MustChangePassword && !mustChangeAllowedPaths[path] && !publicStaticPaths[path] && !strings.HasPrefix(path, "/assets/") {
 			writeJSON(w, 403, map[string]any{"error": "You must change your password first.", "code": "PASSWORD_CHANGE_REQUIRED"})
 			return
 		}
@@ -432,8 +433,12 @@ func (a *App) handleStatic(w http.ResponseWriter, r *http.Request) {
 	case "/styles.css": // legacy alias → day (neo-brutalist) theme
 		name = "styles-day.css"
 	default:
-		http.NotFound(w, r)
-		return
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			name = strings.TrimPrefix(r.URL.Path, "/")
+		} else {
+			http.NotFound(w, r)
+			return
+		}
 	}
 	b, err := fs.ReadFile(publicFS, "public/"+name)
 	if err != nil {
@@ -447,7 +452,10 @@ func (a *App) handleStatic(w http.ResponseWriter, r *http.Request) {
 	version := a.uiVersionNow()
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("X-Home-UI-Version", version)
-	if strings.HasSuffix(name, ".css") || strings.HasSuffix(name, ".js") {
+	if strings.HasPrefix(name, "assets/") {
+		// Content-hashed Vite bundle files: immutable forever.
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else if strings.HasSuffix(name, ".css") || strings.HasSuffix(name, ".js") {
 		// Revalidate every load: asset URLs also carry ?v=<uiVersion>, but
 		// no-cache guarantees a hard reload after a deploy never serves a
 		// stale shell (files are tiny; this is a LAN app).

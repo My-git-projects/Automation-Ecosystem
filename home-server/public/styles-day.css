@@ -701,3 +701,18 @@ label.field > span.pw-row { display: flex; }
   #view-admin .tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:.5rem;padding-bottom:.35rem;scrollbar-width:thin}
   #view-admin .tabs .tab-btn{flex:0 0 auto;white-space:nowrap;min-height:44px}
 }
+
+/* step1-react: list view, pager, toolbar icons, admin alignment */
+.btn .ic{width:20px;height:20px}
+.btn-icon-lg .ic{width:22px;height:22px}
+#view-files .toolbar .btn{min-height:44px}
+.file-grid.list-view{grid-template-columns:1fr}
+.file-grid.list-view .file-card{display:flex;flex-direction:row;align-items:center;gap:.8rem;padding:.45rem .8rem;text-align:left}
+.file-grid.list-view .file-card .thumb{width:56px;height:56px;flex:0 0 auto}
+.file-grid.list-view .file-card .fname{flex:1 1 auto;text-align:left;min-width:0}
+.file-grid.list-view .file-card .file-card-foot{margin-left:auto;flex:0 0 auto}
+.files-pager{display:flex;gap:.6rem;align-items:center;margin:.8rem 0}
+.users-table td{vertical-align:middle}
+.users-table select{min-width:112px;min-height:40px}
+.perm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:.2rem 1.2rem}
+.role-block{border-top:1px solid var(--line,rgba(127,127,127,.25));padding:.7rem 0}

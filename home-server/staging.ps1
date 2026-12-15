@@ -95,6 +95,14 @@ if ($Stop) {
 # --- build ---
 Push-Location $root
 try {
+    Write-Host '== react build (web -> public/) =='
+    Push-Location web
+    try {
+        if (-not (Test-Path node_modules)) { npm install }
+        if ($LASTEXITCODE -ne 0) { throw 'npm install failed' }
+        npm run build
+        if ($LASTEXITCODE -ne 0) { throw 'react build failed' }
+    } finally { Pop-Location }
     Write-Host '== go vet + test =='
     & $go vet ./...
     & $go test ./...
