@@ -824,3 +824,24 @@ label.field > span.pw-row { display: flex; }
   .perm-name-cell{overflow-wrap:anywhere;line-height:1.35}
   .files-pager .muted{flex-basis:100%}
 }
+
+/* fix5: roles permission names wrap to two lines on mobile (both themes) */
+@media (max-width:680px){
+  #tab-roles .table-scroll{overflow-x:auto;overflow-y:visible}
+  #tab-roles table{min-width:0;width:100%}
+  #tab-roles td:first-child,#tab-roles th:first-child{min-width:168px;max-width:190px}
+  #tab-roles .perm-name-cell{overflow-wrap:anywhere;word-break:break-word;line-height:1.35}
+  #tab-roles td{overflow-wrap:anywhere}
+}
+/* fix5b: mobile roles single-column wrap (no sticky needed once role cols hidden) */
+@media (max-width:680px){
+  #tab-roles td:first-child,#tab-roles th:first-child{position:static;min-width:0;max-width:none;width:auto}
+  #tab-roles .muted{overflow-wrap:anywhere}
+}
+/* fix5c: permission name cell wraps despite perm-matrix nowrap */
+#tab-roles .perm-name-cell{white-space:normal}
+#tab-roles .perm-name-cell .muted{white-space:normal;overflow-wrap:anywhere}
+
+/* fix5 (day theme only): pager spacing + button shadow clearance */
+.files-pager{width:100%;box-sizing:border-box;padding:.45rem .8rem .85rem;margin:.45rem 0 .25rem}
+.files-pager .btn{margin-bottom:2px}
