@@ -201,13 +201,6 @@
       }
       if (wb0) wb0.classList.add('has-update');
       window.__pendingAppUpdate = info;
-      var banner = $('appUpdateBanner');
-      if (banner) {
-        banner.innerHTML = '<strong>Update available - v' + esc(info.versionName) + '.</strong> <span class="muted small">' + esc(info.notes || '') + '</span> <button type="button" class="btn small-btn" id="appUpdateBannerBtn" style="margin-left:0.5rem">View update</button>';
-        banner.classList.remove('hidden');
-        var bb = $('appUpdateBannerBtn');
-        if (bb) bb.addEventListener('click', openUpdateLog);
-      }
       if (fromLogin) {
         var key = 'hs-update-prompted-' + info.versionName, seen = false;
         try { seen = sessionStorage.getItem(key) === '1'; if (!seen) sessionStorage.setItem(key, '1'); } catch (e) {}
