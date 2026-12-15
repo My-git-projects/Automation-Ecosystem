@@ -1003,3 +1003,6 @@ body{overflow-x:hidden}
 .modal-head{flex-wrap:nowrap}
 .modal-head strong{flex:1 1 auto;min-width:0}
 .modal-head .close-icon-btn{margin-left:auto;flex:0 0 auto}
+
+/* fix25: card menu must fit narrow tile cards without clipping off-viewport */
+.card-menu{min-width:150px;max-width:calc(100vw - 16px)}
