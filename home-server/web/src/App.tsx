@@ -545,7 +545,7 @@ function FilesPage(props: {
       const data = await api<any>(url);
       setEntries(data.entries || []);
       const last = p === '' ? 'Files' : (p.split('/').pop() || 'Files');
-      setTitle(last + (q ? ' — ' + (data.entries || []).length + ' result(s)' : '') + (data.truncated ? ' (first 500 shown)' : ''));
+      setTitle(last + (q ? ' — ' + (data.entries || []).length + ' result(s)' : ''));
       checkPendingOnMount();
     } catch (e: any) { toast(e.message, true); }
     // eslint-disable-next-line react-hooks/exhaustive-deps

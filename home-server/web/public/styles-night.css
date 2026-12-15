@@ -813,3 +813,19 @@ label.field > span.pw-row { display: flex; }
 }
 
 #userActionMenu{bottom:auto;height:auto;max-height:80vh}
+/* fix4: pager spacing, icon-only bulk buttons on mobile, roles wrap, compact topbar */
+.files-pager{width:100%;justify-content:space-between;box-sizing:border-box}
+.files-pager .muted{flex:1 1 auto;text-align:center;min-width:120px}
+#tab-roles table{table-layout:fixed;width:100%}
+#tab-roles .perm-name-cell{overflow-wrap:anywhere}
+#tab-roles td{overflow-wrap:anywhere}
+.user-chip{padding:.32rem .65rem;font-size:.82rem}
+.topbar-utils .btn{padding:.38rem .55rem}
+@media (max-width:680px){
+  #fileBulkBar .btn-label{display:none}
+  #fileBulkBar .btn{flex-direction:row;min-width:48px;justify-content:center;padding:.5rem .6rem}
+  #tab-roles .table-scroll{overflow:visible}
+  #tab-roles table{min-width:0}
+  .perm-name-cell{overflow-wrap:anywhere;line-height:1.35}
+  .files-pager .muted{flex-basis:100%}
+}
