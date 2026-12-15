@@ -1084,7 +1084,7 @@
       var selectHtml = canSelect ? '<label class="file-select"><input type="checkbox" data-select="' + esc(e.path) + '"' + (state.selected.has(e.path) ? ' checked' : '') + ' aria-label="Select ' + esc(e.name) + '"></label>' : '';
       return '<div class="card file-card' + (state.selected.has(e.path) ? ' selected' : '') + '" data-card-path="' + esc(e.path) + '" data-card-name="' + esc(e.name) + '" data-card-type="' + esc(e.type) + '">' + selectHtml + thumb + menuHtml +
         '<div class="fname">' + esc(e.name) + '</div>' +
-        '<div class="file-card-foot"><div class="fmeta">' + (e.type === 'dir' ? 'Folder' : fmtSize(e.size)) + ' · ' + esc(fmtDate(e.modTime)) + (e.type!=='dir' && state.lastBandwidthBps>0 && e.size ? ' · '+fmtDuration(e.size/state.lastBandwidthBps) : '') + '</div>' + menuBtn + '</div></div>';
+        '<div class="file-card-foot"><div class="fmeta">' + (e.type === 'dir' ? 'Folder' : fmtSize(e.size)) + ' · ' + esc(fmtDate(e.modTime)) + '</div>' + menuBtn + '</div></div>';
     }).join('');
 
     grid.querySelectorAll('[data-menu-btn]').forEach(function (btn) {
