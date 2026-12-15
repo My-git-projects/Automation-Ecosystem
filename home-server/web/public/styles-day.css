@@ -855,3 +855,20 @@ label.field > span.pw-row { display: flex; }
   .files-pager .btn{flex:0 0 70px;min-width:70px}
   .files-pager .muted{flex:1 1 auto;min-width:0;order:0;flex-basis:auto}
 }
+/* fix10: mobile eco tile occupies full width - text below title row, Edit reserved beside title only */
+@media (max-width:680px){
+  .eco-tile{flex-direction:column;align-items:stretch;padding-right:1rem}
+  .eco-wrap:has(.eco-edit-btn) .eco-tile{padding-right:1rem}
+  .eco-head{padding-right:4.4rem;box-sizing:border-box}
+  .eco-head h3{white-space:normal}
+  .eco-text{flex:1 1 auto;width:100%;box-sizing:border-box}
+  .eco-edit-btn{top:.55rem;right:.55rem}
+}
+
+/* fix10b: eco text must not inherit desktop auto margins on mobile */
+@media (max-width:680px){
+  .eco-text{margin-left:0 !important;margin-right:0 !important}
+}
+
+/* fix10c: eco tile column must not wrap into a second column */
+@media (max-width:680px){ .eco-tile{flex-wrap:nowrap} }
