@@ -248,7 +248,7 @@ export default function App() {
         </nav>
         <div className="topbar-utils">
           <span className="user-chip" id="userChip" title="Signed in">
-            <span className="dot" />{me.username} <span className="muted small">{me.role}</span>
+            <span className="dot" /><span className="muted small">{me.role}</span>
           </span>
           {has('notifications.read') && (
             <span className="bell-wrap">
@@ -274,7 +274,7 @@ export default function App() {
             aria-pressed={theme === 'night'} aria-label="Switch theme" title="Switch theme"
             onClick={() => applyTheme(theme === 'night' ? 'day' : 'night', true)}
             dangerouslySetInnerHTML={{ __html: theme === 'night' ? SUN : MOON }} />
-          <button type="button" className="btn small-btn" onClick={logout}>Logout</button>
+          <button type="button" className="btn small-btn" onClick={logout} aria-label="Logout" title="Logout"><span aria-hidden="true" dangerouslySetInnerHTML={{ __html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.3 6.4a8 8 0 1 0 11.4 0"/></svg>' }} /><span className="logout-text">Logout</span></button>
         </div>
       </header>
 
@@ -1482,7 +1482,7 @@ function AdminAudit({ toast }: { toast: (m: string, e?: boolean) => void }) {
     } catch (e: any) { toast(e.message, true); }
   }, [q, toast]);
   useEffect(() => { load(); }, [load]);
-  const perPage = 30;
+  const perPage = 15;
   const pages = Math.max(1, Math.ceil(entries.length / perPage));
   const shown = entries.slice(page * perPage, page * perPage + perPage);
   return (

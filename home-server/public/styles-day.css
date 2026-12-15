@@ -700,3 +700,42 @@ label.field > span.pw-row { display: flex; }
   #view-admin .tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:.5rem;padding-bottom:.35rem;scrollbar-width:thin}
   #view-admin .tabs .tab-btn{flex:0 0 auto;white-space:nowrap;min-height:44px}
 }
+/* livefix: eco tile desktop alignment, admin tables/menus, mobile toolbar/bulk/topbar */
+.eco-tile .eco-text{flex:1 1 auto;min-width:0;padding-right:.4rem}
+.eco-tile .eco-status-line{overflow-wrap:anywhere}
+.user-row-actions{position:relative}
+.user-action-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:80;min-width:185px;display:flex;flex-direction:column;padding:.35rem}
+.user-action-menu[hidden]{display:none}
+.user-action-menu button{display:block;width:100%;text-align:left;padding:.55rem .7rem;background:none;border:0;border-radius:8px;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}
+.user-action-menu button:hover{background:rgba(127,150,255,.14)}
+#view-admin .tabs .tab-btn{white-space:nowrap}
+@media (max-width: 1024px){
+  .user-chip .who{display:none}
+  #logoutBtn .logout-text{display:none}
+  #logoutBtn{min-width:44px;padding-left:.55rem;padding-right:.55rem}
+}
+@media (max-width: 680px){
+  #view-admin .tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  #view-admin .tabs .tab-btn{width:100%;white-space:normal;text-align:center}
+  #view-files .toolbar{display:flex;flex-wrap:wrap}
+  #view-files .toolbar .grow{flex:1 1 100%}
+  #view-files .toolbar #newFolderBtn,#view-files .toolbar #uploadFolderBtn{flex:1 1 0}
+  #view-files .toolbar #refreshFilesBtn{flex:0 0 48px;padding-left:.4rem;padding-right:.4rem}
+  .refresh-text{display:none}
+  #fileBulkBar{flex-wrap:nowrap;overflow-x:auto;padding-bottom:.3rem}
+  #fileBulkBar .bulk-select-all .select-all-text{display:none}
+  #fileBulkBar .btn{flex:0 0 auto}
+  #fileSelectedCount{display:none}
+  #tab-audit table{table-layout:fixed;width:100%}
+  #tab-audit td{overflow-wrap:anywhere;font-size:.82rem}
+  #tab-audit th:nth-child(5),#tab-audit td:nth-child(5){display:none}
+  #tab-users .table-scroll{overflow:visible}
+  #tab-users table{min-width:0;width:100%}
+  #tab-users th:nth-child(4),#tab-users td:nth-child(4),
+  #tab-users th:nth-child(5),#tab-users td:nth-child(5){display:none}
+  #tab-users td{vertical-align:middle}
+  #tab-users select{min-width:96px;min-height:42px}
+  #tab-roles .table-scroll{overflow-x:auto}
+  #tab-roles table{border-collapse:separate;border-spacing:0}
+  #tab-roles td:first-child,#tab-roles th:first-child{position:sticky;left:0;z-index:2;min-width:150px;max-width:190px;overflow-wrap:anywhere}
+}
