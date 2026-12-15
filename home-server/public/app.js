@@ -127,8 +127,12 @@
   });
 
   /* -------- update log (what's new) -------- */
-  var APP_UI_VERSION = '1.0.5';
+  var APP_UI_VERSION = '1.0.6';
   var UPDATE_LOG = [
+    { version: '1.0.6', date: '2026-12-15', changes: [
+      'Update prompt redesigned: optional with Later, a red close icon, and a lit What\u2019s new button until you are on the latest app version.',
+      'What\u2019s new in the app now shows only the latest app version; full website history stays on the website.'
+    ]},
     { version: '1.0.5', date: '2026-12-15', changes: [
       'Automatic updates (optional): the app now tells you when a newer version is ready on the home server - update when it suits you, or tap Later.',
       'Fingerprint / face unlock: after signing in, the app stays unlocked for 24 hours, then asks for your fingerprint, face or device PIN to reopen.',
@@ -173,16 +177,16 @@
     if (inAppShell()) {
       var upNow = window.__pendingAppUpdate;
       if (upNow && upNow.versionName && semverNewer(upNow.versionName, APP_UI_VERSION)) {
-        body.innerHTML = '<div class="update-entry"><h3>Update available - v' + esc(upNow.versionName) + '</h3><p>' + esc(upNow.notes || '').replace(/\n/g, '<br>') + '</p><p style="margin-top:1rem"><button type="button" class="btn primary" id="updateLogActionBtn">Update now</button></p></div>';
+        body.innerHTML = '<div class="update-entry"><h3>App update available - v' + esc(upNow.versionName) + '</h3><p>' + esc(upNow.notes || '').replace(/\n/g, '<br>') + '</p><p style="margin-top:1rem"><button type="button" class="btn primary" id="updateLogActionBtn">Update now</button></p></div>';
         var ab1 = $('updateLogActionBtn');
         if (ab1) ab1.addEventListener('click', promptNativeUpdate);
       } else {
         var cur = UPDATE_LOG.filter(function (e) { return e.version === APP_UI_VERSION; })[0] || UPDATE_LOG[0];
-        body.innerHTML = '<div class="update-entry"><h3>Version ' + esc(cur.version) + ' <span class="muted small">' + esc(cur.date) + '</span></h3><ul>' + cur.changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul><p style="margin-top:1rem"><button type="button" class="btn primary" id="updateLogActionBtn" disabled>You have the latest version</button></p></div>';
+        body.innerHTML = '<div class="update-entry"><h3>App version ' + esc(cur.version) + ' <span class="muted small">' + esc(cur.date) + '</span></h3><ul>' + cur.changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul><p style="margin-top:1rem"><button type="button" class="btn primary" id="updateLogActionBtn" disabled>You have the latest version</button></p></div>';
       }
       return;
     }
-    var head = '';
+    var head = '<p class="muted small" style="margin-top:0">Website updates</p>';
     var up = window.__pendingAppUpdate;
     if (up && up.versionName && semverNewer(up.versionName, APP_UI_VERSION)) {
       head = '<div class="update-entry"><h3>Update available - v' + esc(up.versionName) + ' <span class="muted small">on the home server</span></h3><p>' + esc(up.notes || '') + '</p><p class="muted small">Open the app and tap Update now when you are ready - or tap Later and update anytime. This notice stays until you are on the latest version.</p></div>';
@@ -217,6 +221,7 @@
     return false;
   }
   function checkWebAppUpdate(fromLogin) {
+    if (!inAppShell()) return; // APK updates are never surfaced on the website itself
     cachedGet('appupdate|', '/api/app/update', 60000).then(function (info) {
       var wb0 = $('whatsNewBtn');
       if (!info || !info.available || !semverNewer(info.versionName, APP_UI_VERSION)) {

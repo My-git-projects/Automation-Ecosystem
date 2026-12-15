@@ -995,3 +995,6 @@ body{overflow-x:hidden}
 
 /* fix22: What's new button lights up while an app update is pending */
 #whatsNewBtn.has-update{background:var(--ink);color:#fff;font-weight:700;outline:2px solid var(--acid-dark,#1a7f37);outline-offset:2px}
+
+/* fix23: update-log modal close is a red icon-only button (top-right) */
+.modal-head .close-icon-btn{color:#D92D20;padding-left:.55rem;padding-right:.55rem}
