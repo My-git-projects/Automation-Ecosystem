@@ -1052,7 +1052,7 @@
     var url = '/api/files?path=' + encodeURIComponent(state.path) + (q ? '&q=' + encodeURIComponent(q) : ('&limit=' + FILES_PAGE_SIZE + '&offset=' + ((state.filesPage || 0) * FILES_PAGE_SIZE)));
     var __promise = cachedGet(filesCacheKey(state.path, q, state.filesPage || 0), url, 60000, force);
     __promise.then(function (data) {
-      if (__lfSeq !== state._lfSeq) return; // stale response (rapid paging)
+      if (__lfSeq !== state._lfSeq) return; // stale response (rapid paging) — a newer loadFiles already superseded this one
       state.entries = data.entries || [];
       state.filesServerPaged = serverPaged;
       state.filesTotal = (typeof data.total === 'number') ? data.total : state.entries.length;
