@@ -32,6 +32,12 @@
       </div>
     </div>
 
+    <div id="bioUnlockWrap" class="hidden">
+      <button type="button" class="btn primary submit" id="bioUnlockBtn">Unlock with fingerprint</button>
+      <p id="bioMsg" class="muted small hidden" role="status"></p>
+      <p class="muted small" style="text-align:center;margin:.7rem 0 .3rem">or sign in with your password</p>
+    </div>
+
     <form id="loginForm" novalidate>
       <label class="field">
         <span>Username</span>
@@ -145,11 +151,42 @@
     });
   })();
 
-  // Already signed in → bounce onward.
-  fetch('/api/auth/me', { headers: { 'X-Home-App': '1' } })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (me) { if (me && me.authenticated) location.replace(next); })
-    .catch(function () {});
+  // Biometric unlock mode (?unlock=1, native gate redirect): the session
+  // cookie is still valid, but the app is locked — show the themed unlock
+  // button on THIS screen instead of bouncing straight in. Password
+  // sign-in below always remains available.
+  var unlockMode = new URLSearchParams(location.search).get('unlock') === '1';
+  var bioBtn = document.getElementById('bioUnlockBtn');
+  var bioMsg = document.getElementById('bioMsg');
+  if (unlockMode && bioBtn) {
+    document.getElementById('bioUnlockWrap').classList.remove('hidden');
+    bioBtn.addEventListener('click', function () {
+      bioBtn.disabled = true;
+      if (bioMsg) bioMsg.classList.add('hidden');
+      var plug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ServerConfig;
+      if (!plug || !plug.promptBiometricUnlock) {
+        bioBtn.disabled = false;
+        if (bioMsg) { bioMsg.textContent = 'Biometric unlock is not available in this browser \u2014 sign in with your password.'; bioMsg.classList.remove('hidden'); }
+        return;
+      }
+      plug.promptBiometricUnlock().then(function (res) {
+        bioBtn.disabled = false;
+        if (res && res.unlocked) { location.replace(next); return; }
+        if (bioMsg) { bioMsg.textContent = 'Unlock cancelled \u2014 try again, or sign in with your password below.'; bioMsg.classList.remove('hidden'); }
+      }).catch(function () {
+        bioBtn.disabled = false;
+        if (bioMsg) { bioMsg.textContent = 'Unlock cancelled \u2014 try again, or sign in with your password below.'; bioMsg.classList.remove('hidden'); }
+      });
+    });
+  }
+
+  // Already signed in → bounce onward (except in unlock mode, above).
+  if (!unlockMode) {
+    fetch('/api/auth/me', { headers: { 'X-Home-App': '1' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (me) { if (me && me.authenticated) location.replace(next); })
+      .catch(function () {});
+  }
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -184,7 +221,7 @@
   });
 
   refreshRules();
-  username.focus();
+  if (unlockMode && bioBtn) bioBtn.focus(); else username.focus();
 })();
 </script>
 </body>
