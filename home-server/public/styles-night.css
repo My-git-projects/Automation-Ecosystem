@@ -943,3 +943,7 @@ body{overflow-x:hidden}
 .update-entry h3{margin:0 0 .4rem;font-size:1.05rem}
 .update-entry ul{margin:0;padding-left:1.2rem}
 .update-entry li{margin:.3rem 0;line-height:1.4}
+
+/* fix20: skip off-screen card paint for smoother grid scrolling */
+.file-card{content-visibility:auto;contain-intrinsic-size:auto 240px}
+.file-grid.list-view .file-card{contain-intrinsic-size:auto 76px}

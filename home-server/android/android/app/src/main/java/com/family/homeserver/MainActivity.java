@@ -16,17 +16,25 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.Toast;
+import android.util.Log;
 
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.security.MessageDigest;
+import java.util.Arrays;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.util.HashMap;
@@ -292,7 +300,145 @@ public class MainActivity extends BridgeActivity {
                     || uri.getPath() == null || !uri.getPath().startsWith("/api/")) {
                 return super.shouldInterceptRequest(view, request);
             }
+            // Thumbnails are immutable per URL (the web UI appends &v=<mtime>),
+            // so serve them from a small disk cache: intercepted responses are
+            // not kept by the WebView HTTP cache, and re-proxying 15 thumbs on
+            // every folder visit was a major source of navigation stutter.
+            if ("GET".equalsIgnoreCase(request.getMethod())
+                    && uri.getPath().startsWith("/api/files/thumb")) {
+                return thumbCached(view.getContext(), request, uri);
+            }
             return proxy(view.getContext(), request, uri);
+        }
+
+        private static final int MAX_THUMB_FILE_BYTES = 8 * 1024 * 1024;
+        private static final long MAX_THUMB_CACHE_TOTAL = 256L * 1024 * 1024;
+
+        private static String sha256Hex(String s) {
+            try {
+                MessageDigest md = MessageDigest.getInstance("SHA-256");
+                byte[] dig = md.digest(s.getBytes(StandardCharsets.UTF_8));
+                StringBuilder sb = new StringBuilder(dig.length * 2);
+                for (byte b : dig) sb.append(String.format("%02x", b));
+                return sb.toString();
+            } catch (Exception e) {
+                return Integer.toHexString(s.hashCode());
+            }
+        }
+
+        private WebResourceResponse thumbCached(android.content.Context ctx, WebResourceRequest request, Uri uri) {
+            String base = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .getString(KEY_SERVER_URL, "");
+            if (base == null || base.isEmpty()) return null;
+            File dir = new File(ctx.getCacheDir(), "thumbcache");
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            String key = sha256Hex(base + "|" + uri.toString());
+            File cached = new File(dir, key + ".jpg");
+            try {
+                if (cached.isFile() && cached.length() > 0) {
+                    Log.d("ThumbCache", "HIT " + uri.getPath());
+                    Map<String, String> h = new HashMap<>();
+                    h.put("Cache-Control", "private, max-age=31536000, immutable");
+                    h.put("Content-Type", "image/jpeg");
+                    return new WebResourceResponse("image/jpeg", "utf-8", 200, "OK", h,
+                            new FileInputStream(cached));
+                }
+            } catch (Exception ignored) {
+                // fall through to network fetch
+            }
+            Log.d("ThumbCache", "MISS " + uri.getPath());
+            HttpURLConnection conn = null;
+            try {
+                String target = base + uri.getPath()
+                        + (uri.getEncodedQuery() != null ? "?" + uri.getEncodedQuery() : "");
+                conn = openHttp(target);
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(60000); // thumb generation on the Centrino can take seconds
+                conn.setInstanceFollowRedirects(false);
+                conn.setRequestMethod("GET");
+                for (Map.Entry<String, String> h : request.getRequestHeaders().entrySet()) {
+                    String k = h.getKey();
+                    if (k.equalsIgnoreCase("Host") || k.equalsIgnoreCase("Content-Length")
+                            || k.equalsIgnoreCase("Cookie")) continue;
+                    conn.setRequestProperty(k, h.getValue());
+                }
+                String cookie = CookieManager.getInstance().getCookie(base);
+                if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
+                int status = conn.getResponseCode();
+                List<String> setCookies = conn.getHeaderFields().get("Set-Cookie");
+                if (setCookies != null) {
+                    for (String sc : setCookies) CookieManager.getInstance().setCookie(base, sc);
+                }
+                String mime = conn.getContentType();
+                boolean cacheable = status == 200 && mime != null
+                        && mime.toLowerCase().startsWith("image/jpeg")
+                        && conn.getContentLength() >= 0
+                        && conn.getContentLength() <= MAX_THUMB_FILE_BYTES;
+                if (!cacheable) {
+                    // Stream through uncached (errors, webp originals, oversize).
+                    Map<String, String> h = new HashMap<>();
+                    for (Map.Entry<String, List<String>> e : conn.getHeaderFields().entrySet()) {
+                        if (e.getKey() != null && !e.getValue().isEmpty()
+                                && !e.getKey().equalsIgnoreCase("Transfer-Encoding")) {
+                            h.put(e.getKey(), e.getValue().get(0));
+                        }
+                    }
+                    String type = mime == null ? "application/octet-stream" : mime.split(";")[0].trim();
+                    InputStream stream = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                    if (stream == null) stream = new ByteArrayInputStream(new byte[0]);
+                    return new WebResourceResponse(type, "utf-8", status,
+                            conn.getResponseMessage(), h, stream);
+                }
+                byte[] bytes;
+                try (InputStream in = conn.getInputStream();
+                     ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                    bytes = out.toByteArray();
+                }
+                // Persist for next time (atomic rename; readers never see partials).
+                try {
+                    File tmp = new File(dir, key + ".part" + Thread.currentThread().getId());
+                    try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                        fos.write(bytes);
+                    }
+                    if (!tmp.renameTo(cached)) {
+                        //noinspection ResultOfMethodCallIgnored
+                        tmp.delete();
+                    } else {
+                        pruneThumbDir(dir);
+                    }
+                } catch (Exception ignored) {
+                    // caching is best-effort; the bytes still serve below
+                }
+                Map<String, String> h = new HashMap<>();
+                h.put("Cache-Control", "private, max-age=31536000, immutable");
+                h.put("Content-Type", "image/jpeg");
+                return new WebResourceResponse("image/jpeg", "utf-8", 200, "OK", h,
+                        new ByteArrayInputStream(bytes));
+            } catch (Exception e) {
+                if (conn != null) conn.disconnect();
+                return null;
+            }
+        }
+
+        private static void pruneThumbDir(File dir) {
+            try {
+                File[] files = dir.listFiles();
+                if (files == null) return;
+                long total = 0;
+                for (File f : files) total += f.length();
+                if (total <= MAX_THUMB_CACHE_TOTAL) return;
+                Arrays.sort(files, (x, y) -> Long.compare(x.lastModified(), y.lastModified()));
+                for (File f : files) {
+                    if (total <= MAX_THUMB_CACHE_TOTAL) break;
+                    long len = f.length();
+                    if (f.delete()) total -= len;
+                }
+            } catch (Exception ignored) {
+            }
         }
 
         // getPostBodyInputStream() is not on the public WebResourceRequest
