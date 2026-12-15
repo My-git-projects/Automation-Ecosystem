@@ -376,11 +376,8 @@ function PortalPage(props: {
           {!ecoHidden && ecoLink && (
             <div className="eco-wrap">
               <a className="eco-tile" href={(ecoLink.url || '').replace(/\/+$/, '') + '/login.html'} target="_blank" rel="noopener">
-                <span className="eco-head"><span className="eco-icon" dangerouslySetInnerHTML={{ __html: svgIcon('flask') }} /><h3>Automation Ecosystem</h3></span>
-                <span className="eco-text">
-                  <span className="eco-status-line"><span className={'status-dot' + (eco?.online ? ' on' : '')} />{eco?.online ? 'Command Center is online' : 'Command Center is offline — start it on the main PC'}</span>
-                  <p>Run tests on the main PC → opens its sign-in page</p>
-                </span>
+                <span className="eco-head"><span className="eco-icon" dangerouslySetInnerHTML={{ __html: svgIcon('flask') }} /><h3>Automation Ecosystem</h3><span className={'status-dot' + (eco?.online ? ' on' : '')} title={eco?.online ? 'Online' : 'Offline'} /></span>
+                <span className="eco-text">{eco?.online ? 'Command Center is online' : 'Start command center to perform Testing activities'}</span>
               </a>
               {canManageLinks && <button type="button" className="btn small-btn eco-edit-btn" aria-label="Edit Automation Ecosystem tile" onClick={() => setEditLink({ ...ecoLink })}>Edit</button>}
             </div>
