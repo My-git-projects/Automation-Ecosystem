@@ -952,7 +952,6 @@
     api(url).then(function (data) {
       state.entries = data.entries || [];
       if (q) $('filesTitle').textContent += ' — ' + state.entries.length + ' result(s)';
-      if (data.truncated) $('filesTitle').textContent += ' (first 500 shown — use search to narrow down)';
       renderFiles();
     }).catch(function (e) { toast(e.message, true); });
   }
