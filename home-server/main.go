@@ -261,6 +261,9 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/ui-version", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"version": a.uiVersionNow()})
 	})
+	// Centrino update bridge for the Android app (see appupdate.go).
+	mux.HandleFunc("GET /api/app/update", a.handleAppUpdate)
+	mux.HandleFunc("GET /api/app/latest.apk", a.handleAppLatestApk)
 	mux.HandleFunc("POST /api/auth/login", a.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", a.handleLogout)
 	mux.HandleFunc("GET /api/auth/me", a.handleMe)
@@ -332,6 +335,7 @@ var mustChangeAllowedPaths = map[string]bool{
 	// temp-password user can never reach the change-password screen.
 	"/": true, "/index.html": true, "/app.js": true, "/api/auth/me": true,
 	"/api/auth/logout": true, "/api/auth/change-password": true, "/api/ui-version": true,
+	"/api/app/update": true, "/api/app/latest.apk": true,
 }
 
 func sanitizeNext(raw string) string {
