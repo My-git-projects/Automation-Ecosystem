@@ -937,3 +937,9 @@ body{overflow-x:hidden}
   .portal-top .storage-card{order:0}
 }
 #fileBulkBar #fileMoveAllBtn{margin-left:auto}
+
+/* fix19: update log entries */
+.update-entry{margin:0 0 1rem}
+.update-entry h3{margin:0 0 .4rem;font-size:1.05rem}
+.update-entry ul{margin:0;padding-left:1.2rem}
+.update-entry li{margin:.3rem 0;line-height:1.4}
