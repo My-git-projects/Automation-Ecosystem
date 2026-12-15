@@ -913,3 +913,14 @@ label.field > span.pw-row { display: flex; }
 /* fix12b: list-view meta ellipsizes instead of overflowing the card */
 .file-grid.list-view .file-card .fmeta{overflow:hidden;text-overflow:ellipsis}
 @media (max-width:680px){ .file-grid.list-view .file-card .fmeta{max-width:118px} }
+
+/* fix13: mobile tile cards stack properly in 2-col grid (thumb full-width, name/meta below) */
+@media (max-width:680px){
+  .file-grid:not(.list-view) .file-card{display:flex;flex-direction:column;align-items:stretch;gap:.35rem;padding:.5rem}
+  .file-grid:not(.list-view) .file-card .thumb{width:100%;height:auto;aspect-ratio:4/3;flex:0 0 auto}
+  .file-grid:not(.list-view) .file-card .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .file-grid:not(.list-view) .file-card .fname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.85rem;line-height:1.25}
+  .file-grid:not(.list-view) .file-card .file-card-foot{display:flex;justify-content:space-between;align-items:flex-start;width:100%;gap:.4rem}
+  .file-grid:not(.list-view) .file-card .fmeta{flex:1 1 auto;min-width:0;font-size:.72rem;line-height:1.3}
+  .file-grid:not(.list-view) .file-card .card-menu-btn{flex:0 0 auto}
+}
