@@ -1287,7 +1287,7 @@ function AdminUsers({ me, has, toast }: { me: UserInfo; has: (p: string) => bool
       <div className="card" style={{ overflowX: 'auto' }}>
         <div className="table-scroll">
           <table>
-            <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last login</th><th>Quota</th><th>Actions</th></tr></thead>
+            <thead><tr><th>User</th><th>Role</th><th>Last login</th><th>Quota</th><th>Actions</th></tr></thead>
             <tbody>
               {pageUsers.map((u) => {
                 const isAdmin = u.role === 'admin';
@@ -1298,8 +1298,8 @@ function AdminUsers({ me, has, toast }: { me: UserInfo; has: (p: string) => bool
                     <td>{isAdmin ? <span className="superuser-badge">Super-user</span> : (
                       <select aria-label={'Role for ' + u.username} value={u.role} onChange={(e) => setRole(u, e.target.value)}>
                         {roles.map((r) => <option key={r} value={r}>{r}</option>)}
-                      </select>)}</td>
-                    <td>{u.disabled ? <span style={{ color: 'var(--rose)' }}>Disabled</span> : <span style={{ color: 'var(--green)' }}>Active</span>}</td>
+                      </select>)}
+                      <span className={'status-icon ' + (u.disabled ? 'off' : 'on')} title={u.disabled ? 'Disabled' : 'Active'} aria-label={u.disabled ? 'Disabled' : 'Active'}>{u.disabled ? '\u2717' : '\u2713'}</span></td>
                     <td>{fmtDate(u.lastLoginAt)}</td>
                     <td>{u.quotaMB ? fmtSize(u.quotaMB * 1024 * 1024) : '—'}</td>
                     <td>{isAdmin ? <span className="muted small">Super-user</span> : (
