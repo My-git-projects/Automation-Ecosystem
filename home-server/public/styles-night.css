@@ -855,3 +855,10 @@ label.field > span.pw-row { display: flex; }
 /* fix5c: permission name cell wraps despite perm-matrix nowrap */
 #tab-roles .perm-name-cell{white-space:normal}
 #tab-roles .perm-name-cell .muted{white-space:normal;overflow-wrap:anywhere}
+
+/* fix6: roles permission names wrap double-line on mobile (both themes) */
+@media (max-width:680px){
+  #tab-roles table{table-layout:fixed;width:100%}
+  #tab-roles td:first-child,#tab-roles th:first-child{width:178px;min-width:178px;max-width:178px}
+  #tab-roles .perm-name-cell{font-size:.82rem;line-height:1.35}
+}

@@ -1016,7 +1016,7 @@
     var pages = Math.max(1, Math.ceil(all.length / FILES_PAGE_SIZE));
     bar.hidden = all.length <= FILES_PAGE_SIZE;
     var lbl = $('filesPageLabel');
-    if (lbl) lbl.textContent = all.length ? ('Page ' + ((state.filesPage || 0) + 1) + ' of ' + pages + ' \u00b7 ' + all.length + ' items') : '';
+    if (lbl) lbl.innerHTML = all.length ? ('Page ' + ((state.filesPage || 0) + 1) + ' of ' + pages + '<span class="pager-sub">' + all.length + ' items</span>') : '';
     var pv = $('filesPagePrevBtn'), nx = $('filesPageNextBtn');
     if (pv) pv.disabled = (state.filesPage || 0) <= 0;
     if (nx) nx.disabled = (state.filesPage || 0) >= pages - 1;
@@ -2302,7 +2302,7 @@ function resumeUploadSession() {
       return '<tr><td>' + esc(fmtDate(e.ts)) + '</td><td>' + esc(e.actor) + '</td><td>' + esc(e.action) + '</td><td>' + esc(e.target) + '</td><td>' + esc(e.detail || '') + '</td></tr>';
     }).join('') || '<tr><td colspan="5" class="muted">No audit entries.</td></tr>';
     var lbl = $('auditPageLabel');
-    if (lbl) lbl.textContent = all.length ? ('Page ' + (state.auditAdminPage + 1) + ' of ' + pages + ' \u00b7 ' + all.length + ' entries') : '';
+    if (lbl) lbl.innerHTML = all.length ? ('Page ' + (state.auditAdminPage + 1) + ' of ' + pages + '<span class="pager-sub">' + all.length + ' entries</span>') : '';
     var pv = $('auditPrevBtn'), nx = $('auditNextBtn');
     if (pv) pv.disabled = state.auditAdminPage <= 0;
     if (nx) nx.disabled = state.auditAdminPage >= pages - 1;

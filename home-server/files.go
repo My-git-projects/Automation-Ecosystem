@@ -8,6 +8,7 @@ package main
 
 import (
 	"archive/zip"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -650,6 +651,68 @@ func thumbCacheKey(abs string, info os.FileInfo, sizeClass string) string {
 
 const maxThumbPixels = 40_000_000
 
+// jpegFirstImage returns data truncated just after the first JPEG image's
+// EOI marker, walking segments properly (EXIF APP1 thumbnails skipped by
+// segment length, entropy data scanned with FF00/restart handling). Returns
+// nil when no complete first image is found.
+func jpegFirstImage(data []byte) []byte {
+	n := len(data)
+	if n < 4 || data[0] != 0xFF || data[1] != 0xD8 {
+		return nil
+	}
+	i := 2
+	for i+1 < n {
+		if data[i] != 0xFF {
+			i++
+			continue
+		}
+		m := data[i+1]
+		if m == 0xFF {
+			i++
+			continue
+		}
+		if m == 0xD9 {
+			return data[:i+2]
+		}
+		if m == 0xDA { // SOS: skip header, then scan entropy-coded data
+			if i+4 > n {
+				return nil
+			}
+			segLen := int(data[i+2])<<8 | int(data[i+3])
+			j := i + 2 + segLen
+			for j+1 < n {
+				if data[j] != 0xFF {
+					j++
+					continue
+				}
+				nxt := data[j+1]
+				if nxt == 0x00 || (nxt >= 0xD0 && nxt <= 0xD7) {
+					j += 2
+					continue
+				}
+				if nxt == 0xD9 {
+					return data[:j+2]
+				}
+				j += 2
+			}
+			return nil
+		}
+		if m == 0x01 || (m >= 0xD0 && m <= 0xD9) {
+			i += 2
+			continue
+		}
+		if i+4 > n {
+			return nil
+		}
+		segLen := int(data[i+2])<<8 | int(data[i+3])
+		if segLen < 2 {
+			return nil
+		}
+		i += 2 + segLen
+	}
+	return nil
+}
+
 func (a *App) generateThumb(srcAbs, cachePath, sizeClass string) error {
 	f, err := os.Open(srcAbs)
 	if err != nil {
@@ -669,7 +732,22 @@ func (a *App) generateThumb(srcAbs, cachePath, sizeClass string) error {
 	}
 	img, _, err := image.Decode(f)
 	if err != nil {
-		return err
+		// Some cameras write MPO (multi-picture) JPEGs: Go's decoder fails
+		// mid-stream on the second image ("missing 0xff00 sequence").
+		// Retry with only the first image (truncate at its EOI marker).
+		if _, serr := f.Seek(0, io.SeekStart); serr == nil {
+			if data, rerr := io.ReadAll(io.LimitReader(f, 64<<20)); rerr == nil {
+				if trunc := jpegFirstImage(data); trunc != nil {
+					if img2, derr := jpeg.Decode(bytes.NewReader(trunc)); derr == nil {
+						img = img2
+						err = nil
+					}
+				}
+			}
+		}
+		if err != nil {
+			return err
+		}
 	}
 	width := 320
 	if sizeClass == "preview" {

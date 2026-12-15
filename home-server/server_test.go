@@ -1236,3 +1236,37 @@ func TestSecurityHeadersHSTSUnderTLS(t *testing.T) {
 		t.Fatalf("HSTS must be absent over plain HTTP, got %q", got)
 	}
 }
+
+func TestGenerateThumbHandlesConcatenatedJPEG(t *testing.T) {
+	e := newTestEnv(t)
+	// Build a small JPEG, then append a second JPEG (MPO-like multi-image file).
+	mk := func(col color.RGBA) []byte {
+		img := image.NewRGBA(image.Rect(0, 0, 64, 48))
+		for y := 0; y < 48; y++ {
+			for x := 0; x < 64; x++ {
+				img.Set(x, y, col)
+			}
+		}
+		var buf bytes.Buffer
+		if err := jpeg.Encode(&buf, img, nil); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	first := mk(color.RGBA{220, 40, 40, 255})
+	data := append(append([]byte{}, first...), mk(color.RGBA{40, 40, 220, 255})...)
+	if trunc := jpegFirstImage(data); trunc == nil || len(trunc) != len(first) {
+		t.Fatalf("jpegFirstImage must return exactly the first image (%d bytes), got %v", len(first), trunc == nil)
+	}
+	src := filepath.Join(e.app.cfg.StorageDir, "photos", "concat.jpg")
+	if err := os.WriteFile(src, data, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	cachePath := filepath.Join(e.app.thumbDir(), "concat-thumb.jpg")
+	if err := e.app.generateThumb(src, cachePath, "thumb"); err != nil {
+		t.Fatalf("generateThumb on concatenated JPEG: %v", err)
+	}
+	if _, err := os.Stat(cachePath); err != nil {
+		t.Fatalf("thumb not created: %v", err)
+	}
+}

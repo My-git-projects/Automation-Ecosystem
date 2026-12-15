@@ -854,3 +854,20 @@ label.field > span.pw-row { display: flex; }
 /* fix5c: permission name cell wraps despite perm-matrix nowrap */
 #tab-roles .perm-name-cell{white-space:normal}
 #tab-roles .perm-name-cell .muted{white-space:normal;overflow-wrap:anywhere}
+
+/* fix6: roles permission names wrap double-line on mobile (both themes) */
+@media (max-width:680px){
+  #tab-roles table{table-layout:fixed;width:100%}
+  #tab-roles td:first-child,#tab-roles th:first-child{width:178px;min-width:178px;max-width:178px}
+  #tab-roles .perm-name-cell{font-size:.82rem;line-height:1.35}
+}
+
+/* fix6 (day theme only): pager spacing - buttons each side, page label centered with total below */
+.files-pager{display:flex;width:100%;box-sizing:border-box;justify-content:space-between;padding:.45rem .8rem .85rem;margin:.45rem 0 .25rem}
+.files-pager .btn{flex:0 0 auto;min-width:84px;margin-bottom:2px}
+.files-pager .muted{flex:1 1 auto;order:0;text-align:center}
+.files-pager .pager-sub{display:block;font-size:.8em;opacity:.75;margin-top:1px;line-height:1.25}
+@media (max-width:680px){
+  .files-pager .muted{flex-basis:auto;order:0}
+  .files-pager .btn{min-width:76px}
+}
