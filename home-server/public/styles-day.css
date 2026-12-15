@@ -933,3 +933,9 @@ body{overflow-x:hidden}
 .file-grid.list-view .file-card .file-card-foot{display:contents}
 .file-grid.list-view .file-card .fmeta{grid-area:meta;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:none}
 .file-grid.list-view .file-card .card-menu-btn{grid-area:menu}
+
+/* fix17: mobile eco title wraps under itself so status dot always fits */
+@media (max-width:680px){
+  .eco-tile .eco-head h3{white-space:normal;flex:1 1 auto;min-width:0;line-height:1.2}
+  .eco-tile .eco-head .status-dot{flex:0 0 auto;margin-left:.35rem}
+}
