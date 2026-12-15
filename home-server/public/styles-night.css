@@ -787,3 +787,35 @@ label.field > span.pw-row { display: flex; }
 .status-icon.on{color:var(--green)}
 .status-icon.off{color:var(--rose)}
 #tab-users td{vertical-align:middle}
+
+/* fix3: compact eco/storage symmetry, compact fixed user menu, pager + bulk + topbar alignment */
+.portal-top{align-items:stretch}
+.portal-top>*{min-height:0}
+.eco-wrap{height:100%}
+.eco-tile{height:100%;align-items:center;box-sizing:border-box;padding:.8rem 1.05rem}
+.eco-tile .eco-text{flex:1 1 auto;min-width:0}
+.eco-tile .eco-status-line{flex-wrap:wrap;line-height:1.35}
+@media (min-width:681px){
+  .eco-tile .eco-head{display:contents}
+  .eco-tile h3{white-space:normal}
+}
+.storage-card{display:flex;flex-direction:column;justify-content:center;height:100%;box-sizing:border-box}
+#userActionMenu{position:fixed;left:auto;right:auto;top:auto;width:max-content;max-width:min(300px,92vw);height:auto;max-height:70vh;overflow:auto}
+#userActionMenu button{padding:.55rem .85rem;font-size:.95rem;line-height:1.3}
+.brand .mark svg{width:26px;height:26px}
+.topbar-utils .btn svg{width:20px;height:20px}
+#view-admin .tabs{box-sizing:border-box;width:100%;max-width:100%}
+#view-admin .tabs .tab-btn{min-width:0;box-sizing:border-box}
+@media (max-width:680px){
+  #view-admin .tabs .tab-btn{min-height:52px}
+  #fileBulkBar .btn{line-height:1.15}
+  #fileBulkBar .btn svg{display:block;margin:0 auto}
+  .files-pager{flex-wrap:wrap;row-gap:.35rem}
+  .files-pager .muted{flex:1 1 100%;order:-1;text-align:center}
+  .files-pager .btn{flex:1 1 0;min-height:44px}
+  #view-trash .card{margin-top:.7rem}
+  #view-trash>p{margin-bottom:.4rem}
+  #tab-users .card{overflow:visible}
+}
+
+#userActionMenu{bottom:auto;height:auto;max-height:80vh}

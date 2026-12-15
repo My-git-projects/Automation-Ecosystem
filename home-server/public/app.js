@@ -943,6 +943,7 @@
 
   function loadFiles(p, push) {
     state.path = p || '';
+    state.filesPage = 0;
     if (push && state.view === 'files') pushNavState();
     state.selected.clear();
     renderCrumbs(state.path);
@@ -977,7 +978,7 @@
     return p === '' || p.indexOf('/') < 0 || /^personal\/[^/]+$/.test(p);
   }
   function selectableEntries() {
-    return state.entries.filter(function (e) {
+    return filesPageEntries().filter(function (e) {
       if (entryTopLevel(e.path)) return false;
       return has('files.move') || has('files.delete') || has('files.download');
     });
@@ -1000,10 +1001,32 @@
     bar.classList.toggle('hidden', !(has('files.move') || has('files.delete') || has('files.download')) || !state.entries.length);
   }
 
+  var FILES_PAGE_SIZE = 15;
+  function filesPageEntries() {
+    var all = state.entries || [];
+    var pages = Math.max(1, Math.ceil(all.length / FILES_PAGE_SIZE));
+    if (state.filesPage == null) state.filesPage = 0;
+    if (state.filesPage > pages - 1) state.filesPage = pages - 1;
+    if (state.filesPage < 0) state.filesPage = 0;
+    return all.slice(state.filesPage * FILES_PAGE_SIZE, state.filesPage * FILES_PAGE_SIZE + FILES_PAGE_SIZE);
+  }
+  function updateFilesPager() {
+    var bar = $('filesPager');
+    if (!bar) return;
+    var all = state.entries || [];
+    var pages = Math.max(1, Math.ceil(all.length / FILES_PAGE_SIZE));
+    bar.hidden = all.length <= FILES_PAGE_SIZE;
+    var lbl = $('filesPageLabel');
+    if (lbl) lbl.textContent = all.length ? ('Page ' + ((state.filesPage || 0) + 1) + ' of ' + pages + ' \u00b7 ' + all.length + ' items') : '';
+    var pv = $('filesPagePrevBtn'), nx = $('filesPageNextBtn');
+    if (pv) pv.disabled = (state.filesPage || 0) <= 0;
+    if (nx) nx.disabled = (state.filesPage || 0) >= pages - 1;
+  }
   function renderFiles() {
     var grid = $('fileGrid');
     $('filesEmpty').hidden = state.entries.length > 0;
-    grid.innerHTML = state.entries.map(function (e) {
+    updateFilesPager();
+    grid.innerHTML = filesPageEntries().map(function (e) {
       var extLc = (e.name.split('.').pop() || '').toLowerCase();
       var kind = kindFor(e.name);
       var thumb;
@@ -1153,6 +1176,10 @@
     clearTimeout(searchTimer);
     searchTimer = setTimeout(function () { loadFiles(state.path); }, 300);
   });
+  var fpv = $('filesPagePrevBtn');
+  if (fpv) fpv.addEventListener('click', function () { if ((state.filesPage || 0) > 0) { state.filesPage--; renderFiles(); } });
+  var fnx = $('filesPageNextBtn');
+  if (fnx) fnx.addEventListener('click', function () { state.filesPage = (state.filesPage || 0) + 1; renderFiles(); });
   $('refreshFilesBtn').addEventListener('click', function () { loadFiles(state.path); });
 
   $('fileSelectAll').addEventListener('change', function () {
