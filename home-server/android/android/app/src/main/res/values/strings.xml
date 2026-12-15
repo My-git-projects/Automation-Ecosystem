@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- app_name / title_activity_main are set per-flavor in build.gradle
+         (live: "home-server", staging: "staging-homeserver"). -->
+    <string name="package_name">com.family.homeserver</string>
+    <string name="custom_url_scheme">com.family.homeserver</string>
+</resources>

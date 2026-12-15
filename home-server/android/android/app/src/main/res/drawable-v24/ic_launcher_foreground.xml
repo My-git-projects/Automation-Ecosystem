@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home Server brand mark (from public/index.html inline SVG): house outline
+     with two server racks. White on @color/ic_launcher_background.
+     Group scaled 0.72 to fit the adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.72"
+        android:scaleY="0.72"
+        android:translateX="3.36"
+        android:translateY="3.36">
+        <path
+            android:pathData="M3,10.5 L12,3 L21,10.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.9"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M5.5,9 L5.5,20 L18.5,20 L18.5,9"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.9"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M8.6,12.2 h6.8 v2.1 h-6.8 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.1" />
+        <path
+            android:pathData="M8.6,15.7 h6.8 v2.1 h-6.8 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.1" />
+        <path
+            android:pathData="M9.5,13.25 a0.7,0.7 0 1,0 1.4,0 a0.7,0.7 0 1,0 -1.4,0 Z"
+            android:fillColor="#FFFFFF" />
+        <path
+            android:pathData="M9.5,16.75 a0.7,0.7 0 1,0 1.4,0 a0.7,0.7 0 1,0 -1.4,0 Z"
+            android:fillColor="#FFFFFF" />
+    </group>
+</vector>

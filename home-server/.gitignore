@@ -2,10 +2,10 @@
 # trash, thumbnail cache, uploaded test data)
 /data/
 /storage/
-/staging/
 
 # Build outputs
 /dist/
 home-server
 home-server-linux-386
 *.exe
+/staging/

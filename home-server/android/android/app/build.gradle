@@ -1,0 +1,116 @@
+apply plugin: 'com.android.application'
+
+// Release signing (2026-12-13): password from env HOMESERVER_KEYSTORE_PASS if
+// set, else gitignored ../keystore.properties (local-only, never committed).
+def ksProps = new Properties()
+def ksFile = rootProject.file('keystore.properties')
+if (ksFile.exists()) ksFile.withInputStream { ksProps.load(it) }
+def ksStorePass = System.getenv('HOMESERVER_KEYSTORE_PASS') ?: ksProps.getProperty('storePassword')
+def ksKeyPass = System.getenv('HOMESERVER_KEYSTORE_PASS') ?: ksProps.getProperty('keyPassword')
+
+android {
+    namespace "com.family.homeserver"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.family.homeserver"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // Versioning (started 2026-12-15): semantic versionName MAJOR.MINOR.PATCH,
+        // versionCode increments on every release build. Release APKs are named
+        // home-server-v<versionName>.apk (live) / home-server-v<versionName>-staging.apk.
+        versionCode 9
+        versionName "1.0.8"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // Defaults overridden per-flavor below (staging vs live, 2026-12-13).
+        resValue "string", "app_name", "home-server"
+        resValue "string", "title_activity_main", "home-server"
+        // Flavor defaults (overridden per productFlavor below): live silently
+        // adopts its hard-coded server URL on first run (no IP-entry dialog).
+        buildConfigField "String", "SERVER_DEFAULT_URL", "\"https://alpine-home.tail8add60.ts.net\""
+        buildConfigField "boolean", "FIRST_RUN_SERVER_DIALOG", "false"
+        buildConfigField "long", "UNLOCK_WINDOW_MS", "86400000L"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // Two co-installable variants (2026-12-13): live "home-server"
+    // (com.family.homeserver) and staging "staging-homeserver"
+    // (com.family.homeserver.staging, amber icon). Tasks:
+    // assembleStagingRelease / assembleLiveRelease (+ bundle*Release).
+    buildFeatures {
+        buildConfig true
+    }
+    flavorDimensions "env"
+    productFlavors {
+        staging {
+            dimension "env"
+            applicationIdSuffix ".staging"
+            versionNameSuffix "-staging"
+            resValue "string", "app_name", "staging-homeserver"
+            resValue "string", "title_activity_main", "staging-homeserver"
+            // Staging keeps the editable first-run server dialog (dev flexibility).
+            buildConfigField "String", "SERVER_DEFAULT_URL", "\"https://192.168.10.8:8443\""
+            buildConfigField "boolean", "FIRST_RUN_SERVER_DIALOG", "true"
+            buildConfigField "long", "UNLOCK_WINDOW_MS", "86400000L"
+        }
+        live {
+            dimension "env"
+            resValue "string", "app_name", "home-server"
+            resValue "string", "title_activity_main", "home-server"
+            buildConfigField "String", "SERVER_DEFAULT_URL", "\"https://alpine-home.tail8add60.ts.net\""
+            buildConfigField "boolean", "FIRST_RUN_SERVER_DIALOG", "false"
+            buildConfigField "long", "UNLOCK_WINDOW_MS", "86400000L"
+        }
+    }
+    signingConfigs {
+        release {
+            if (ksStorePass) {
+                storeFile rootProject.file(ksProps.getProperty('storeFile', 'release.keystore'))
+                storePassword ksStorePass
+                keyAlias ksProps.getProperty('keyAlias', 'homeserver')
+                keyPassword ksKeyPass
+            }
+        }
+    }
+    buildTypes {
+        release {
+            debuggable false
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "androidx.biometric:biometric:1.1.0"
+    implementation "androidx.security:security-crypto:1.1.0-alpha06"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

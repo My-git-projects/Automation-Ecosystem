@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Security review 2026-12-12 (M3): scoped to Pictures/ + cache subdir,
+         not all of external storage. Widen only with a fresh review. -->
+    <external-path name="my_images" path="Pictures/" />
+    <cache-path name="my_cache_images" path="images/" />
+    <cache-path name="my_updates" path="updates/" />
+</paths>

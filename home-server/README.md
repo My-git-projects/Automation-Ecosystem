@@ -325,3 +325,7 @@ Workflow for every change: build + test in staging first, smoke-test there,
 - Playwright (optional, against a running server):
   `tests/web-functional/home-server.spec.ts` — set `HOME_SERVER_URL`,
   `HOME_ADMIN_USER`, `HOME_ADMIN_PASSWORD`; skipped when unset.
+
+## Android update bridge (Centrino)
+
+The server hosts the latest Android APK at GET /api/app/latest.apk with metadata (ersionCode, ersionName, notes, orce) from GET /api/app/update, read from <DATA_DIR>/appupdate/latest.apk + update.json. Publishing a release: copy home-server-vX.Y.Z.apk over ppupdate/latest.apk and update update.json (keep orce: false for optional updates). The app checks on launch/resume and prompts with Later/corner-close to postpone. Device-token fingerprint unlock: password login with X-Device-Enroll: 1 returns a per-device token (hashed at rest, bound to session version); after a local biometric prompt the app exchanges it at POST /api/auth/device-login — logout does not revoke it, password change does.
