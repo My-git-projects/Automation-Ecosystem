@@ -987,3 +987,16 @@ body{overflow-x:hidden}
 .modal-head{flex-wrap:nowrap}
 .modal-head strong{flex:1 1 auto;min-width:0}
 .modal-head .close-icon-btn{margin-left:auto;flex:0 0 auto}
+
+/* fix25: card menu must fit narrow tile cards without clipping off-viewport */
+.card-menu{min-width:150px;max-width:calc(100vw - 16px)}
+
+/* fix26: dark-theme pager matches day single-row layout (Prev | label+total | Next) */
+.files-pager{display:flex;align-items:center;gap:.5rem;width:100%;box-sizing:border-box;padding:.45rem .5rem .85rem;flex-wrap:nowrap}
+.files-pager .btn{flex:0 0 78px;margin-bottom:2px}
+.files-pager .muted{flex:1 1 auto;min-width:0;order:0;text-align:center;white-space:normal}
+@media (max-width:680px){
+  .files-pager{gap:.4rem;padding:.4rem .35rem .8rem}
+  .files-pager .btn{flex:0 0 70px;min-width:70px}
+  .files-pager .muted{flex:1 1 auto;min-width:0;order:0;flex-basis:auto}
+}
