@@ -869,3 +869,21 @@ label.field > span.pw-row { display: flex; }
 .file-grid.list-view .file-card .thumb{width:56px;height:56px;flex:0 0 auto}
 .file-grid.list-view .file-card .fname{flex:1 1 auto;min-width:0;text-align:left}
 .file-grid.list-view .file-card .file-card-foot{margin-left:auto;flex:0 0 auto}
+
+/* fix10: mobile eco tile occupies full width - text below title row, Edit reserved beside title only */
+@media (max-width:680px){
+  .eco-tile{flex-direction:column;align-items:stretch;padding-right:1rem}
+  .eco-wrap:has(.eco-edit-btn) .eco-tile{padding-right:1rem}
+  .eco-head{padding-right:4.4rem;box-sizing:border-box}
+  .eco-head h3{white-space:normal}
+  .eco-text{flex:1 1 auto;width:100%;box-sizing:border-box}
+  .eco-edit-btn{top:.55rem;right:.55rem}
+}
+
+/* fix10b: eco text must not inherit desktop auto margins on mobile */
+@media (max-width:680px){
+  .eco-text{margin-left:0 !important;margin-right:0 !important}
+}
+
+/* fix10c: eco tile column must not wrap into a second column */
+@media (max-width:680px){ .eco-tile{flex-wrap:nowrap} }
