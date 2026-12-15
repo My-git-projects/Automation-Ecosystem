@@ -975,3 +975,10 @@ body{overflow-x:hidden}
   .eco-tile .eco-head h3{white-space:normal;flex:1 1 auto;min-width:0;line-height:1.2}
   .eco-tile .eco-head .status-dot{flex:0 0 auto;margin-left:.35rem}
 }
+
+/* fix18: laptop cards swapped (eco left, storage right); Files bulk buttons far-right on all devices */
+@media (min-width:681px){
+  .portal-top .eco-wrap{order:-1}
+  .portal-top .storage-card{order:0}
+}
+#fileBulkBar #fileMoveAllBtn{margin-left:auto}
