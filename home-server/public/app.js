@@ -127,40 +127,16 @@
   });
 
   /* -------- update log (what's new) -------- */
-  var APP_UI_VERSION = '1.0.6';
+  var APP_UI_VERSION = '1.0.7';
+  // Latest version only, by policy: What's New never accumulates history
+  // (in the app or on the website). Replace this entry on each release.
   var UPDATE_LOG = [
-    { version: '1.0.6', date: '2026-12-15', changes: [
-      'Update prompt redesigned: optional with Later, a red close icon, and a lit What\u2019s new button until you are on the latest app version.',
-      'What\u2019s new in the app now shows only the latest app version; full website history stays on the website.'
-    ]},
-    { version: '1.0.5', date: '2026-12-15', changes: [
-      'Automatic updates (optional): the app now tells you when a newer version is ready on the home server - update when it suits you, or tap Later.',
-      'Fingerprint / face unlock: after signing in, the app stays unlocked for 24 hours, then asks for your fingerprint, face or device PIN to reopen.',
-      'No more typing the server address: the app opens your home server directly on first launch.'
-    ]},
-    { version: '1.0.4', date: '2026-12-15', changes: [
-      'Fixed dark-theme pagination label: the item count now shows on its own line instead of merging into one long number.'
-    ]},
-    { version: '1.0.3', date: '2026-12-15', changes: [
-      'Automatic updates: the app now checks the home server on launch and updates itself to the newest version.',
-      'Photos and thumbnails load faster and stay cached in the app as you browse.'
-    ]},
-    { version: '1.0.2', date: '2026-12-15', changes: [
-      'Even faster navigation and thumbnail loading: images are cached properly in the app, so revisiting folders is instant.',
-      'Smoother folder scrolling and searching, with much less work done on every tap.',
-      'Folder thumbnails now appear faster (generated in parallel) when first opened.'
-    ]},
-    { version: '1.0.1', date: '2026-12-15', changes: [
-      'Navigation is now lightning-fast: folder listings, Portal, Notes, Trash and Admin stay cached as you move around, so repeat visits open instantly with no re-download.',
-      'The next folder page and the Files home screen preload in the background while you browse.',
-      'Your own changes (upload, create, move, delete) still appear immediately everywhere.',
-      'Server-stats polling eased (2s \u2192 5s) so the Centrino stays snappier under load.'
-    ]},
-    { version: '1.0.0', date: '2026-12-15', changes: [
-      'First versioned release of the home-server app.',
-      'Laptop layout: Automation Ecosystem card on the left, Storage on the right, both equal size.',
-      'Files toolbar: Move / Download / Delete / view buttons moved to the far right on every device.',
-      'Mobile layouts polished; the download-time estimate was removed from file cards.'
+    { version: '1.0.7', date: '2026-12-15', changes: [
+      'Update prompt redesigned: optional with Later, a red close icon at the prompt\u2019s corner, and a lit What\u2019s new button until you are on the latest app version.',
+      'What\u2019s new now shows only the latest version \u2014 in the app it is app updates only; on the website, website updates only.',
+      'Fingerprint / face unlock on the sign-in screen after 24 hours.',
+      'No more typing the server address: the app opens your home server directly.',
+      'Fixed dark-theme pagination label.'
     ]}
   ];
   function inAppShell() {
@@ -186,15 +162,10 @@
       }
       return;
     }
-    var head = '<p class="muted small" style="margin-top:0">Website updates</p>';
-    var up = window.__pendingAppUpdate;
-    if (up && up.versionName && semverNewer(up.versionName, APP_UI_VERSION)) {
-      head = '<div class="update-entry"><h3>Update available - v' + esc(up.versionName) + ' <span class="muted small">on the home server</span></h3><p>' + esc(up.notes || '') + '</p><p class="muted small">Open the app and tap Update now when you are ready - or tap Later and update anytime. This notice stays until you are on the latest version.</p></div>';
-    }
-    body.innerHTML = head + UPDATE_LOG.map(function (e) {
-      return '<div class="update-entry"><h3>Version ' + esc(e.version) + ' <span class="muted small">' + esc(e.date) + '</span></h3><ul>' +
-        e.changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>';
-    }).join('');
+    var latest = UPDATE_LOG[0];
+    body.innerHTML = '<p class="muted small" style="margin-top:0">Website updates</p>' +
+      '<div class="update-entry"><h3>Version ' + esc(latest.version) + ' <span class="muted small">' + esc(latest.date) + '</span></h3><ul>' +
+      latest.changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>';
   }
   function openUpdateLog() { renderUpdateLog(); openModal($('updateLogBackdrop'), $('updateLogClose')); }
   function maybeShowWhatsNew() {
