@@ -11,9 +11,61 @@
     if (!plugin || typeof plugin.fetchNative !== 'function') return;
 
     var origFetch = window.fetch.bind(window);
+
+    /* Bundled-app stability (2026-12-15 stress fixes):
+       - /api/ui-version: answer with the bundled build's own version so the
+         livefix hard-reload poller never force-reloads the APK shell
+         (the placeholder "__HOME_UI_VERSION__" only matches when the server
+         stamps it; comparing against the real server version caused a
+         perpetual 30s reload loop landing back on the portal).
+       - /api/status + /api/admin/audit GETs: 10s in-shim cache to tame the
+         livefix 2s portal polling without forking live code. */
+    var getCache = {};
+    function shimmedGet(url) {
+      var now = Date.now();
+      var hit = getCache[url];
+      if (hit && now - hit.at < 10000) {
+        return Promise.resolve(new Response(hit.text, { status: hit.status, headers: { 'Content-Type': 'application/json' } }));
+      }
+      return origFetch(url, { credentials: 'include' }).then(function (res) {
+        var clone = res.clone();
+        clone.text().then(function (t) { getCache[url] = { at: Date.now(), status: res.status, text: t }; }).catch(function () { /* ignore */ });
+        return res;
+      });
+    }
+
+    /* Native back-button hook (MainActivity.onBackPressed delegates here):
+       consumes back when a modal / user-action menu / card menu is open;
+       otherwise returns false so native history-back / double-back-exit
+       logic takes over. */
+    window.__homeHandleBack = function () {
+      try {
+        var open = document.querySelector('#actionBackdrop.open, #previewBackdrop.open, #wifiQrBackdrop.open, #permBackdrop.open');
+        if (open) {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          return true;
+        }
+        var um = document.getElementById('userActionMenu');
+        if (um && !um.hidden) { um.hidden = true; return true; }
+        if (document.querySelector('.file-card.menu-open')) {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          return true;
+        }
+        return false;
+      } catch (e) { return false; }
+    };
+
     window.fetch = function (input, init) {
       var url = typeof input === 'string' ? input : (input && input.url) || '';
       var method = (((init && init.method) || (input && input.method) || 'GET') + '').toUpperCase();
+      if (method === 'GET' && url === '/api/ui-version') {
+        return Promise.resolve(new Response(
+          JSON.stringify({ version: window.__homeUiVersion || 'bundled' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      }
+      if (method === 'GET' && (url === '/api/status' || url.indexOf('/api/admin/audit') === 0)) {
+        return shimmedGet(url);
+      }
       if (url.indexOf('/api/') === 0 && method !== 'GET' && method !== 'HEAD') {
         var headers = {};
         try { new Headers((init && init.headers) || {}).forEach(function (v, k) { headers[k] = v; }); } catch (e) { /* ignore */ }

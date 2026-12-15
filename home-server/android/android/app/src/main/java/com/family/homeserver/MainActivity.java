@@ -74,6 +74,7 @@ public class MainActivity extends BridgeActivity {
 
 
     private boolean downloadListenerRegistered = false;
+    private long lastBackAt = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -85,6 +86,33 @@ public class MainActivity extends BridgeActivity {
         }
         registerDownloadListener();
         initServerUrl();
+    }
+
+    // In-app back navigation: JS SPA pushes history state per view/folder,
+    // so WebView history maps to back steps. Order: (1) JS consumes back
+    // (open modal/menu), (2) WebView history back (view/folder), (3) at the
+    // root, double-back within 2s exits; first press shows a hint toast.
+    @Override
+    public void onBackPressed() {
+        final android.webkit.WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+        if (wv == null) {
+            super.onBackPressed();
+            return;
+        }
+        wv.evaluateJavascript("window.__homeHandleBack ? String(window.__homeHandleBack()) : 'false'", result -> {
+            if ("true".equals(result)) return;
+            if (wv.canGoBack()) {
+                wv.goBack();
+                return;
+            }
+            long now = System.currentTimeMillis();
+            if (now - lastBackAt < 2000) {
+                finish();
+            } else {
+                lastBackAt = now;
+                Toast.makeText(this, "Press back again to exit", Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     // Download bridge (Phase 2, 2026-12-13): the web UI downloads via plain

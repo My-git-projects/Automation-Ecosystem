@@ -277,6 +277,8 @@
     home2: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
     sparkle: '<path d="M12 2l2.1 7.9L22 12l-7.9 2.1L12 22l-2.1-7.9L2 12l7.9-2.1z" fill="currentColor" stroke="none"/>',
     upload: '<path d="M12 16V4"/><path d="m6.5 9.5 5.5-5.5 5.5 5.5"/><path d="M4 20h16"/>',
+    list: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="7" cy="6" r="1" fill="currentColor"/><circle cx="7" cy="12" r="1" fill="currentColor"/><circle cx="7" cy="18" r="1" fill="currentColor"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     wifi: '<path d="M2.5 9a15 15 0 0 1 19 0"/><path d="M5.5 12.5a10.5 10.5 0 0 1 13 0"/><path d="M8.6 15.8a6 6 0 0 1 6.8 0"/><circle cx="12" cy="19.4" r="1.1" fill="currentColor" stroke="none"/>'
   };
   function svgIcon(name, cls) {
@@ -385,11 +387,8 @@
     var online = eco && eco.online;
     var target = (link.url || '').replace(/\/+$/, '') + '/login.html';
     return '<a class="eco-tile" href="' + esc(target) + '" target="_blank" rel="noopener">' +
-      '<span class="eco-head"><span class="eco-icon">' + svgIcon('flask') + '</span><h3>Automation Ecosystem</h3></span>' +
-      '<span class="eco-text">' +
-      '<span class="eco-status-line"><span class="status-dot' + (online ? ' on' : '') + '"></span>' +
-      (online ? 'Command Center is online' : 'Command Center is offline — start it on the main PC') + '</span>' +
-      '<p>Run tests on the main PC → opens its sign-in page</p></span></a>';
+      '<span class="eco-head"><span class="eco-icon">' + svgIcon('flask') + '</span><h3>Automation Ecosystem</h3><span class="status-dot' + (online ? ' on' : '') + '" title="' + (online ? 'Online' : 'Offline') + '"></span></span>' +
+      '<span class="eco-text">' + (online ? 'Command Center is online' : 'Start command center to perform Testing activities') + '</span></a>';
   }
 
   function openLinkEditor(link) {
@@ -941,16 +940,21 @@
     $('filesTitle').textContent = lastSeg ? (lastSeg.charAt(0).toUpperCase() + lastSeg.slice(1)) : 'Files';
   }
 
-  function loadFiles(p, push) {
+  function loadFiles(p, push, keepPage) {
+    var __lfSeq = (state._lfSeq = (state._lfSeq || 0) + 1);
     state.path = p || '';
-    state.filesPage = 0;
+    if (!keepPage) state.filesPage = 0;
     if (push && state.view === 'files') pushNavState();
     state.selected.clear();
     renderCrumbs(state.path);
     var q = $('fileSearch').value.trim();
-    var url = '/api/files?path=' + encodeURIComponent(state.path) + (q ? '&q=' + encodeURIComponent(q) : '');
+    var serverPaged = !q;
+    var url = '/api/files?path=' + encodeURIComponent(state.path) + (q ? '&q=' + encodeURIComponent(q) : ('&limit=' + FILES_PAGE_SIZE + '&offset=' + ((state.filesPage || 0) * FILES_PAGE_SIZE)));
     api(url).then(function (data) {
+      if (__lfSeq !== state._lfSeq) return; // stale response (rapid paging)
       state.entries = data.entries || [];
+      state.filesServerPaged = serverPaged;
+      state.filesTotal = (typeof data.total === 'number') ? data.total : state.entries.length;
       if (q) $('filesTitle').textContent += ' — ' + state.entries.length + ' result(s)';
       renderFiles();
     }).catch(function (e) { toast(e.message, true); });
@@ -1002,6 +1006,7 @@
 
   var FILES_PAGE_SIZE = 15;
   function filesPageEntries() {
+    if (state.filesServerPaged) return state.entries || [];
     var all = state.entries || [];
     var pages = Math.max(1, Math.ceil(all.length / FILES_PAGE_SIZE));
     if (state.filesPage == null) state.filesPage = 0;
@@ -1009,20 +1014,42 @@
     if (state.filesPage < 0) state.filesPage = 0;
     return all.slice(state.filesPage * FILES_PAGE_SIZE, state.filesPage * FILES_PAGE_SIZE + FILES_PAGE_SIZE);
   }
+
+  if (state.viewMode == null) {
+    try { state.viewMode = localStorage.getItem('hs-files-view') === 'list' ? 'list' : 'tile'; } catch (e) { state.viewMode = 'tile'; }
+  }
+  function updateViewToggleBtn() {
+    var b = $('viewToggleBtn');
+    if (!b) return;
+    b.innerHTML = svgIcon(state.viewMode === 'tile' ? 'list' : 'grid');
+    b.setAttribute('aria-pressed', state.viewMode === 'list' ? 'true' : 'false');
+    b.title = state.viewMode === 'tile' ? 'List view' : 'Tiled view';
+  }
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('#viewToggleBtn')) {
+      state.viewMode = state.viewMode === 'tile' ? 'list' : 'tile';
+      try { localStorage.setItem('hs-files-view', state.viewMode); } catch (err) {}
+      updateViewToggleBtn();
+      renderFiles();
+    }
+  });
   function updateFilesPager() {
     var bar = $('filesPager');
     if (!bar) return;
-    var all = state.entries || [];
-    var pages = Math.max(1, Math.ceil(all.length / FILES_PAGE_SIZE));
-    bar.hidden = all.length <= FILES_PAGE_SIZE;
+    var total = (typeof state.filesTotal === 'number') ? state.filesTotal : (state.entries || []).length;
+    var pages = Math.max(1, Math.ceil(total / FILES_PAGE_SIZE));
+    if ((state.filesPage || 0) > pages - 1) state.filesPage = pages - 1;
+    bar.hidden = total <= FILES_PAGE_SIZE;
     var lbl = $('filesPageLabel');
-    if (lbl) lbl.textContent = all.length ? ('Page ' + ((state.filesPage || 0) + 1) + ' of ' + pages + ' \u00b7 ' + all.length + ' items') : '';
+    if (lbl) lbl.innerHTML = total ? ('Page ' + ((state.filesPage || 0) + 1) + ' of ' + pages + '<span class="pager-sub">' + total + ' items</span>') : '';
     var pv = $('filesPagePrevBtn'), nx = $('filesPageNextBtn');
     if (pv) pv.disabled = (state.filesPage || 0) <= 0;
     if (nx) nx.disabled = (state.filesPage || 0) >= pages - 1;
   }
   function renderFiles() {
     var grid = $('fileGrid');
+    grid.classList.toggle('list-view', state.viewMode === 'list');
+    updateViewToggleBtn();
     $('filesEmpty').hidden = state.entries.length > 0;
     updateFilesPager();
     grid.innerHTML = filesPageEntries().map(function (e) {
@@ -1059,7 +1086,7 @@
       var selectHtml = canSelect ? '<label class="file-select"><input type="checkbox" data-select="' + esc(e.path) + '"' + (state.selected.has(e.path) ? ' checked' : '') + ' aria-label="Select ' + esc(e.name) + '"></label>' : '';
       return '<div class="card file-card' + (state.selected.has(e.path) ? ' selected' : '') + '" data-card-path="' + esc(e.path) + '" data-card-name="' + esc(e.name) + '" data-card-type="' + esc(e.type) + '">' + selectHtml + thumb + menuHtml +
         '<div class="fname">' + esc(e.name) + '</div>' +
-        '<div class="file-card-foot"><div class="fmeta">' + (e.type === 'dir' ? 'Folder' : fmtSize(e.size)) + ' · ' + esc(fmtDate(e.modTime)) + (e.type!=='dir' && state.lastBandwidthBps>0 && e.size ? ' · '+fmtDuration(e.size/state.lastBandwidthBps) : '') + '</div>' + menuBtn + '</div></div>';
+        '<div class="file-card-foot"><div class="fmeta">' + (e.type === 'dir' ? 'Folder' : fmtSize(e.size)) + ' · ' + esc(fmtDate(e.modTime)) + '</div>' + menuBtn + '</div></div>';
     }).join('');
 
     grid.querySelectorAll('[data-menu-btn]').forEach(function (btn) {
@@ -1176,9 +1203,16 @@
     searchTimer = setTimeout(function () { loadFiles(state.path); }, 300);
   });
   var fpv = $('filesPagePrevBtn');
-  if (fpv) fpv.addEventListener('click', function () { if ((state.filesPage || 0) > 0) { state.filesPage--; renderFiles(); } });
+  if (fpv) fpv.addEventListener('click', function () {
+    if ((state.filesPage || 0) <= 0) return;
+    state.filesPage--;
+    if (state.filesServerPaged) loadFiles(state.path, false, true); else renderFiles();
+  });
   var fnx = $('filesPageNextBtn');
-  if (fnx) fnx.addEventListener('click', function () { state.filesPage = (state.filesPage || 0) + 1; renderFiles(); });
+  if (fnx) fnx.addEventListener('click', function () {
+    state.filesPage = (state.filesPage || 0) + 1;
+    if (state.filesServerPaged) loadFiles(state.path, false, true); else renderFiles();
+  });
   $('refreshFilesBtn').addEventListener('click', function () { loadFiles(state.path); });
 
   $('fileSelectAll').addEventListener('change', function () {
@@ -2302,7 +2336,7 @@ function resumeUploadSession() {
       return '<tr><td>' + esc(fmtDate(e.ts)) + '</td><td>' + esc(e.actor) + '</td><td>' + esc(e.action) + '</td><td>' + esc(e.target) + '</td><td>' + esc(e.detail || '') + '</td></tr>';
     }).join('') || '<tr><td colspan="5" class="muted">No audit entries.</td></tr>';
     var lbl = $('auditPageLabel');
-    if (lbl) lbl.textContent = all.length ? ('Page ' + (state.auditAdminPage + 1) + ' of ' + pages + ' \u00b7 ' + all.length + ' entries') : '';
+    if (lbl) lbl.innerHTML = all.length ? ('Page ' + (state.auditAdminPage + 1) + ' of ' + pages + '<span class="pager-sub">' + all.length + ' entries</span>') : '';
     var pv = $('auditPrevBtn'), nx = $('auditNextBtn');
     if (pv) pv.disabled = state.auditAdminPage <= 0;
     if (nx) nx.disabled = state.auditAdminPage >= pages - 1;

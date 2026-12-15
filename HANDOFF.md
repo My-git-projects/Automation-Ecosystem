@@ -932,3 +932,10 @@ s requested for user-managed PDF conversion: `Automation_Ecosystem_Project_Journ
 - Verified: staging bundled login/portal/files/users (livefix UI) over HTTPS; live app probe to Centrino passes -> login screen (owner sign-in pending). Screenshots 70-76.
 - D: corruption repairs this round: android/node_modules (minimatch, @capacitor build.gradle, tar - cap sync still broken, manual www->assets copy used), gradle executionHistory cache (deleted), regenerated launcher icon PNGs. Previous notifications.json corruption+restore documented in session; readJSON UTF-8 guard committed earlier.
 
+
+## Livefix-vanilla Android update + stress/back (2026-12-15)
+
+- sync-www.ps1 now extracts livefix-vanilla:home-server/public (git archive) as bundle source (NOT React mainline, owner direction), injects api-shim.js, applies loadFiles seq-guard patch (anchors checked, CRLF-tolerant). api-shim additions: /api/ui-version answered locally (kills bundled-app 30s force-reload loop to portal), /api/status+/api/admin/audit GET cache 10s (tames livefix 2s portal poll: 70s soak = 6-8 status reqs, 0 reloads, marker survived), __homeHandleBack (modal/menu consume). MainActivity.onBackPressed: JS-consume -> WebView history back -> double-back exit with toast (verified walk + exit to launcher).
+- HTTPS live: Centrino https://192.168.10.9:443 LE cert (SAN=ts.net name only); app trusts via system/user/bundled @raw/mkcert_root anchors + LAN-IP hostname verifier after chain validation (applyLanHostnameVerifier in openHttp paths). DEFAULT_SERVER_URL=https://192.168.10.9. Firewall 8443 rule added via open-staging-firewall.ps1 (now 8081+8443). Live app verified signed-in as owner on Centrino (photo 78); staging verified login/portal/files/users/upload-shim (201 via plugin).
+- D: corruption repairs: gradle executionHistory cache deleted+rebuilt; launcher icon PNGs regenerated (make-icons.py); android/node_modules still partly corrupt (cap sync broken, manual www->assets copy used; npm reinstall partially failed on unreadable dir). Staging stress data: photos/stress40 (40 files), pageuser1-6 remain.
+

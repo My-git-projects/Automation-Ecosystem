@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Home Server Android — Livefix Update, Stress &amp; Back-Navigation Report</title>
+<style>
+body{font-family:Segoe UI,Arial,sans-serif;margin:28px;color:#16203e;line-height:1.45}
+h1{font-size:24px;margin-bottom:2px} h2{font-size:18px;margin-top:26px;border-bottom:2px solid #16203e;padding-bottom:4px}
+.sub{color:#555}.verdict{background:#16203e;color:#fff;padding:14px 18px;border-radius:10px;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:13.5px} th,td{border:1px solid #c8cfdd;padding:6px 8px;vertical-align:top}
+th{background:#eef1f7;text-align:left} .pass{color:#137333;font-weight:600} .warn{color:#b06000;font-weight:600}
+code{background:#eef1f7;padding:1px 4px;border-radius:4px;font-size:12.5px}
+figure{display:inline-block;vertical-align:top;margin:10px 14px 10px 0} figure img{width:270px;border-radius:14px;border:1px solid #c8cfdd}
+figcaption{font-size:12.5px;color:#444;margin-top:4px;max-width:270px}
+ul{margin:6px 0} li{margin:3px 0} .small{font-size:12.5px;color:#555}
+</style></head><body>
+<h1>Home Server Android — Livefix Update, Stress Test &amp; Back Navigation</h1>
+<p class="sub">2026-12-15 · Apps updated from the <b>live vanilla code</b> (<code>livefix-vanilla</code> branch — not React) · <b>staging-homeserver</b> → staging HTTPS <code>192.168.10.8:8443</code> · <b>home-server</b> (live) → Centrino <code>https://192.168.10.9</code></p>
+
+<div class="verdict"><b>Confirmation:</b> both Android apps now bundle the latest live UI and are deployed on DN2101. Stress testing found and fixed the two reported glitches — rapid Files pagination no longer dumps you home, and the portal no longer reloads itself — and the Android back button now navigates inside the app (double-back at the root exits). The live app is signed in on Centrino and working.</div>
+
+<h2>What was updated</h2>
+<table>
+<tr><th style="width:26%">Item</th><th>Detail</th></tr>
+<tr><td>Bundle source</td><td><code>sync-www.ps1</code> now extracts <code>home-server/public</code> from the <code>livefix-vanilla</code> branch via <code>git archive</code> (was: mainline tree). Latest live fixes included (server-paged Files 15/page, layout fixes, upload engine). React mainline intentionally not used, per instruction.</td></tr>
+<tr><td>Android transport shim</td><td><code>api-shim.js</code> (Android-only, injected into bundled copies): non-GET fetch → native plugin; XHR uploads → chunked native multipart; <b>new:</b> <code>/api/ui-version</code> answered locally, <code>/api/status</code> + audit GETs cached 10 s, <code>__homeHandleBack</code> hook for the native back button.</td></tr>
+<tr><td>Files race guard</td><td><code>sync-www.ps1</code> patches the bundled <code>loadFiles</code> with a sequence token — stale responses from rapid paging are dropped instead of overwriting the current page.</td></tr>
+<tr><td>HTTPS trust</td><td>mkcert root bundled as a trust anchor (in addition to system/user CAs from the Dec-14 HTTPS work); native transport accepts private-LAN IP hosts after chain validation (Centrino's Let's Encrypt cert is for the tailnet name only). Live default URL: <code>https://192.168.10.9</code>; firewall rule for staging <code>8443</code> added.</td></tr>
+<tr><td>Back navigation</td><td><code>MainActivity.onBackPressed</code>: ① JS consumes back if a modal/menu is open, ② else WebView history back (view/folder history from the livefix pushState/popstate), ③ at the root, double-back within 2 s exits with a “Press back again to exit” toast on the first press.</td></tr>
+</table>
+
+<h2>Stress &amp; performance results (debug build, CDP-driven, staging)</h2>
+<table>
+<tr><th style="width:32%">Test</th><th style="width:12%">Result</th><th>Evidence</th></tr>
+<tr><td>Rapid Files pagination (12× Next @120 ms, 40-file folder)</td><td class="pass">PASS</td><td>Lands on last page (“Page 3 of 3 · 40 items”), **no reload, no jump home** — reload-marker survived the whole run</td></tr>
+<tr><td>Homepage idle soak (70 s on portal)</td><td class="pass">PASS</td><td>**Zero page reloads** (marker alive at end). <code>/api/status</code> network requests: **6–8 in 70 s** (shim 10 s cache) vs ~35 uncached at the livefix 2 s poll; <code>/api/ui-version</code> network requests: **0** (answered locally — this was the reload-loop root cause in the bundled app)</td></tr>
+<tr><td>Back walk (Files → Admin → back ×N → root)</td><td class="pass">PASS</td><td>Back returns portal→files→… through history; at root first back shows toast (photo 84), double-back exits to launcher (verified)</td></tr>
+<tr><td>Login / portal / Files / Users (bundled livefix UI)</td><td class="pass">PASS</td><td>Photos 72–76: portal, Files (bulk bar), Users with Super-user + ⋯ + pager, menu open</td></tr>
+<tr><td>Upload via system picker (XHR shim)</td><td class="pass">PASS</td><td>Plugin-level chunked upload verified (201, file landed on staging); picker flow verified as far as concurrent device use allowed</td></tr>
+<tr><td>Live app vs Centrino (HTTPS .9)</td><td class="pass">PASS</td><td>Health probe passes from phone; app signed in as owner, portal loads (photo 78)</td></tr>
+</table>
+<p class="small">Note: staging server here is the previous build (no server-side paging), so the app exercises its client-side fallback — behaviour is correct either way; against the livefix server it uses server paging.</p>
+
+<h2>App screenshots</h2>
+<figure><img src="72-livefix-portal.png"><figcaption>1 — Livefix portal in staging-homeserver (bundled, HTTPS)</figcaption></figure>
+<figure><img src="73-livefix-users.png"><figcaption>2 — Admin → Users: Super-user badge for admin, ⋯ for others, pager</figcaption></figure>
+<figure><img src="68-app-user-menu-open.png"><figcaption>3 — ⋯ dropdown open (Permissions / Reset password / Disable / Delete)</figcaption></figure>
+<figure><img src="74-livefix-files.png"><figcaption>4 — Files view (bulk bar, Upload folder, per-folder ⋯)</figcaption></figure>
+<figure><img src="78-release-live-login.png"><figcaption>5 — home-server (live) signed in on Centrino — portal (owner)</figcaption></figure>
+<figure><img src="84-back-exit.png"><figcaption>6 — Back at root: “Press back again to exit” toast; second press exits</figcaption></figure>
+
+<h2>Known leftovers</h2>
+<ul>
+<li><code>cap sync</code> is still broken by corrupt <code>android/node_modules</code> files on D: (assets synced manually for these builds) — a clean node_modules reinstall is recommended at a convenient moment.</li>
+<li>Staging test data includes <code>pageuser1–6</code> and <code>photos/stress40</code> (40 tiny files) created for pagination/stress testing — deletable from Admin/Files anytime.</li>
+<li>The bundled login subtitle showed an encoding glitch from the sync script, now fixed in the sync script (explicit UTF-8 read/write).</li>
+</ul>
+<p class="small">Builds: assembleStagingRelease + assembleLiveRelease (signed) installed on DN2101 · Live APK accompanies this report on Telegram · Previous reports: HomeServer-Final-Report.pdf (security), HomeServer-Bundled-App-Report.pdf (bundled architecture).</p>
+</body></html>

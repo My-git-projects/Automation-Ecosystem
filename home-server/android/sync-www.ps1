@@ -25,6 +25,19 @@ if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
 New-Item -ItemType Directory -Force $dst | Out-Null
 Copy-Item (Join-Path $srcPublic '*') $dst -Recurse -Force
 
+# Android-only loadFiles race guard: rapid Files paging must not let a slow
+# older response overwrite a newer page (seen as jumping back home).
+$appJsPath = Join-Path $dst 'app.js'
+$appJs = ([System.IO.File]::ReadAllText($appJsPath)) -replace "`r`n", "`n"
+$old1 = "  function loadFiles(p, push, keepPage) {`n    state.path = p || '';"
+$new1 = "  function loadFiles(p, push, keepPage) {`n    var __lfSeq = (state._lfSeq = (state._lfSeq || 0) + 1);`n    state.path = p || '';"
+$old2 = "    api(url).then(function (data) {`n      state.entries = data.entries || [];"
+$new2 = "    api(url).then(function (data) {`n      if (__lfSeq !== state._lfSeq) return; // stale response (rapid paging)`n      state.entries = data.entries || [];"
+if (-not $appJs.Contains($old1) -or -not $appJs.Contains($old2)) { throw 'loadFiles race-guard anchors not found — livefix app.js changed; update sync-www.ps1 patch' }
+$appJs = $appJs.Replace($old1, $new1).Replace($old2, $new2)
+[System.IO.File]::WriteAllText($appJsPath, $appJs, (New-Object System.Text.UTF8Encoding $false))
+Write-Output 'applied loadFiles race guard to www/app.js'
+
 # Android-only transport shim (fetch/XHR -> ApiProxy plugin).
 Copy-Item (Join-Path $PSScriptRoot 'api-shim.js') (Join-Path $dst 'api-shim.js') -Force
 foreach ($name in @('index.html', 'login.html')) {
