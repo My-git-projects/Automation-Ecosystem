@@ -127,13 +127,14 @@
   });
 
   /* -------- update log (what's new) -------- */
-  var APP_UI_VERSION = '1.0.7';
+  var APP_UI_VERSION = '1.0.8';
   // Latest version only, by policy: What's New never accumulates history
   // (in the app or on the website). Replace this entry on each release.
   var UPDATE_LOG = [
-    { version: '1.0.7', date: '2026-12-15', changes: [
+    { version: '1.0.8', date: '2026-12-16', changes: [
+      'Logout now asks for confirmation first, so a stray tap no longer exits the portal window.',
       'Update prompt redesigned: optional with Later, a red close icon at the prompt\u2019s corner, and a lit What\u2019s new button until you are on the latest app version.',
-      'What\u2019s new now shows only the latest version \u2014 in the app it is app updates only; on the website, website updates only.',
+      'What\u2019s new shows only the latest version \u2014 app updates in the app, website updates on the website.',
       'Fingerprint / face unlock on the sign-in screen after 24 hours.',
       'No more typing the server address: the app opens your home server directly.',
       'Fixed dark-theme pagination label.'
@@ -498,8 +499,12 @@
   });
 
   $('logoutBtn').addEventListener('click', function () {
-    api('/api/auth/logout', { method: 'POST' }).catch(function () {}).then(function () {
-      location.replace('/login.html');
+    // Confirmation first: a stray tap on the small topbar power icon must
+    // not instantly exit the portal window back to the sign-in screen.
+    confirmAction('Log out?', 'You will need to sign in again to continue.', 'Log out', true, function () {
+      api('/api/auth/logout', { method: 'POST' }).catch(function () {}).then(function () {
+        location.replace('/login.html');
+      });
     });
   });
 

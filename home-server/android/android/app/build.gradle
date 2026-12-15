@@ -18,8 +18,8 @@ android {
         // Versioning (started 2026-12-15): semantic versionName MAJOR.MINOR.PATCH,
         // versionCode increments on every release build. Release APKs are named
         // home-server-v<versionName>.apk (live) / home-server-v<versionName>-staging.apk.
-        versionCode 8
-        versionName "1.0.7"
+        versionCode 9
+        versionName "1.0.8"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Defaults overridden per-flavor below (staging vs live, 2026-12-13).
         resValue "string", "app_name", "home-server"
@@ -96,6 +96,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "androidx.biometric:biometric:1.1.0"
+    implementation "androidx.security:security-crypto:1.1.0-alpha06"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

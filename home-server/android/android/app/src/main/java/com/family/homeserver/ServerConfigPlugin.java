@@ -37,6 +37,39 @@ public class ServerConfigPlugin extends Plugin {
         call.resolve();
     }
 
+    // After a successful password login in the WebView, the login page
+    // hands the server-issued device token to native secure storage so a
+    // later biometric prompt can exchange it for a fresh session (even
+    // after an explicit logout). Switching user re-enrolls automatically.
+    @PluginMethod
+    public void storeDeviceToken(PluginCall call) {
+        try {
+            MainActivity act = (MainActivity) getActivity();
+            String token = call.getString("token");
+            String username = call.getString("username");
+            if (act != null && token != null && !token.isEmpty()) {
+                act.storeDeviceToken(token, username);
+            }
+        } catch (Exception ignored) { }
+        call.resolve();
+    }
+
+    // Login page queries this on load to decide whether to show the
+    // "Unlock with fingerprint" button (device token present).
+    @PluginMethod
+    public void getBiometricState(PluginCall call) {
+        JSObject result = new JSObject();
+        try {
+            MainActivity act = (MainActivity) getActivity();
+            if (act != null) {
+                result.put("available", act.biometricAvailable());
+                result.put("hasToken", act.hasDeviceToken());
+                result.put("username", act.deviceTokenUsername());
+            }
+        } catch (Exception ignored) { }
+        call.resolve(result);
+    }
+
     // Login page "Unlock with fingerprint" button (v1.0.5+): runs the
     // native biometric prompt; resolves {unlocked:bool,error?} to JS.
     @PluginMethod

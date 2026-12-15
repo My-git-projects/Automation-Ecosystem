@@ -526,7 +526,7 @@ public class MainActivity extends BridgeActivity {
     private boolean biometricPromptActive = false;
     private int biometricPromptFailures = 0;
 
-    private boolean biometricAvailable() {
+    boolean biometricAvailable() {
         try {
             BiometricManager bm = BiometricManager.from(this);
             int r = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK
@@ -593,11 +593,99 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception ignored) { }
     }
 
+    // Per-device login token (issued by the server at password login,
+    // stored encrypted on-device). It survives logout (which only ends
+    // the session), so after a biometric prompt the token can be
+    // exchanged for a fresh session — that is what makes fingerprint
+    // unlock work after an explicit logout, and after switching user
+    // the newest password login simply re-enrolls a fresh token.
+    private SharedPreferences deviceTokenPrefs() {
+        try {
+            androidx.security.crypto.MasterKey masterKey = new androidx.security.crypto.MasterKey.Builder(this)
+                    .setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM).build();
+            return androidx.security.crypto.EncryptedSharedPreferences.create(this,
+                    "device_token_store", masterKey,
+                    androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM);
+        } catch (Exception e) {
+            return getSharedPreferences("homeserver_device_plain", MODE_PRIVATE);
+        }
+    }
+
+    void storeDeviceToken(String token, String username) {
+        if (token == null || token.isEmpty()) return;
+        try {
+            deviceTokenPrefs().edit()
+                    .putString("device_token", token)
+                    .putString("device_username", username == null ? "" : username)
+                    .apply();
+        } catch (Exception ignored) { }
+    }
+
+    boolean hasDeviceToken() {
+        try {
+            String t = deviceTokenPrefs().getString("device_token", "");
+            return t != null && !t.isEmpty();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    String deviceTokenUsername() {
+        try {
+            return deviceTokenPrefs().getString("device_username", "");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private void exchangeDeviceToken(PluginCall call) {
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                String base = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_SERVER_URL, "");
+                String token = deviceTokenPrefs().getString("device_token", "");
+                if (base == null || base.isEmpty() || token == null || token.isEmpty()) {
+                    resolveBio(call, false, "no-token");
+                    return;
+                }
+                conn = openHttp(base + "/api/auth/device-login");
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(15000);
+                conn.setRequestMethod("POST");
+                conn.setRequestProperty("X-Home-App", "1");
+                conn.setRequestProperty("Content-Type", "application/json");
+                conn.setDoOutput(true);
+                String payload = "{\"token\":" + org.json.JSONObject.quote(token) + "}";
+                try (OutputStream os = conn.getOutputStream()) {
+                    os.write(payload.getBytes(StandardCharsets.UTF_8));
+                }
+                if (conn.getResponseCode() != 200) {
+                    conn.disconnect();
+                    resolveBio(call, false, "device-login-failed");
+                    return;
+                }
+                String sc = conn.getHeaderField("Set-Cookie");
+                conn.disconnect();
+                if (sc == null || sc.isEmpty()) {
+                    resolveBio(call, false, "no-cookie");
+                    return;
+                }
+                CookieManager.getInstance().setCookie(base, sc);
+                resolveBio(call, true, null);
+            } catch (Exception e) {
+                if (conn != null) conn.disconnect();
+                resolveBio(call, false, "device-login-error");
+            }
+        }).start();
+    }
+
     // Called from the login page's "Unlock with fingerprint" button via
     // ServerConfig.promptBiometricUnlock. Resolves {unlocked:bool}; the
-    // login page then navigates onward (existing session cookie) or stays
-    // for password sign-in. Never traps the user: password form is always
-    // available on that screen.
+    // login page then navigates onward (existing session cookie, or a
+    // fresh session exchanged from the device token after a logout) or
+    // stays for password sign-in. Never traps the user: password form
+    // is always available on that screen.
     void unlockWithBiometric(PluginCall call) {
         runOnUiThread(() -> {
             if (biometricPromptActive) {
@@ -608,7 +696,8 @@ public class MainActivity extends BridgeActivity {
             String base = prefs.getString(KEY_SERVER_URL, "");
             String cookie = (base == null || base.isEmpty()) ? null
                     : CookieManager.getInstance().getCookie(base);
-            if (cookie == null || !cookie.contains("home_session=")) {
+            boolean hasSession = cookie != null && cookie.contains("home_session=");
+            if (!hasSession && !hasDeviceToken()) {
                 resolveBio(call, false, "no-session");
                 return;
             }
@@ -637,7 +726,14 @@ public class MainActivity extends BridgeActivity {
                                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                         .putLong(PREF_UNLOCK_AT, System.currentTimeMillis())
                                         .putBoolean(PREF_HAD_SESSION, true).apply();
-                                resolveBio(call, true, null);
+                                String cookieNow = CookieManager.getInstance().getCookie(base);
+                                if (cookieNow != null && cookieNow.contains("home_session=")) {
+                                    resolveBio(call, true, null);
+                                } else {
+                                    // Logged out (or session expired): exchange the
+                                    // enrolled device token for a fresh session.
+                                    exchangeDeviceToken(call);
+                                }
                             }
 
                             @Override
