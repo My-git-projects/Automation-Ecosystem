@@ -95,7 +95,7 @@
     if (lastModalTrigger && document.contains(lastModalTrigger)) lastModalTrigger.focus();
   }
   document.addEventListener('keydown', function (e) {
-    var order = ['actionBackdrop', 'previewBackdrop', 'wifiQrBackdrop', 'permBackdrop'];
+    var order = ['updateLogBackdrop', 'actionBackdrop', 'previewBackdrop', 'wifiQrBackdrop', 'permBackdrop'];
     var open = null;
     for (var i = 0; i < order.length; i++) {
       var bd = document.getElementById(order[i]);
@@ -116,6 +116,45 @@
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
   });
+
+  /* -------- update log (what's new) -------- */
+  var APP_UI_VERSION = '1.0.1';
+  var UPDATE_LOG = [
+    { version: '1.0.1', date: '2026-12-15', changes: [
+      'Navigation is now lightning-fast: folder listings, Portal, Notes, Trash and Admin stay cached as you move around, so repeat visits open instantly with no re-download.',
+      'The next folder page and the Files home screen preload in the background while you browse.',
+      'Your own changes (upload, create, move, delete) still appear immediately everywhere.',
+      'Server-stats polling eased (2s \u2192 5s) so the Centrino stays snappier under load.'
+    ]},
+    { version: '1.0.0', date: '2026-12-15', changes: [
+      'First versioned release of the home-server app.',
+      'Laptop layout: Automation Ecosystem card on the left, Storage on the right, both equal size.',
+      'Files toolbar: Move / Download / Delete / view buttons moved to the far right on every device.',
+      'Mobile layouts polished; the download-time estimate was removed from file cards.'
+    ]}
+  ];
+  function renderUpdateLog() {
+    var body = $('updateLogBody'); if (!body) return;
+    body.innerHTML = UPDATE_LOG.map(function (e) {
+      return '<div class="update-entry"><h3>Version ' + esc(e.version) + ' <span class="muted small">' + esc(e.date) + '</span></h3><ul>' +
+        e.changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>';
+    }).join('');
+  }
+  function openUpdateLog() { renderUpdateLog(); openModal($('updateLogBackdrop'), $('updateLogClose')); }
+  function maybeShowWhatsNew() {
+    var seen = null;
+    try { seen = localStorage.getItem('hs-seen-ui-version'); } catch (e) {}
+    if (seen !== APP_UI_VERSION) {
+      try { localStorage.setItem('hs-seen-ui-version', APP_UI_VERSION); } catch (e) {}
+      openUpdateLog();
+    }
+  }
+  var whatsBtn = $('whatsNewBtn');
+  if (whatsBtn) { whatsBtn.textContent = "What's new in v" + APP_UI_VERSION; whatsBtn.addEventListener('click', openUpdateLog); }
+  var ulClose = $('updateLogClose');
+  if (ulClose) ulClose.addEventListener('click', function () { closeModal($('updateLogBackdrop')); });
+  var ulBd = $('updateLogBackdrop');
+  if (ulBd) ulBd.addEventListener('click', function (e) { if (e.target === this) closeModal(this); });
 
   /* -------- generic action modal: replaces prompt()/confirm() (exam U-X1) -------- */
   var actionOnConfirm = null;
@@ -2447,6 +2486,7 @@ function resumeUploadSession() {
       toast('Welcome! Please set your own password to continue.', false);
     } else {
       showView('portal');
+      maybeShowWhatsNew();
     }
   }).catch(function () { loginRedirect(); });
 })();

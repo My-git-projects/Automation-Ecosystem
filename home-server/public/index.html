@@ -48,6 +48,7 @@
   <!-- ============ PORTAL ============ -->
   <section id="view-portal">
     <h1 id="greeting">Welcome home</h1>
+    <p style="margin:-0.3rem 0 0.8rem"><button type="button" class="btn small-btn" id="whatsNewBtn">What's new</button></p>
 
     <div id="portalBanner" class="card hidden" style="margin-bottom:1rem"></div>
 
@@ -347,6 +348,17 @@
       <button type="button" class="btn small-btn" id="wifiQrClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Close</button>
     </div>
     <div id="wifiQrBody" style="text-align:center"></div>
+  </div>
+</div>
+
+<!-- Update log modal -->
+<div class="modal-backdrop" id="updateLogBackdrop" role="dialog" aria-modal="true" aria-labelledby="updateLogTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <strong id="updateLogTitle">What's new</strong>
+      <button type="button" class="btn small-btn" id="updateLogClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Close</button>
+    </div>
+    <div id="updateLogBody"></div>
   </div>
 </div>
 
