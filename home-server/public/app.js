@@ -2210,15 +2210,34 @@ function resumeUploadSession() {
     });
   });
 
+  state.auditAdminPage = 0;
+  function renderAuditPage() {
+    var all = state.auditAdminEntries || [];
+    var perPage = 15;
+    var pages = Math.max(1, Math.ceil(all.length / perPage));
+    if (state.auditAdminPage > pages - 1) state.auditAdminPage = pages - 1;
+    if (state.auditAdminPage < 0) state.auditAdminPage = 0;
+    var start = state.auditAdminPage * perPage;
+    $('auditTbody').innerHTML = all.slice(start, start + perPage).map(function (e) {
+      return '<tr><td>' + esc(fmtDate(e.ts)) + '</td><td>' + esc(e.actor) + '</td><td>' + esc(e.action) + '</td><td>' + esc(e.target) + '</td><td>' + esc(e.detail || '') + '</td></tr>';
+    }).join('') || '<tr><td colspan="5" class="muted">No audit entries.</td></tr>';
+    var lbl = $('auditPageLabel');
+    if (lbl) lbl.textContent = all.length ? ('Page ' + (state.auditAdminPage + 1) + ' of ' + pages + ' \u00b7 ' + all.length + ' entries') : '';
+    var pv = $('auditPrevBtn'), nx = $('auditNextBtn');
+    if (pv) pv.disabled = state.auditAdminPage <= 0;
+    if (nx) nx.disabled = state.auditAdminPage >= pages - 1;
+  }
   function loadAudit() {
     var q = $('auditQ').value.trim();
+    state.auditAdminPage = 0;
     api('/api/admin/audit' + (q ? '?q=' + encodeURIComponent(q) : '')).then(function (data) {
-      $('auditTbody').innerHTML = (data.entries || []).map(function (e) {
-        return '<tr><td>' + esc(fmtDate(e.ts)) + '</td><td>' + esc(e.actor) + '</td><td>' + esc(e.action) + '</td><td>' + esc(e.target) + '</td><td>' + esc(e.detail || '') + '</td></tr>';
-      }).join('') || '<tr><td colspan="5" class="muted">No audit entries.</td></tr>';
+      state.auditAdminEntries = data.entries || [];
+      renderAuditPage();
     }).catch(function (e) { toast(e.message, true); });
   }
   $('auditRefreshBtn').addEventListener('click', loadAudit);
+  var apBn = $('auditPrevBtn'); if (apBn) apBn.addEventListener('click', function () { state.auditAdminPage = Math.max(0, state.auditAdminPage - 1); renderAuditPage(); });
+  var apNx = $('auditNextBtn'); if (apNx) apNx.addEventListener('click', function () { state.auditAdminPage++; renderAuditPage(); });
   var auditTimer = null;
   $('auditQ').addEventListener('input', function () {
     clearTimeout(auditTimer);
@@ -2230,7 +2249,7 @@ function resumeUploadSession() {
     if (!data.authenticated) { loginRedirect(); return; }
     state.me = data.user;
     state.perms = new Set(data.user.permissions || []);
-    $('chipUser').textContent = data.user.username;
+    $('chipUser').textContent = ''; // role-only chip (username hidden to save topbar space)
     $('chipRole').textContent = data.user.role;
     if (data.user.quotaMB) {
       var pq = $('profileQuota');
