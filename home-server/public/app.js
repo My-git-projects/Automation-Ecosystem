@@ -159,8 +159,29 @@
       'Mobile layouts polished; the download-time estimate was removed from file cards.'
     ]}
   ];
+  function inAppShell() {
+    try { return !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ServerConfig); } catch (e) { return false; }
+  }
+  function promptNativeUpdate() {
+    try {
+      var plug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ServerConfig;
+      if (plug && plug.promptUpdate) plug.promptUpdate();
+    } catch (e) { /* native prompt unavailable */ }
+  }
   function renderUpdateLog() {
     var body = $('updateLogBody'); if (!body) return;
+    if (inAppShell()) {
+      var upNow = window.__pendingAppUpdate;
+      if (upNow && upNow.versionName && semverNewer(upNow.versionName, APP_UI_VERSION)) {
+        body.innerHTML = '<div class="update-entry"><h3>Update available - v' + esc(upNow.versionName) + '</h3><p>' + esc(upNow.notes || '').replace(/\n/g, '<br>') + '</p><p style="margin-top:1rem"><button type="button" class="btn primary" id="updateLogActionBtn">Update now</button></p></div>';
+        var ab1 = $('updateLogActionBtn');
+        if (ab1) ab1.addEventListener('click', promptNativeUpdate);
+      } else {
+        var cur = UPDATE_LOG.filter(function (e) { return e.version === APP_UI_VERSION; })[0] || UPDATE_LOG[0];
+        body.innerHTML = '<div class="update-entry"><h3>Version ' + esc(cur.version) + ' <span class="muted small">' + esc(cur.date) + '</span></h3><ul>' + cur.changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul><p style="margin-top:1rem"><button type="button" class="btn primary" id="updateLogActionBtn" disabled>You have the latest version</button></p></div>';
+      }
+      return;
+    }
     var head = '';
     var up = window.__pendingAppUpdate;
     if (up && up.versionName && semverNewer(up.versionName, APP_UI_VERSION)) {
@@ -181,7 +202,7 @@
     }
   }
   var whatsBtn = $('whatsNewBtn');
-  if (whatsBtn) { whatsBtn.textContent = "What's new in v" + APP_UI_VERSION; whatsBtn.addEventListener('click', openUpdateLog); }
+  if (whatsBtn) { whatsBtn.textContent = "What's new"; whatsBtn.addEventListener('click', openUpdateLog); }
   var ulClose = $('updateLogClose');
   if (ulClose) ulClose.addEventListener('click', function () { closeModal($('updateLogBackdrop')); });
   var ulBd = $('updateLogBackdrop');
@@ -197,7 +218,12 @@
   }
   function checkWebAppUpdate(fromLogin) {
     cachedGet('appupdate|', '/api/app/update', 60000).then(function (info) {
-      if (!info || !info.available || !semverNewer(info.versionName, APP_UI_VERSION)) return;
+      var wb0 = $('whatsNewBtn');
+      if (!info || !info.available || !semverNewer(info.versionName, APP_UI_VERSION)) {
+        if (wb0) wb0.classList.remove('has-update');
+        return;
+      }
+      if (wb0) wb0.classList.add('has-update');
       window.__pendingAppUpdate = info;
       var banner = $('appUpdateBanner');
       if (banner) {
