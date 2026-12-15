@@ -976,3 +976,14 @@ body{overflow-x:hidden}
 
 /* fix21: pager item-count sublabel must stack on its own line in dark theme (was rendering inline: Page 42 of 42623 items) */
 .files-pager .pager-sub{display:block;font-size:.8em;opacity:.75;margin-top:1px;line-height:1.25}
+
+/* fix22: What's new button lights up while an app update is pending */
+#whatsNewBtn.has-update{background:linear-gradient(135deg,#2563EB,#6D4BD8);border-color:rgba(255,255,255,.28);color:#fff;font-weight:700;box-shadow:0 0 0 2px rgba(255,255,255,.22),0 8px 22px rgba(89,108,255,.45)}
+
+/* fix23: update-log modal close is a red icon-only button (top-right) */
+.modal-head .close-icon-btn{color:#FF6369;padding-left:.55rem;padding-right:.55rem}
+
+/* fix24: modal close stays at far-right corner even when title wraps */
+.modal-head{flex-wrap:nowrap}
+.modal-head strong{flex:1 1 auto;min-width:0}
+.modal-head .close-icon-btn{margin-left:auto;flex:0 0 auto}

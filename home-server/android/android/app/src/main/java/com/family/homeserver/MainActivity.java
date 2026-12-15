@@ -2,11 +2,22 @@ package com.family.homeserver;
 
 import android.app.AlertDialog;
 import android.app.DownloadManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInstaller;
 import android.provider.Settings;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import android.net.Uri;
 import android.os.Bundle;
@@ -24,6 +35,7 @@ import android.util.Log;
 
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.PluginCall;
 import com.getcapacitor.BridgeWebViewClient;
 
 import java.io.ByteArrayInputStream;
@@ -62,6 +74,7 @@ public class MainActivity extends BridgeActivity {
     // Centrino update bridge client state.
     private long lastUpdateCheckMs = 0;
     private AlertDialog updateDialog = null;
+    private int dismissedUpdateCode = -1; // in-process "Later" dismissal per version
 
     // Opens http or https (HttpsURLConnection extends HttpURLConnection, so the
     // existing HttpURLConnection-typed code works for both schemes).
@@ -187,12 +200,17 @@ public class MainActivity extends BridgeActivity {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String saved = prefs.getString(KEY_SERVER_URL, null);
         if (saved == null || saved.isEmpty()) {
-            showServerDialog(DEFAULT_SERVER_URL, "Connect to your Home Server",
-                    "Enter the server address (example: https://192.168.10.9). "
-                            + "Leave as-is if you are not sure; you can change it later by clearing app storage.",
-                    (url) -> {
-                        saveAndLoad(url);
-                    });
+            if (BuildConfig.FIRST_RUN_SERVER_DIALOG) {
+                showServerDialog(DEFAULT_SERVER_URL, "Connect to your Home Server",
+                        "Enter the server address (example: https://192.168.10.9). "
+                                + "Leave as-is if you are not sure; you can change it later by clearing app storage.",
+                        (url) -> {
+                            saveAndLoad(url);
+                        });
+            } else {
+                // Live flavor: hard-coded default URL, no first-run entry dialog.
+                saveAndLoad(BuildConfig.SERVER_DEFAULT_URL);
+            }
         } else {
             checkHealth(saved);
         }
@@ -222,12 +240,23 @@ public class MainActivity extends BridgeActivity {
                 conn.disconnect();
             } catch (Exception ignored) { }
             if (!ok) {
-                runOnUiThread(() -> showServerDialog(baseUrl, "Can't reach Home Server",
-                        "No response from " + baseUrl + ".\nCheck the server is on and the phone is on the same Wi-Fi, then retry or change the address.",
-                        (url) -> saveAndLoad(url), () -> { reloadBundledApp(); checkHealth(baseUrl); }));
+                if (BuildConfig.FIRST_RUN_SERVER_DIALOG) {
+                    runOnUiThread(() -> showServerDialog(baseUrl, "Can't reach Home Server",
+                            "No response from " + baseUrl + ".\nCheck the server is on and the phone is on the same Wi-Fi, then retry or change the address.",
+                            (url) -> saveAndLoad(url), () -> { reloadBundledApp(); checkHealth(baseUrl); }));
+                } else {
+                    // Live flavor: URL entry UI removed — recovery is retry-only.
+                    runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Can't reach Home Server")
+                            .setMessage("No response from " + baseUrl + ".\nCheck the server is on and the phone is on the same Wi-Fi (or Tailscale), then retry.")
+                            .setPositiveButton("Retry", (d, w) -> { reloadBundledApp(); checkHealth(baseUrl); })
+                            .setCancelable(false)
+                            .show());
+                }
             } else {
                 lastUpdateCheckMs = System.currentTimeMillis();
                 checkForUpdate(baseUrl);
+                runOnUiThread(this::biometricGateCheck);
             }
         }).start();
     }
@@ -243,6 +272,15 @@ public class MainActivity extends BridgeActivity {
             String saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_SERVER_URL, "");
             if (saved != null && !saved.isEmpty()) checkForUpdate(saved);
         }
+        biometricGateCheck();
+    }
+
+    // Called from the web What's New modal via ServerConfig.promptUpdate:
+    // clears any in-process "Later" dismissal and re-checks the bridge now.
+    void promptForUpdateFromWeb() {
+        dismissedUpdateCode = -1;
+        String saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_SERVER_URL, "");
+        if (saved != null && !saved.isEmpty()) checkForUpdate(saved);
     }
 
     private void checkForUpdate(String baseUrl) {
@@ -270,24 +308,104 @@ public class MainActivity extends BridgeActivity {
                 boolean force = j.optBoolean("force", true);
                 int ownCode = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
                 Log.d("AppUpdate", "remote=" + remoteCode + " own=" + ownCode);
-                if (remoteCode > ownCode) {
-                    runOnUiThread(() -> showUpdateDialog(baseUrl, remoteName, notes, force));
+                if (remoteCode > ownCode && remoteCode != dismissedUpdateCode) {
+                    runOnUiThread(() -> showUpdateDialog(baseUrl, remoteName, notes, force, remoteCode));
                 }
             } catch (Exception ignored) { }
         }).start();
     }
 
-    private void showUpdateDialog(String baseUrl, String remoteName, String notes, boolean force) {
+    private void showUpdateDialog(String baseUrl, String remoteName, String notes, boolean force, int remoteCode) {
         if (updateDialog != null && updateDialog.isShowing()) return;
-        String msg = notes.isEmpty()
-                ? "A newer version of home-server is available (" + remoteName + ")."
-                : notes + "\n\nNew version: " + remoteName;
-        AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle("Update available — v" + remoteName)
-                .setMessage(msg)
-                .setPositiveButton("Update now", (d, w) -> startUpdateDownload(baseUrl));
+        // NOTE: resolving android.R.attr.textColorPrimary against this app's
+        // theme yields transparent (0) here, which made every label invisible
+        // on-device (2026-12-15). Pick an explicit fg/bg pair from night mode.
+        boolean nightMode = (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        int textColor = nightMode ? 0xFFFFFFFF : 0xFF111111;
+        float density = getResources().getDisplayMetrics().density;
+        int pad = (int) (20 * density);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(nightMode ? 0xFF1C2333 : 0xFFFFFFFF);
+        root.setPadding(pad, pad, pad, pad);
+        // Header row: title left, red icon-only close at the far-right corner.
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        TextView title = new TextView(this);
+        title.setText("Update available — v" + remoteName);
+        title.setTextSize(17);
+        title.setLineSpacing(0, 1.25f);
+        title.setPadding(0, 0, pad / 2, 0);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        title.setTextColor(textColor);
+        header.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         if (!force) {
-            b.setNegativeButton("Later", (d, w) -> updateDialog = null);
+            TextView close = new TextView(this);
+            close.setText("\u2715");
+            close.setTextColor(0xFFE5484D);
+            close.setTextSize(20);
+            close.setGravity(Gravity.CENTER);
+            close.setContentDescription("Close");
+            int touch = (int) (44 * density);
+            close.setLayoutParams(new LinearLayout.LayoutParams(touch, touch));
+            close.setOnClickListener(v -> {
+                dismissedUpdateCode = remoteCode;
+                if (updateDialog != null) updateDialog.dismiss();
+                updateDialog = null;
+            });
+            header.addView(close);
+        }
+        root.addView(header);
+        TextView msg = new TextView(this);
+        msg.setText(notes.isEmpty() ? "A newer version of home-server is ready." : notes);
+        msg.setTextColor(textColor);
+        msg.setTextSize(15);
+        LinearLayout.LayoutParams msgLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        msgLp.topMargin = pad / 2;
+        msg.setLayoutParams(msgLp);
+        root.addView(msg);
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setGravity(Gravity.END);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rowLp.topMargin = pad;
+        btnRow.setLayoutParams(rowLp);
+        if (!force) {
+            TextView later = new TextView(this);
+            later.setText("Later");
+            later.setTextColor(textColor);
+            later.setTextSize(16);
+            later.setGravity(Gravity.CENTER);
+            later.setPadding(pad, pad / 2, pad, pad / 2);
+            later.setOnClickListener(v -> {
+                dismissedUpdateCode = remoteCode;
+                if (updateDialog != null) updateDialog.dismiss();
+                updateDialog = null;
+            });
+            btnRow.addView(later);
+        }
+        TextView update = new TextView(this);
+        update.setText("Update now");
+        update.setTextColor(textColor);
+        update.setTextSize(16);
+        update.setTypeface(null, android.graphics.Typeface.BOLD);
+        update.setGravity(Gravity.CENTER);
+        update.setPadding(pad, pad / 2, pad, pad / 2);
+        update.setOnClickListener(v -> {
+            if (updateDialog != null) updateDialog.dismiss();
+            updateDialog = null;
+            startUpdateDownload(baseUrl);
+        });
+        btnRow.addView(update);
+        root.addView(btnRow);
+
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setView(root);
+        if (!force) {
+            b.setOnCancelListener(d -> dismissedUpdateCode = remoteCode);
         }
         b.setCancelable(!force);
         updateDialog = b.show();
@@ -344,6 +462,9 @@ public class MainActivity extends BridgeActivity {
                     }
                 }
                 conn.disconnect();
+                if (total > 0 && done != total) {
+                    throw new java.io.IOException("truncated download (" + done + "/" + total + ")");
+                }
                 runOnUiThread(() -> { progress.dismiss(); installDownloadedApk(out); });
             } catch (Exception e) {
                 if (conn != null) conn.disconnect();
@@ -356,17 +477,189 @@ public class MainActivity extends BridgeActivity {
         }).start();
     }
 
+    // PackageInstaller Session API (replaces the ACTION_VIEW intent path,
+    // whose InstallStaging/InstallInstalling activity chain wedged inside
+    // this device's OEM installer on 2026-12-15). The system confirmation
+    // UI arrives via InstallResultReceiver's STATUS_PENDING_USER_ACTION.
     private void installDownloadedApk(File apk) {
+        PackageInstaller.Session session = null;
         try {
-            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apk);
-            Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(uri, "application/vnd.android.package-archive");
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
+            PackageInstaller installer = getPackageManager().getPackageInstaller();
+            PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
+                    PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            params.setAppPackageName(getPackageName());
+            params.setSize(apk.length());
+            int sessionId = installer.createSession(params);
+            session = installer.openSession(sessionId);
+            try (InputStream in = new FileInputStream(apk);
+                 OutputStream out = session.openWrite("package", 0, apk.length())) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                session.fsync(out);
+            }
+            Intent cb = new Intent(this, InstallResultReceiver.class);
+            PendingIntent pi = PendingIntent.getBroadcast(this, sessionId, cb,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+            session.commit(pi.getIntentSender());
+            session.close();
+            session = null;
         } catch (Exception e) {
-            Toast.makeText(this, "Couldn't open the installer for the update.",
+            if (session != null) {
+                try { session.abandon(); } catch (Exception ignored) { }
+            }
+            Toast.makeText(this, "Couldn't start the update install: " + e.getMessage(),
                     Toast.LENGTH_LONG).show();
         }
+    }
+
+    /* -------- Level 1: local biometric unlock (24h window) --------
+       The session cookie stays in the app sandbox; reopening after the
+       window (BuildConfig.UNLOCK_WINDOW_MS since password login or the
+       last successful unlock) requires fingerprint/face/device-PIN.
+       Biometrics never leave the phone and the server is untouched.
+       Logout (cookie gone) clears the window — next entry needs the
+       password again. No enrolled biometric/lockscreen = no lock. */
+
+    private static final String PREF_UNLOCK_AT = "unlock_at_ms";
+    private static final String PREF_HAD_SESSION = "had_session_v1";
+    private boolean biometricPromptActive = false;
+    private int biometricPromptFailures = 0;
+
+    private boolean biometricAvailable() {
+        try {
+            BiometricManager bm = BiometricManager.from(this);
+            int r = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK
+                    | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+            if (r == BiometricManager.BIOMETRIC_SUCCESS) return true;
+            r = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG
+                    | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+            return r == BiometricManager.BIOMETRIC_SUCCESS;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void biometricGateCheck() {
+        try {
+            SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+            String base = prefs.getString(KEY_SERVER_URL, "");
+            if (base == null || base.isEmpty()) return;
+            String cookie = CookieManager.getInstance().getCookie(base);
+            boolean loggedIn = cookie != null && cookie.contains("home_session=");
+            long now = System.currentTimeMillis();
+            boolean had = prefs.getBoolean(PREF_HAD_SESSION, false);
+            if (!loggedIn) {
+                if (had) {
+                    prefs.edit().putBoolean(PREF_HAD_SESSION, false).putLong(PREF_UNLOCK_AT, 0).apply();
+                }
+                return;
+            }
+            if (!had) {
+                // absent -> present transition = fresh password login; start window.
+                prefs.edit().putBoolean(PREF_HAD_SESSION, true).putLong(PREF_UNLOCK_AT, now).apply();
+                return;
+            }
+            long lastUnlock = prefs.getLong(PREF_UNLOCK_AT, 0);
+            if (now - lastUnlock <= BuildConfig.UNLOCK_WINDOW_MS) return;
+            if (!biometricAvailable()) {
+                prefs.edit().putLong(PREF_UNLOCK_AT, now).apply();
+                return;
+            }
+            goToUnlockLogin();
+        } catch (Exception e) {
+            Log.d("BioLock", "gate check failed: " + e.getMessage());
+        }
+    }
+
+    private void goToUnlockLogin() {
+        try {
+            if (getBridge() == null || getBridge().getWebView() == null) return;
+            String cur = getBridge().getWebView().getUrl();
+            if (cur != null && cur.contains("login.html")) return; // already there
+            getBridge().getWebView().loadUrl("http://localhost/login.html?unlock=1");
+            Log.d("BioLock", "redirected to unlock login");
+        } catch (Exception e) {
+            Log.d("BioLock", "unlock redirect failed: " + e.getMessage());
+        }
+    }
+
+    private void resolveBio(PluginCall call, boolean unlocked, String error) {
+        try {
+            com.getcapacitor.JSObject r = new com.getcapacitor.JSObject();
+            r.put("unlocked", unlocked);
+            if (error != null) r.put("error", error);
+            call.resolve(r);
+        } catch (Exception ignored) { }
+    }
+
+    // Called from the login page's "Unlock with fingerprint" button via
+    // ServerConfig.promptBiometricUnlock. Resolves {unlocked:bool}; the
+    // login page then navigates onward (existing session cookie) or stays
+    // for password sign-in. Never traps the user: password form is always
+    // available on that screen.
+    void unlockWithBiometric(PluginCall call) {
+        runOnUiThread(() -> {
+            if (biometricPromptActive) {
+                resolveBio(call, false, "busy");
+                return;
+            }
+            SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+            String base = prefs.getString(KEY_SERVER_URL, "");
+            String cookie = (base == null || base.isEmpty()) ? null
+                    : CookieManager.getInstance().getCookie(base);
+            if (cookie == null || !cookie.contains("home_session=")) {
+                resolveBio(call, false, "no-session");
+                return;
+            }
+            if (!biometricAvailable()) {
+                resolveBio(call, false, "unavailable");
+                return;
+            }
+            biometricPromptActive = true;
+            try {
+                BiometricPrompt.PromptInfo.Builder builder = new BiometricPrompt.PromptInfo.Builder()
+                        .setTitle("Unlock home-server")
+                        .setSubtitle("Use fingerprint, face or device PIN");
+                try {
+                    builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK
+                            | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+                } catch (Exception e) {
+                    builder.setDeviceCredentialAllowed(true);
+                }
+                BiometricPrompt prompt = new BiometricPrompt(this,
+                        ContextCompat.getMainExecutor(this),
+                        new BiometricPrompt.AuthenticationCallback() {
+                            @Override
+                            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                                biometricPromptActive = false;
+                                biometricPromptFailures = 0;
+                                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                        .putLong(PREF_UNLOCK_AT, System.currentTimeMillis())
+                                        .putBoolean(PREF_HAD_SESSION, true).apply();
+                                resolveBio(call, true, null);
+                            }
+
+                            @Override
+                            public void onAuthenticationError(int errorCode, CharSequence errString) {
+                                biometricPromptActive = false;
+                                Log.d("BioLock", "auth error " + errorCode + ": " + errString);
+                                resolveBio(call, false, "auth-error-" + errorCode);
+                            }
+
+                            @Override
+                            public void onAuthenticationFailed() {
+                                // single attempt rejected; prompt stays open
+                            }
+                        });
+                prompt.authenticate(builder.build());
+            } catch (Exception e) {
+                biometricPromptActive = false;
+                biometricPromptFailures++;
+                Log.d("BioLock", "prompt failed (" + biometricPromptFailures + "): " + e.getMessage());
+                resolveBio(call, false, biometricPromptFailures >= 3 ? "prompt-unavailable" : "prompt-error");
+            }
+        });
     }
 
     // Server-URL allowlist (security review 2026-12-13, High #2): the typed

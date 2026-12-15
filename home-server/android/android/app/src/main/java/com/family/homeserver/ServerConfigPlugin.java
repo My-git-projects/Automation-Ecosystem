@@ -24,4 +24,33 @@ public class ServerConfigPlugin extends Plugin {
         result.put("url", "");
         call.resolve(result);
     }
+
+    // What's New modal "Update now" button (v1.0.5+): re-run the native
+    // bridge update check, which shows the standard update dialog when a
+    // newer version is advertised by the Centrino.
+    @PluginMethod
+    public void promptUpdate(PluginCall call) {
+        try {
+            MainActivity act = (MainActivity) getActivity();
+            if (act != null) act.promptForUpdateFromWeb();
+        } catch (Exception ignored) { }
+        call.resolve();
+    }
+
+    // Login page "Unlock with fingerprint" button (v1.0.5+): runs the
+    // native biometric prompt; resolves {unlocked:bool,error?} to JS.
+    @PluginMethod
+    public void promptBiometricUnlock(PluginCall call) {
+        try {
+            MainActivity act = (MainActivity) getActivity();
+            if (act != null) {
+                act.unlockWithBiometric(call);
+                return;
+            }
+        } catch (Exception ignored) { }
+        JSObject r = new JSObject();
+        r.put("unlocked", false);
+        r.put("error", "no-activity");
+        call.resolve(r);
+    }
 }

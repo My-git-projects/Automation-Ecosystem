@@ -992,3 +992,14 @@ body{overflow-x:hidden}
 /* fix20: skip off-screen card paint for smoother grid scrolling */
 .file-card{content-visibility:auto;contain-intrinsic-size:auto 240px}
 .file-grid.list-view .file-card{contain-intrinsic-size:auto 76px}
+
+/* fix22: What's new button lights up while an app update is pending */
+#whatsNewBtn.has-update{background:var(--ink);color:#fff;font-weight:700;outline:2px solid var(--acid-dark,#1a7f37);outline-offset:2px}
+
+/* fix23: update-log modal close is a red icon-only button (top-right) */
+.modal-head .close-icon-btn{color:#D92D20;padding-left:.55rem;padding-right:.55rem}
+
+/* fix24: modal close stays at far-right corner even when title wraps */
+.modal-head{flex-wrap:nowrap}
+.modal-head strong{flex:1 1 auto;min-width:0}
+.modal-head .close-icon-btn{margin-left:auto;flex:0 0 auto}

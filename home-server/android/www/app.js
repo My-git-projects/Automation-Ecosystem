@@ -127,36 +127,45 @@
   });
 
   /* -------- update log (what's new) -------- */
-  var APP_UI_VERSION = '1.0.3';
+  var APP_UI_VERSION = '1.0.7';
+  // Latest version only, by policy: What's New never accumulates history
+  // (in the app or on the website). Replace this entry on each release.
   var UPDATE_LOG = [
-    { version: '1.0.3', date: '2026-12-15', changes: [
-      'Automatic updates: the app now checks the home server on launch and updates itself to the newest version.',
-      'Photos and thumbnails load faster and stay cached in the app as you browse.'
-    ]},
-    { version: '1.0.2', date: '2026-12-15', changes: [
-      'Even faster navigation and thumbnail loading: images are cached properly in the app, so revisiting folders is instant.',
-      'Smoother folder scrolling and searching, with much less work done on every tap.',
-      'Folder thumbnails now appear faster (generated in parallel) when first opened.'
-    ]},
-    { version: '1.0.1', date: '2026-12-15', changes: [
-      'Navigation is now lightning-fast: folder listings, Portal, Notes, Trash and Admin stay cached as you move around, so repeat visits open instantly with no re-download.',
-      'The next folder page and the Files home screen preload in the background while you browse.',
-      'Your own changes (upload, create, move, delete) still appear immediately everywhere.',
-      'Server-stats polling eased (2s \u2192 5s) so the Centrino stays snappier under load.'
-    ]},
-    { version: '1.0.0', date: '2026-12-15', changes: [
-      'First versioned release of the home-server app.',
-      'Laptop layout: Automation Ecosystem card on the left, Storage on the right, both equal size.',
-      'Files toolbar: Move / Download / Delete / view buttons moved to the far right on every device.',
-      'Mobile layouts polished; the download-time estimate was removed from file cards.'
+    { version: '1.0.7', date: '2026-12-15', changes: [
+      'Update prompt redesigned: optional with Later, a red close icon at the prompt\u2019s corner, and a lit What\u2019s new button until you are on the latest app version.',
+      'What\u2019s new now shows only the latest version \u2014 in the app it is app updates only; on the website, website updates only.',
+      'Fingerprint / face unlock on the sign-in screen after 24 hours.',
+      'No more typing the server address: the app opens your home server directly.',
+      'Fixed dark-theme pagination label.'
     ]}
   ];
+  function inAppShell() {
+    try { return !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ServerConfig); } catch (e) { return false; }
+  }
+  function promptNativeUpdate() {
+    try {
+      var plug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ServerConfig;
+      if (plug && plug.promptUpdate) plug.promptUpdate();
+    } catch (e) { /* native prompt unavailable */ }
+  }
   function renderUpdateLog() {
     var body = $('updateLogBody'); if (!body) return;
-    body.innerHTML = UPDATE_LOG.map(function (e) {
-      return '<div class="update-entry"><h3>Version ' + esc(e.version) + ' <span class="muted small">' + esc(e.date) + '</span></h3><ul>' +
-        e.changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>';
-    }).join('');
+    if (inAppShell()) {
+      var upNow = window.__pendingAppUpdate;
+      if (upNow && upNow.versionName && semverNewer(upNow.versionName, APP_UI_VERSION)) {
+        body.innerHTML = '<div class="update-entry"><h3>App update available - v' + esc(upNow.versionName) + '</h3><p>' + esc(upNow.notes || '').replace(/\n/g, '<br>') + '</p><p style="margin-top:1rem"><button type="button" class="btn primary" id="updateLogActionBtn">Update now</button></p></div>';
+        var ab1 = $('updateLogActionBtn');
+        if (ab1) ab1.addEventListener('click', promptNativeUpdate);
+      } else {
+        var cur = UPDATE_LOG.filter(function (e) { return e.version === APP_UI_VERSION; })[0] || UPDATE_LOG[0];
+        body.innerHTML = '<div class="update-entry"><h3>App version ' + esc(cur.version) + ' <span class="muted small">' + esc(cur.date) + '</span></h3><ul>' + cur.changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul><p style="margin-top:1rem"><button type="button" class="btn primary" id="updateLogActionBtn" disabled>You have the latest version</button></p></div>';
+      }
+      return;
+    }
+    var latest = UPDATE_LOG[0];
+    body.innerHTML = '<p class="muted small" style="margin-top:0">Website updates</p>' +
+      '<div class="update-entry"><h3>Version ' + esc(latest.version) + ' <span class="muted small">' + esc(latest.date) + '</span></h3><ul>' +
+      latest.changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>';
   }
   function openUpdateLog() { renderUpdateLog(); openModal($('updateLogBackdrop'), $('updateLogClose')); }
   function maybeShowWhatsNew() {
@@ -168,11 +177,37 @@
     }
   }
   var whatsBtn = $('whatsNewBtn');
-  if (whatsBtn) { whatsBtn.textContent = "What's new in v" + APP_UI_VERSION; whatsBtn.addEventListener('click', openUpdateLog); }
+  if (whatsBtn) { whatsBtn.textContent = "What's new"; whatsBtn.addEventListener('click', openUpdateLog); }
   var ulClose = $('updateLogClose');
   if (ulClose) ulClose.addEventListener('click', function () { closeModal($('updateLogBackdrop')); });
   var ulBd = $('updateLogBackdrop');
   if (ulBd) ulBd.addEventListener('click', function (e) { if (e.target === this) closeModal(this); });
+
+  /* Centrino update bridge (web side): if the server advertises a newer
+     app version, show a Portal banner + a What's-new entry, and pop the
+     update log once per login session until updated. */
+  function semverNewer(a, b) {
+    var pa = String(a || '').split('.').map(Number), pb = String(b || '').split('.').map(Number);
+    for (var i = 0; i < 3; i++) { var d = (pa[i] || 0) - (pb[i] || 0); if (d) return d > 0; }
+    return false;
+  }
+  function checkWebAppUpdate(fromLogin) {
+    if (!inAppShell()) return; // APK updates are never surfaced on the website itself
+    cachedGet('appupdate|', '/api/app/update', 60000).then(function (info) {
+      var wb0 = $('whatsNewBtn');
+      if (!info || !info.available || !semverNewer(info.versionName, APP_UI_VERSION)) {
+        if (wb0) wb0.classList.remove('has-update');
+        return;
+      }
+      if (wb0) wb0.classList.add('has-update');
+      window.__pendingAppUpdate = info;
+      if (fromLogin) {
+        var key = 'hs-update-prompted-' + info.versionName, seen = false;
+        try { seen = sessionStorage.getItem(key) === '1'; if (!seen) sessionStorage.setItem(key, '1'); } catch (e) {}
+        if (!seen) openUpdateLog();
+      }
+    }).catch(function () { /* banner is progressive enhancement */ });
+  }
 
   /* -------- generic action modal: replaces prompt()/confirm() (exam U-X1) -------- */
   var actionOnConfirm = null;
@@ -891,6 +926,7 @@
       renderLinks(st.ecosystem);
       loadWifiCard();
       refreshBellAndBanner();
+      checkWebAppUpdate(false);
     }).catch(function () {});
 
     cachedGet('pinned|', '/api/files/pinned', 30000).then(function (data) {
@@ -2521,6 +2557,7 @@ function resumeUploadSession() {
     } else {
       showView('portal');
       maybeShowWhatsNew();
+      checkWebAppUpdate(true);
     }
   }).catch(function () { loginRedirect(); });
 })();
