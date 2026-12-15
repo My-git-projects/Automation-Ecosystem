@@ -943,3 +943,29 @@ label.field > span.pw-row { display: flex; }
   .file-grid:not(.list-view) .file-card .fmeta{flex:1 1 auto;min-width:0;font-size:.72rem;line-height:1.3}
   .file-grid:not(.list-view) .file-card .card-menu-btn{flex:0 0 auto}
 }
+
+/* fix14: no page-level horizontal overflow; mobile eco text full-width inside card; laptop storage-left/eco-right equal columns */
+html,body{max-width:100%}
+body{overflow-x:hidden}
+.card,.eco-tile,.storage-card{box-sizing:border-box;max-width:100%;min-width:0}
+.portal-top>*{min-width:0}
+.eco-tile .eco-text{box-sizing:border-box}
+@media (min-width:681px){
+  .portal-top{grid-template-columns:1fr 1fr}
+  .portal-top .storage-card{order:-1}
+}
+@media (max-width:680px){
+  .portal-top{grid-template-columns:minmax(0,1fr)}
+  .eco-tile{overflow:hidden}
+  .eco-tile .eco-text{width:100%;padding-left:0}
+  .eco-tile .eco-head{width:100%;box-sizing:border-box}
+  .storage-card .disk-text{overflow-wrap:anywhere}
+}
+
+/* fix15: list view - meta wraps underneath the filename */
+.file-grid.list-view .file-card{display:grid;grid-template-columns:56px minmax(0,1fr) auto;grid-template-areas:"thumb name menu" "thumb meta menu";align-items:center;column-gap:.7rem;row-gap:.12rem}
+.file-grid.list-view .file-card .thumb{grid-area:thumb}
+.file-grid.list-view .file-card .fname{grid-area:name}
+.file-grid.list-view .file-card .file-card-foot{display:contents}
+.file-grid.list-view .file-card .fmeta{grid-area:meta;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:none}
+.file-grid.list-view .file-card .card-menu-btn{grid-area:menu}
