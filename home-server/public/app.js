@@ -127,8 +127,16 @@
   });
 
   /* -------- update log (what's new) -------- */
-  var APP_UI_VERSION = '1.0.3';
+  var APP_UI_VERSION = '1.0.5';
   var UPDATE_LOG = [
+    { version: '1.0.5', date: '2026-12-15', changes: [
+      'Automatic updates (optional): the app now tells you when a newer version is ready on the home server - update when it suits you, or tap Later.',
+      'Fingerprint / face unlock: after signing in, the app stays unlocked for 24 hours, then asks for your fingerprint, face or device PIN to reopen.',
+      'No more typing the server address: the app opens your home server directly on first launch.'
+    ]},
+    { version: '1.0.4', date: '2026-12-15', changes: [
+      'Fixed dark-theme pagination label: the item count now shows on its own line instead of merging into one long number.'
+    ]},
     { version: '1.0.3', date: '2026-12-15', changes: [
       'Automatic updates: the app now checks the home server on launch and updates itself to the newest version.',
       'Photos and thumbnails load faster and stay cached in the app as you browse.'
@@ -153,7 +161,12 @@
   ];
   function renderUpdateLog() {
     var body = $('updateLogBody'); if (!body) return;
-    body.innerHTML = UPDATE_LOG.map(function (e) {
+    var head = '';
+    var up = window.__pendingAppUpdate;
+    if (up && up.versionName && semverNewer(up.versionName, APP_UI_VERSION)) {
+      head = '<div class="update-entry"><h3>Update available - v' + esc(up.versionName) + ' <span class="muted small">on the home server</span></h3><p>' + esc(up.notes || '') + '</p><p class="muted small">Open the app and tap Update now when you are ready - or tap Later and update anytime. This notice stays until you are on the latest version.</p></div>';
+    }
+    body.innerHTML = head + UPDATE_LOG.map(function (e) {
       return '<div class="update-entry"><h3>Version ' + esc(e.version) + ' <span class="muted small">' + esc(e.date) + '</span></h3><ul>' +
         e.changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>';
     }).join('');
@@ -173,6 +186,33 @@
   if (ulClose) ulClose.addEventListener('click', function () { closeModal($('updateLogBackdrop')); });
   var ulBd = $('updateLogBackdrop');
   if (ulBd) ulBd.addEventListener('click', function (e) { if (e.target === this) closeModal(this); });
+
+  /* Centrino update bridge (web side): if the server advertises a newer
+     app version, show a Portal banner + a What's-new entry, and pop the
+     update log once per login session until updated. */
+  function semverNewer(a, b) {
+    var pa = String(a || '').split('.').map(Number), pb = String(b || '').split('.').map(Number);
+    for (var i = 0; i < 3; i++) { var d = (pa[i] || 0) - (pb[i] || 0); if (d) return d > 0; }
+    return false;
+  }
+  function checkWebAppUpdate(fromLogin) {
+    cachedGet('appupdate|', '/api/app/update', 60000).then(function (info) {
+      if (!info || !info.available || !semverNewer(info.versionName, APP_UI_VERSION)) return;
+      window.__pendingAppUpdate = info;
+      var banner = $('appUpdateBanner');
+      if (banner) {
+        banner.innerHTML = '<strong>Update available - v' + esc(info.versionName) + '.</strong> <span class="muted small">' + esc(info.notes || '') + '</span> <button type="button" class="btn small-btn" id="appUpdateBannerBtn" style="margin-left:0.5rem">View update</button>';
+        banner.classList.remove('hidden');
+        var bb = $('appUpdateBannerBtn');
+        if (bb) bb.addEventListener('click', openUpdateLog);
+      }
+      if (fromLogin) {
+        var key = 'hs-update-prompted-' + info.versionName, seen = false;
+        try { seen = sessionStorage.getItem(key) === '1'; if (!seen) sessionStorage.setItem(key, '1'); } catch (e) {}
+        if (!seen) openUpdateLog();
+      }
+    }).catch(function () { /* banner is progressive enhancement */ });
+  }
 
   /* -------- generic action modal: replaces prompt()/confirm() (exam U-X1) -------- */
   var actionOnConfirm = null;
@@ -891,6 +931,7 @@
       renderLinks(st.ecosystem);
       loadWifiCard();
       refreshBellAndBanner();
+      checkWebAppUpdate(false);
     }).catch(function () {});
 
     cachedGet('pinned|', '/api/files/pinned', 30000).then(function (data) {
@@ -2521,6 +2562,7 @@ function resumeUploadSession() {
     } else {
       showView('portal');
       maybeShowWhatsNew();
+      checkWebAppUpdate(true);
     }
   }).catch(function () { loginRedirect(); });
 })();
