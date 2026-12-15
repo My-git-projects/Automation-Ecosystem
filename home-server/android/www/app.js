@@ -233,12 +233,41 @@
           e.status = r.status; e.code = data.code;
           throw e;
         }
+        if (init.method !== 'GET' && init.method !== 'HEAD') {
+          // Any successful mutation invalidates the nav caches it can affect.
+          invalidateGetCache('status|'); invalidateGetCache('pinned|');
+          if (path.indexOf('/api/files') === 0) { invalidateGetCache('files|'); invalidateGetCache('trash|'); }
+          else if (path.indexOf('/api/notes') === 0) invalidateGetCache('notes|');
+          else if (path.indexOf('/api/links') === 0) invalidateGetCache('links|');
+          else if (path.indexOf('/api/admin') === 0) { invalidateGetCache('users|'); invalidateGetCache('roles|'); invalidateGetCache('adminnotif|'); invalidateGetCache('audit|'); invalidateGetCache('auditrecent|'); }
+          else if (path.indexOf('/api/notifications') === 0) invalidateGetCache('bell|');
+          else if (path.indexOf('/api/settings') === 0) invalidateGetCache('wifi|');
+        }
         return data;
       });
     });
   }
   function apiJSON(path, method, obj) {
     return api(path, { method: method, headers: { 'Content-Type': 'application/json' }, body: obj ? JSON.stringify(obj) : undefined });
+  }
+
+  /* -------- nav perf: GET cache (TTL) + in-flight dedupe + mutation invalidation -------- */
+  var getCache = {};    // key -> {at, data}
+  var getInflight = {}; // key -> Promise
+  function cachedGet(key, path, ttlMs, force) {
+    var hit = getCache[key];
+    if (!force && hit && (Date.now() - hit.at) < ttlMs) return Promise.resolve(hit.data);
+    if (!force && getInflight[key]) return getInflight[key];
+    var p = api(path).then(function (data) {
+      getCache[key] = { at: Date.now(), data: data };
+      delete getInflight[key];
+      return data;
+    }, function (e) { delete getInflight[key]; throw e; });
+    getInflight[key] = p;
+    return p;
+  }
+  function invalidateGetCache(prefix) {
+    Object.keys(getCache).forEach(function (k) { if (!prefix || k.indexOf(prefix) === 0) delete getCache[k]; });
   }
 
   function fmtSize(bytes) {
@@ -426,7 +455,7 @@
     if (!card) return;
     if (!has('settings.manage')) { card.classList.add('hidden'); card.innerHTML = ''; return; }
     card.classList.remove('hidden');
-    api('/api/settings/wifi').then(function (s) {
+    cachedGet('wifi|', '/api/settings/wifi', 30000).then(function (s) {
       if (!s.configured) {
         card.innerHTML = '<h3 style="margin-top:0">Home Wi-Fi</h3>' +
           '<p class="muted small">Share your Wi-Fi with a QR code guests can scan. Only admins see this card.</p>' +
@@ -650,7 +679,7 @@
   });
 
   function loadAdminNotifs() {
-    api('/api/admin/notifications').then(function (data) {
+    cachedGet('adminnotif|', '/api/admin/notifications', 30000).then(function (data) {
       var list = data.notifications || [];
       $('notifAdminList').innerHTML = list.length ? list.map(function (n) {
         return '<div class="notif-item"><div class="notif-title">' + esc(n.title) + '</div>' +
@@ -740,9 +769,9 @@
     if(prev) prev.disabled = state.auditPage <= 0;
     if(next) next.disabled = state.auditPage >= pages-1;
   }
-  function loadAuditLogRecent(){
+  function loadAuditLogRecent(force){
     if(!has('audit.view')) return;
-    api('/api/admin/audit').then(function(d){ renderAuditLog(d.entries||[]); }).catch(function(){});
+    (force ? api('/api/admin/audit') : cachedGet('auditrecent|', '/api/admin/audit', 15000)).then(function(d){ renderAuditLog(d.entries||[]); }).catch(function(){});
   }
 
   document.addEventListener('click', function(ev){
@@ -774,8 +803,8 @@
       if(document.hidden) return;
       if(state.view!=='portal') return;
       api('/api/status').then(function(st){ renderSystemStats(Object.assign({}, st.stats||{known:false}, {version:st.version})); }).catch(function(){});
-      loadAuditLogRecent();
-    },2000);
+      loadAuditLogRecent(true);
+    },5000);
   }
 
   function loadPortal() {
@@ -784,7 +813,7 @@
       var el = $(id);
       if (el) el.classList.toggle('hidden', !canBrowse);
     });
-    api('/api/status').then(function (st) {
+    cachedGet('status|', '/api/status', 30000).then(function (st) {
       var hr = new Date().getHours();
       var greetWord = hr < 12 ? 'Good morning' : (hr < 18 ? 'Good afternoon' : 'Good evening');
       $('greeting').innerHTML = greetWord + ', ' + esc(state.me.username) + '.<span class="sparkle" aria-hidden="true">' + svgIcon('sparkle') + '</span>';
@@ -807,7 +836,7 @@
       refreshBellAndBanner();
     }).catch(function () {});
 
-    api('/api/files/pinned').then(function (data) {
+    cachedGet('pinned|', '/api/files/pinned', 30000).then(function (data) {
       state.favSet = new Set((data.entries || []).map(function (e) { return e.path; }));
       renderShelf($('favShelf'), data.entries || [], 'Nothing pinned yet — pin photos from Files.');
       renderShelf($('recentShelf'), data.recent || [], 'Nothing viewed yet.');
@@ -820,6 +849,7 @@
       { name: 'shared', label: 'Shared', icon: 'users', cls: 'ic-shared', desc: 'Shared with everyone' },
       { name: 'personal/' + state.me.username, label: 'My Personal', icon: 'lock', cls: 'ic-lock', desc: 'Only you (and admins)', lock: true }
     ];
+    if (!state._areasRendered) { state._areasRendered = true;
     $('areaGrid').innerHTML = areas.map(function (a) {
       return '<div class="card tile area-card" tabindex="0" role="button" aria-label="Open ' + esc(a.label) + '" data-area="' + esc(a.name) + '">' +
         '<span class="area-icon ' + a.cls + '">' + svgIcon(a.icon) + '</span><h3>' + esc(a.label) + '</h3><p>' + esc(a.desc) + '</p></div>';
@@ -830,6 +860,12 @@
         if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); b.click(); }
       });
     });
+    } // end render-once areaGrid
+    if (!state._prefetchedRoot) {
+      state._prefetchedRoot = true;
+      var runPre = function () { cachedGet(filesCacheKey('', '', 0), '/api/files?path=' + encodeURIComponent('') + '&limit=' + FILES_PAGE_SIZE + '&offset=0', 60000).catch(function () {}); };
+      if (window.requestIdleCallback) requestIdleCallback(runPre, { timeout: 4000 }); else setTimeout(runPre, 800);
+    }
     // (Quick upload now lives on the floating + button — see FAB below.)
   }
 
@@ -837,7 +873,7 @@
     if (!entries.length) { el.innerHTML = '<p class="muted small">' + esc(emptyMsg) + '</p>'; return; }
     el.innerHTML = entries.map(function (e) {
       var media = isImage(e.name)
-        ? '<img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy">'
+        ? '<img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy" decoding="async">'
         : '<span class="shelf-fallback">' + iconFor(e.name) + '</span>';
       return '<button type="button" class="shelf-item" data-path="' + esc(e.path) + '" data-name="' + esc(e.name) + '">' + media +
         '<div class="sname">' + esc(e.name) + '</div></button>';
@@ -849,7 +885,7 @@
 
   function loadWifiShareTile() {
     if (!has('notifications.read')) return;
-    api('/api/settings/wifi').then(function (s) {
+    cachedGet('wifi|', '/api/settings/wifi', 30000).then(function (s) {
       if (!s.configured) return;
       var grid = $('linkGrid');
       if (!grid || grid.querySelector('[data-wifi-share]')) return;
@@ -869,7 +905,7 @@
   }
 
   function renderLinks(eco) {
-    api('/api/links').then(function (data) {
+    cachedGet('links|', '/api/links', 30000).then(function (data) {
       var links = data.links || [];
       var ecoLink = null, others = [];
       links.forEach(function (l) { if (l.kind === 'ecosystem' && !ecoLink) ecoLink = l; else others.push(l); });
@@ -940,7 +976,13 @@
     $('filesTitle').textContent = lastSeg ? (lastSeg.charAt(0).toUpperCase() + lastSeg.slice(1)) : 'Files';
   }
 
-  function loadFiles(p, push, keepPage) {
+  function filesCacheKey(path, q, page) { return 'files|' + path + '|' + q + '|' + (q ? '' : page); }
+  function prefetchFilesPage(path, page) {
+    var url = '/api/files?path=' + encodeURIComponent(path) + '&limit=' + FILES_PAGE_SIZE + '&offset=' + (page * FILES_PAGE_SIZE);
+    var run = function () { cachedGet(filesCacheKey(path, '', page), url, 60000).catch(function () {}); };
+    if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 3000 }); else setTimeout(run, 600);
+  }
+  function loadFiles(p, push, keepPage, force) {
     var __lfSeq = (state._lfSeq = (state._lfSeq || 0) + 1);
     state.path = p || '';
     if (!keepPage) state.filesPage = 0;
@@ -950,13 +992,15 @@
     var q = $('fileSearch').value.trim();
     var serverPaged = !q;
     var url = '/api/files?path=' + encodeURIComponent(state.path) + (q ? '&q=' + encodeURIComponent(q) : ('&limit=' + FILES_PAGE_SIZE + '&offset=' + ((state.filesPage || 0) * FILES_PAGE_SIZE)));
-    api(url).then(function (data) {
+    var __promise = cachedGet(filesCacheKey(state.path, q, state.filesPage || 0), url, 60000, force);
+    __promise.then(function (data) {
       if (__lfSeq !== state._lfSeq) return; // stale response (rapid paging)
       state.entries = data.entries || [];
       state.filesServerPaged = serverPaged;
       state.filesTotal = (typeof data.total === 'number') ? data.total : state.entries.length;
       if (q) $('filesTitle').textContent += ' — ' + state.entries.length + ' result(s)';
       renderFiles();
+      if (serverPaged && state.filesTotal > (((state.filesPage || 0) + 1) * FILES_PAGE_SIZE)) prefetchFilesPage(state.path, (state.filesPage || 0) + 1);
     }).catch(function (e) { toast(e.message, true); });
   }
 
@@ -1060,7 +1104,7 @@
         var fi = folderIconFor(e);
         thumb = '<button type="button" class="thumb" data-open="' + esc(e.path) + '">' + svgIcon(fi.icon, fi.cls) + '</button>';
       } else if (isImage(e.name)) {
-        thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy"></button>';
+        thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><img src="' + esc(thumbUrl(e.path)) + '" alt="" loading="lazy" decoding="async"></button>';
       } else if (isVideo(e.name)) {
         thumb = '<button type="button" class="thumb" data-preview="' + esc(e.path) + '" data-name="' + esc(e.name) + '"><span class="play-badge"></span><span class="type-badge">' + svgIcon('video') + '</span></button>';
       } else if (extLc === 'pdf' || ['txt', 'md', 'json', 'log', 'csv'].indexOf(extLc) >= 0) {
@@ -1213,7 +1257,7 @@
     state.filesPage = (state.filesPage || 0) + 1;
     if (state.filesServerPaged) loadFiles(state.path, false, true); else renderFiles();
   });
-  $('refreshFilesBtn').addEventListener('click', function () { loadFiles(state.path); });
+  $('refreshFilesBtn').addEventListener('click', function () { loadFiles(state.path, false, false, true); });
 
   $('fileSelectAll').addEventListener('change', function () {
     var all = selectableEntries().map(function (e) { return e.path; });
@@ -1427,6 +1471,7 @@
         if (failed && ok) toast(ok + ' uploaded, ' + failed + ' failed: ' + firstErr, true);
         else if (failed) toast('Upload failed: ' + firstErr, true);
         else toast(files.length > 1 ? ('\u2713 ' + ok + ' files uploaded successfully') : '\u2713 File uploaded successfully');
+        invalidateGetCache('');
         if (after) after();
       }
     });
@@ -1499,7 +1544,7 @@ function createUploadSession(destPath, items) {
   function checkPendingUploadSession() {
     var sess = pendingSession();
     refreshResumeBar();
-    api('/api/files/upload-sessions').then(function (r) {
+    cachedGet('files|upsess', '/api/files/upload-sessions', 15000).then(function (r) {
       var list = (r && r.sessions) || [];
       var active = null;
       list.forEach(function (x) { if (x.done < x.total) active = x; });
@@ -1612,6 +1657,7 @@ function resumeUploadSession() {
           if (sess && sess.done && sess.done.length >= sess.items.length) clearPendingSession(sess);
           if (failed) toast('Folder upload: ' + ok + ' ok, ' + failed + ' failed' + (firstErr ? ': ' + firstErr : ''), true);
           else toast('Folder uploaded: ' + ok + ' file(s)');
+          invalidateGetCache('');
           if (after) after();
         }
       });
@@ -1811,7 +1857,7 @@ function resumeUploadSession() {
     var canWriteShared = has('notes.write');
     $('newNoteBtn').classList.toggle('hidden', state.notesScope === 'shared' && !canWriteShared);
     var q = $('noteSearch').value.trim();
-    api('/api/notes?scope=' + state.notesScope + (q ? '&q=' + encodeURIComponent(q) : '')).then(function (data) {
+    cachedGet('notes|' + state.notesScope + '|' + q, '/api/notes?scope=' + state.notesScope + (q ? '&q=' + encodeURIComponent(q) : ''), 30000).then(function (data) {
       var notes = data.notes || [];
       $('notesEmpty').hidden = notes.length > 0;
       $('notesList').innerHTML = notes.map(function (n) {
@@ -1940,7 +1986,7 @@ function resumeUploadSession() {
     });
   });
   function loadTrash() {
-    api('/api/files/trash').then(function (data) {
+    cachedGet('trash|', '/api/files/trash', 30000).then(function (data) {
       var items = data.items || [];
       var trashTotal = items.reduce(function (a, it) { return a + (it.size || 0); }, 0);
       $('trashSize').textContent = items.length ? ('Trash is using ' + fmtSize(trashTotal) + ' across ' + items.length + ' item(s) shown.') : '';
@@ -2171,7 +2217,7 @@ function resumeUploadSession() {
   }
 
   function loadUsers() {
-    api('/api/admin/users').then(function (data) {
+    cachedGet('users|', '/api/admin/users', 30000).then(function (data) {
       state.allPerms = data.permissions || [];
       state.usersList = data.users || [];
       var roles = data.roles || ['admin', 'owner', 'family'];
@@ -2252,7 +2298,7 @@ function resumeUploadSession() {
   function permLabel(p) { return PERM_LABELS[p] || ''; }
 
     function loadRoles() {
-    api('/api/admin/roles').then(function (data) {
+    cachedGet('roles|', '/api/admin/roles', 30000).then(function (data) {
       state.rolesData = data;
       state.allPerms = data.permissions || state.allPerms;
       var names = data.roleNames || ['admin', 'owner', 'family'];
@@ -2341,15 +2387,16 @@ function resumeUploadSession() {
     if (pv) pv.disabled = state.auditAdminPage <= 0;
     if (nx) nx.disabled = state.auditAdminPage >= pages - 1;
   }
-  function loadAudit() {
+  function loadAudit(force) {
     var q = $('auditQ').value.trim();
     state.auditAdminPage = 0;
-    api('/api/admin/audit' + (q ? '?q=' + encodeURIComponent(q) : '')).then(function (data) {
+    var auditUrl = '/api/admin/audit' + (q ? '?q=' + encodeURIComponent(q) : '');
+    cachedGet('audit|' + q, auditUrl, 15000, force).then(function (data) {
       state.auditAdminEntries = data.entries || [];
       renderAuditPage();
     }).catch(function (e) { toast(e.message, true); });
   }
-  $('auditRefreshBtn').addEventListener('click', loadAudit);
+  $('auditRefreshBtn').addEventListener('click', function () { loadAudit(true); });
   var apBn = $('auditPrevBtn'); if (apBn) apBn.addEventListener('click', function () { state.auditAdminPage = Math.max(0, state.auditAdminPage - 1); renderAuditPage(); });
   var apNx = $('auditNextBtn'); if (apNx) apNx.addEventListener('click', function () { state.auditAdminPage++; renderAuditPage(); });
   var auditTimer = null;
