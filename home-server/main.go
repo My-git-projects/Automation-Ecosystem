@@ -266,6 +266,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/app/latest.apk", a.handleAppLatestApk)
 	mux.HandleFunc("POST /api/auth/login", a.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", a.handleLogout)
+	mux.HandleFunc("POST /api/auth/device-login", a.handleDeviceLogin)
 	mux.HandleFunc("GET /api/auth/me", a.handleMe)
 	mux.HandleFunc("POST /api/auth/change-password", a.handleChangePassword)
 
@@ -335,7 +336,8 @@ var mustChangeAllowedPaths = map[string]bool{
 	// temp-password user can never reach the change-password screen.
 	"/": true, "/index.html": true, "/app.js": true, "/api/auth/me": true,
 	"/api/auth/logout": true, "/api/auth/change-password": true, "/api/ui-version": true,
-	"/api/app/update": true, "/api/app/latest.apk": true,
+	"/api/auth/device-login": true,
+	"/api/app/update":        true, "/api/app/latest.apk": true,
 }
 
 func sanitizeNext(raw string) string {
@@ -383,7 +385,7 @@ func isBrowserHTML(r *http.Request) bool {
 func (a *App) gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
-		if publicStaticPaths[path] || path == "/api/health" || path == "/api/auth/login" {
+		if publicStaticPaths[path] || path == "/api/health" || path == "/api/auth/login" || path == "/api/auth/device-login" {
 			next.ServeHTTP(w, r)
 			return
 		}

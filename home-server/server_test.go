@@ -1270,3 +1270,98 @@ func TestGenerateThumbHandlesConcatenatedJPEG(t *testing.T) {
 		t.Fatalf("thumb not created: %v", err)
 	}
 }
+
+func TestDeviceTokenLoginFlow(t *testing.T) {
+	e := newTestEnv(t)
+	e.seed(t, "deviceuser", "family", "DevicePass1!", false)
+
+	doReq := func(method, path string, body any, cookie string, extra map[string]string) resp {
+		t.Helper()
+		var reader io.Reader
+		if body != nil {
+			b, _ := json.Marshal(body)
+			reader = bytes.NewReader(b)
+		}
+		r, err := http.NewRequest(method, e.srv.URL+path, reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body != nil {
+			r.Header.Set("Content-Type", "application/json")
+		}
+		r.Header.Set("X-Home-App", "1")
+		for k, v := range extra {
+			r.Header.Set(k, v)
+		}
+		if cookie != "" {
+			r.Header.Set("Cookie", cookie)
+		}
+		hresp, err := e.client.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer hresp.Body.Close()
+		raw, _ := io.ReadAll(hresp.Body)
+		var m map[string]any
+		_ = json.Unmarshal(raw, &m)
+		return resp{status: hresp.StatusCode, body: m, header: hresp.Header, raw: raw}
+	}
+	cookieOf := func(r resp) string {
+		return strings.Split(r.header.Get("Set-Cookie"), ";")[0]
+	}
+
+	// 1) Password login with device enrollment mints a token.
+	r1 := doReq("POST", "/api/auth/login",
+		map[string]any{"username": "deviceuser", "password": "DevicePass1!"}, "",
+		map[string]string{"X-Device-Enroll": "1", "X-Device-Label": "test-phone"})
+	if r1.status != 200 {
+		t.Fatalf("enroll login: %d %s", r1.status, r1.raw)
+	}
+	token, _ := r1.body["deviceToken"].(string)
+	if token == "" || !strings.HasPrefix(token, "hdt_") {
+		t.Fatalf("expected deviceToken in login response, got %s", r1.raw)
+	}
+
+	// 2) Wrong token is rejected.
+	rBad := doReq("POST", "/api/auth/device-login", map[string]any{"token": "hdt_wrong"}, "", nil)
+	if rBad.status != 401 {
+		t.Fatalf("bad token: want 401, got %d %s", rBad.status, rBad.raw)
+	}
+
+	// 3) Correct token exchanges for a fresh session.
+	r2 := doReq("POST", "/api/auth/device-login", map[string]any{"token": token}, "", nil)
+	if r2.status != 200 {
+		t.Fatalf("device login: %d %s", r2.status, r2.raw)
+	}
+	cookie2 := cookieOf(r2)
+	if !strings.Contains(cookie2, "home_session=") {
+		t.Fatalf("device login must set session cookie, got %q", r2.header.Get("Set-Cookie"))
+	}
+	me := doReq("GET", "/api/auth/me", nil, cookie2, nil)
+	if me.body["authenticated"] != true {
+		t.Fatalf("session from device login not authenticated: %s", me.raw)
+	}
+
+	// 4) Logout kills the session but NOT the device token (fingerprint
+	// re-login after logout is the whole point of the flow).
+	rOut := doReq("POST", "/api/auth/logout", nil, cookie2, nil)
+	if rOut.status != 200 {
+		t.Fatalf("logout: %d %s", rOut.status, rOut.raw)
+	}
+	r3 := doReq("POST", "/api/auth/device-login", map[string]any{"token": token}, "", nil)
+	if r3.status != 200 {
+		t.Fatalf("device login after logout: %d %s", r3.status, r3.raw)
+	}
+	cookie3 := cookieOf(r3)
+
+	// 5) Password change bumps SessionVersion -> old device token dies.
+	rPw := doReq("POST", "/api/auth/change-password",
+		map[string]any{"currentPassword": "DevicePass1!", "newPassword": "DevicePass2!"}, cookie3, nil)
+	if rPw.status != 200 {
+		t.Fatalf("change password: %d %s", rPw.status, rPw.raw)
+	}
+	r4 := doReq("POST", "/api/auth/device-login", map[string]any{"token": token}, "", nil)
+	if r4.status != 401 {
+		t.Fatalf("device token after password change: want 401, got %d %s", r4.status, r4.raw)
+	}
+}

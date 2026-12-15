@@ -158,8 +158,8 @@
   var unlockMode = new URLSearchParams(location.search).get('unlock') === '1';
   var bioBtn = document.getElementById('bioUnlockBtn');
   var bioMsg = document.getElementById('bioMsg');
-  if (unlockMode && bioBtn) {
-    document.getElementById('bioUnlockWrap').classList.remove('hidden');
+  if (bioBtn) {
+    if (unlockMode) document.getElementById('bioUnlockWrap').classList.remove('hidden');
     bioBtn.addEventListener('click', function () {
       bioBtn.disabled = true;
       if (bioMsg) bioMsg.classList.add('hidden');
@@ -179,6 +179,20 @@
       });
     });
   }
+
+  // Show the unlock button whenever this device has an enrolled token
+  // (e.g. right after an explicit logout) — password form below remains
+  // for switching user / signing in fresh.
+  (function refreshBioButton() {
+    var plug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ServerConfig;
+    if (!plug || !plug.getBiometricState) return;
+    plug.getBiometricState().then(function (st) {
+      if (st && st.hasToken) {
+        document.getElementById('bioUnlockWrap').classList.remove('hidden');
+        if (st.username && bioBtn) bioBtn.textContent = 'Unlock as ' + st.username;
+      }
+    }).catch(function () {});
+  })();
 
   // Already signed in → bounce onward (except in unlock mode, above).
   if (!unlockMode) {
@@ -203,14 +217,28 @@
 
     submitBtn.disabled = true;
     submitBtn.textContent = 'Signing in…';
+    var loginHeaders = { 'Content-Type': 'application/json', 'X-Home-App': '1' };
+    var enrollPlug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ServerConfig;
+    if (enrollPlug) {
+      loginHeaders['X-Device-Enroll'] = '1';
+      loginHeaders['X-Device-Label'] = 'Android app';
+    }
     fetch('/api/auth/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Home-App': '1' },
+      headers: loginHeaders,
       body: JSON.stringify({ username: u, password: p })
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (data) { return { ok: r.ok, data: data }; });
     }).then(function (res) {
-      if (res.ok) { location.replace(next); return; }
+      if (res.ok) {
+        var plug2 = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ServerConfig;
+        if (plug2 && res.data && res.data.deviceToken && plug2.storeDeviceToken) {
+          return plug2.storeDeviceToken({ token: res.data.deviceToken, username: u })
+            .catch(function () {})
+            .then(function () { location.replace(next); });
+        }
+        location.replace(next); return;
+      }
       showError(res.data.error || 'Invalid username or password.');
     }).catch(function () {
       showError('Cannot reach the home server. Check that it is running and you are on the home Wi-Fi.');

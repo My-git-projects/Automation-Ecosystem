@@ -234,16 +234,122 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u2.LastLoginAt = nowStr()
+	// Device enrollment (Android fingerprint unlock): mint a per-device
+	// token the app stores encrypted on-device and exchanges (after a
+	// local biometric prompt) for a fresh session via /device-login.
+	var deviceToken string
+	if r.Header.Get("X-Device-Enroll") == "1" {
+		if tid, tok := newDeviceToken(); tok != "" {
+			deviceToken = tok
+			label := r.Header.Get("X-Device-Label")
+			if runes := []rune(label); len(runes) > 60 {
+				label = string(runes[:60])
+			}
+			s2.DeviceTokens = append(s2.DeviceTokens, DeviceToken{
+				ID: tid, Username: u2.Username, Hash: hashDeviceToken(tok),
+				Sv: u2.SessionVersion, Label: label, CreatedAt: nowStr(),
+			})
+			// Keep at most the 5 newest tokens per user.
+			kept := s2.DeviceTokens[:0]
+			count := 0
+			for i := len(s2.DeviceTokens) - 1; i >= 0; i-- {
+				if s2.DeviceTokens[i].Username == u2.Username {
+					count++
+					if count > 5 {
+						continue
+					}
+				}
+				kept = append(kept, s2.DeviceTokens[i])
+			}
+			for i, j := 0, len(kept)-1; i < j; i, j = i+1, j-1 {
+				kept[i], kept[j] = kept[j], kept[i]
+			}
+			s2.DeviceTokens = kept
+		}
+	}
 	_ = a.saveUsers(s2)
 	user = u2
 	a.mu.Unlock()
 	roles, _ := a.loadRoles()
 	a.setSessionCookie(w, r, user.Username, user.SessionVersion)
 	a.audit(user.Username, "LOGIN", user.Username, r.RemoteAddr)
-	writeJSON(w, 200, map[string]any{
+	loginResp := map[string]any{
 		"ok": true, "username": user.Username, "role": user.Role,
 		"mustChangePassword": user.MustChangePassword,
 		"permissions":        user.effectivePerms(roles),
+	}
+	if deviceToken != "" {
+		loginResp["deviceToken"] = deviceToken
+	}
+	writeJSON(w, 200, loginResp)
+}
+
+// handleDeviceLogin exchanges a per-device token (issued at password
+// login with X-Device-Enroll, stored encrypted on the phone) for a fresh
+// session. The Android app calls it only after a successful local
+// biometric prompt, which is what makes fingerprint unlock after an
+// explicit logout (session cookie already cleared) possible. Logging
+// out does not revoke the token; switching user (password login as
+// someone else) replaces the enrolled token on that device.
+func (a *App) handleDeviceLogin(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("X-Home-App") != "1" {
+		writeJSON(w, 403, map[string]any{"error": "Cross-site request rejected.", "code": "CSRF_REJECTED"})
+		return
+	}
+	var body struct {
+		Token string `json:"token"`
+	}
+	if err := decodeJSONBody(r, &body, 4<<10); err != nil {
+		badJSON(w, err)
+		return
+	}
+	ip := clientIP(r)
+	ipKey := ip + "|*"
+	if a.lockState(ipKey) {
+		writeJSON(w, 429, map[string]any{"error": "Too many failed attempts. Try again later.", "code": "LOCKED"})
+		return
+	}
+	want := hashDeviceToken(body.Token)
+	a.mu.Lock()
+	s2, err := a.loadUsers()
+	if err != nil {
+		a.mu.Unlock()
+		writeErr(w, err)
+		return
+	}
+	var dt *DeviceToken
+	for i := range s2.DeviceTokens {
+		if s2.DeviceTokens[i].Hash == want {
+			dt = &s2.DeviceTokens[i]
+			break
+		}
+	}
+	fail := func(who string) {
+		a.mu.Unlock()
+		a.recordFailureLimit(ipKey, 20)
+		a.audit(who, "DEVICE_LOGIN_FAILED", who, ip)
+		writeJSON(w, 401, map[string]any{"error": "Invalid device token.", "code": "BAD_DEVICE_TOKEN"})
+	}
+	if dt == nil || body.Token == "" {
+		fail("")
+		return
+	}
+	user := findUser(s2, dt.Username)
+	if user == nil || user.Disabled || user.SessionVersion != dt.Sv {
+		fail(dt.Username)
+		return
+	}
+	dt.LastUsedAt = nowStr()
+	_ = a.saveUsers(s2)
+	username, role, sv, mustChange := user.Username, user.Role, user.SessionVersion, user.MustChangePassword
+	roles, _ := a.loadRoles()
+	perms := user.effectivePerms(roles)
+	a.mu.Unlock()
+	a.setSessionCookie(w, r, username, sv)
+	a.audit(username, "DEVICE_LOGIN", username, r.RemoteAddr)
+	writeJSON(w, 200, map[string]any{
+		"ok": true, "username": username, "role": role,
+		"mustChangePassword": mustChange, "permissions": perms,
 	})
 }
 
@@ -408,6 +514,15 @@ func cloneUsers(users []*User) []*User {
 		c.DenyPerms = append([]string{}, u.DenyPerms...)
 		out = append(out, &c)
 	}
+	return out
+}
+
+func cloneDeviceTokens(tokens []DeviceToken) []DeviceToken {
+	if tokens == nil {
+		return nil
+	}
+	out := make([]DeviceToken, len(tokens))
+	copy(out, tokens)
 	return out
 }
 

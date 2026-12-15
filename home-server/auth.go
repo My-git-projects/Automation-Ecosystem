@@ -194,6 +194,20 @@ type User struct {
 type UsersStore struct {
 	Version int     `json:"version"`
 	Users   []*User `json:"users"`
+	// DeviceTokens are per-device login credentials for the Android
+	// fingerprint-unlock flow (hashed at rest, bound to SessionVersion
+	// so a password change/reset invalidates them with old sessions).
+	DeviceTokens []DeviceToken `json:"deviceTokens,omitempty"`
+}
+
+type DeviceToken struct {
+	ID         string `json:"id"`
+	Username   string `json:"username"`
+	Hash       string `json:"hash"`
+	Sv         int    `json:"sv"`
+	Label      string `json:"label,omitempty"`
+	CreatedAt  string `json:"createdAt"`
+	LastUsedAt string `json:"lastUsedAt,omitempty"`
 }
 
 type RoleDef struct {
@@ -335,7 +349,7 @@ func (a *App) loadUsers() (*UsersStore, error) {
 	if a.usersSnap != nil && a.usersSnapStamp == stamp && stamp.exists {
 		snap := a.usersSnap
 		a.cacheMu.RUnlock()
-		return &UsersStore{Version: snap.Version, Users: cloneUsers(snap.Users)}, nil
+		return &UsersStore{Version: snap.Version, Users: cloneUsers(snap.Users), DeviceTokens: cloneDeviceTokens(snap.DeviceTokens)}, nil
 	}
 	a.cacheMu.RUnlock()
 	var s UsersStore
@@ -365,7 +379,7 @@ func (a *App) loadUsers() (*UsersStore, error) {
 		s.Users = []*User{}
 	}
 	a.cacheMu.Lock()
-	a.usersSnap = &UsersStore{Version: s.Version, Users: cloneUsers(s.Users)}
+	a.usersSnap = &UsersStore{Version: s.Version, Users: cloneUsers(s.Users), DeviceTokens: cloneDeviceTokens(s.DeviceTokens)}
 	a.usersSnapStamp = stamp
 	a.cacheMu.Unlock()
 	return &s, nil
@@ -377,7 +391,7 @@ func (a *App) saveUsers(s *UsersStore) error {
 		return err
 	}
 	a.cacheMu.Lock()
-	a.usersSnap = &UsersStore{Version: s.Version, Users: cloneUsers(s.Users)}
+	a.usersSnap = &UsersStore{Version: s.Version, Users: cloneUsers(s.Users), DeviceTokens: cloneDeviceTokens(s.DeviceTokens)}
 	a.usersSnapStamp = stampOf(path)
 	a.cacheMu.Unlock()
 	return nil
@@ -627,6 +641,17 @@ func tokenHash(token string) string {
 	h := sha256.Sum256([]byte(token))
 	return hexEncode(h[:])
 }
+
+func newDeviceToken() (id, token string) {
+	id = newID()
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return id, ""
+	}
+	return id, "hdt_" + base64.RawURLEncoding.EncodeToString(b)
+}
+
+func hashDeviceToken(token string) string { return tokenHash(token) }
 
 func (a *App) revokeToken(token string, exp int64) {
 	a.revokeMu.Lock()
