@@ -293,7 +293,6 @@ func (a *App) handleListFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	entries := []fileEntry{}
-	var prewarmPaths []string
 	for _, it := range items {
 		name := it.Name()
 		if strings.HasPrefix(name, ".") {
@@ -304,12 +303,8 @@ func (a *App) handleListFiles(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		entries = append(entries, entryFor(filepath.Join(abs, name), joinLogical(canon, name), fi))
-		if !fi.IsDir() && wantThumb(name) && !strings.EqualFold(filepath.Ext(name), ".webp") && len(prewarmPaths) < 40 {
-			prewarmPaths = append(prewarmPaths, filepath.Join(abs, name))
-		}
 	}
 	sortEntries(entries)
-	a.queuePrewarm(prewarmPaths)
 	total := len(entries)
 	// Server-side pagination: ?limit=1..500 (default 500) &offset=N.
 	// The SPA pages 15 at a time; older clients still get the first 500.
@@ -333,6 +328,27 @@ func (a *App) handleListFiles(w http.ResponseWriter, r *http.Request) {
 		end = total
 	}
 	page := entries[offset:end]
+	// Prewarm thumbs for the page being served plus the next page, so paging
+	// through older files does not wait on cold generation. Previously this
+	// queued 1280px previews for the first 40 directory entries regardless of
+	// the requested page: older pages got nothing, and the previews starved
+	// the visible page's thumbs on the 2-worker pool. Previews now generate
+	// on demand (the preview modal shows the 320px thumb first anyway).
+	var prewarmPaths []string
+	prewarmEnd := end + limit
+	if prewarmEnd > total {
+		prewarmEnd = total
+	}
+	for _, e := range entries[offset:prewarmEnd] {
+		if e.Type == "dir" || !wantThumb(e.Name) || strings.EqualFold(filepath.Ext(e.Name), ".webp") {
+			continue
+		}
+		prewarmPaths = append(prewarmPaths, filepath.Join(abs, e.Name))
+		if len(prewarmPaths) >= 60 {
+			break
+		}
+	}
+	a.queuePrewarm(prewarmPaths)
 	writeJSON(w, 200, map[string]any{"path": canon, "entries": page, "total": total, "truncated": total > 500})
 }
 
@@ -672,9 +688,11 @@ func (a *App) ensureThumb(abs string, info os.FileInfo, sizeClass string) (strin
 	}
 }
 
-// queuePrewarm generates 1280px previews in the background for images in a
-// just-listed folder, so opening one is instant. Best-effort, capped, and
-// serialized through the same thumbMu as on-demand generation.
+// queuePrewarm generates 320px thumbs in the background for the page just
+// listed (plus the next page), so paging through older files does not wait on
+// cold generation. Best-effort, capped, and serialized through the same
+// thumbMu/thumbSem as on-demand generation; it yields as soon as the user
+// starts opening previews.
 func (a *App) queuePrewarm(absPaths []string) {
 	if len(absPaths) == 0 {
 		return
@@ -690,8 +708,8 @@ func (a *App) queuePrewarm(absPaths []string) {
 			if err != nil || info.IsDir() {
 				continue
 			}
-			_, _ = a.ensureThumb(abs, info, "preview")
-			time.Sleep(200 * time.Millisecond) // let on-demand requests grab thumbMu between items
+			_, _ = a.ensureThumb(abs, info, "thumb")
+			time.Sleep(50 * time.Millisecond) // let on-demand requests grab the workers between items
 		}
 	}()
 }
