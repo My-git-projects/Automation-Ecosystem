@@ -47,8 +47,10 @@
 <main>
   <!-- ============ PORTAL ============ -->
   <section id="view-portal">
-    <h1 id="greeting">Welcome home</h1>
-    <p style="margin:-0.3rem 0 0.8rem"><button type="button" class="btn small-btn" id="whatsNewBtn">What's new</button></p>
+    <div class="greeting-row">
+      <h1 id="greeting">Welcome home</h1>
+      <button type="button" class="btn small-btn" id="whatsNewBtn">What's new</button>
+    </div>
 
     <div id="portalBanner" class="card hidden" style="margin-bottom:1rem"></div>
 
@@ -129,6 +131,7 @@
     <div class="upload-panel" id="uploadPanel" hidden>
       <p class="upload-status" id="uploadStatus" role="status"></p>
       <div id="uploadLotLine" class="muted small"></div>
+      <div class="up-steps" aria-hidden="true"><span class="up-step" data-step="upload">Upload</span><span class="up-link"></span><span class="up-step" data-step="saved">Saved</span><span class="up-link"></span><span class="up-step" data-step="done">Done</span></div>
       <div class="bulk-bar" style="margin:.25rem 0 0">
         <span id="uploadResumeText"></span>
         <button type="button" class="btn small-btn" id="uploadPauseBtn">Pause</button>
@@ -167,6 +170,11 @@
       <button type="button" class="btn primary" id="newNoteBtn">+ New note</button>
     </div>
     <div class="grid notes-grid" id="notesList"></div>
+    <div class="list-pager" id="notesPager" hidden>
+      <button type="button" class="btn small-btn" id="notesPrevBtn">Prev</button>
+      <span class="muted small" id="notesPageInfo"></span>
+      <button type="button" class="btn small-btn" id="notesNextBtn">Next</button>
+    </div>
     <p class="muted" id="notesEmpty" hidden>No notes here yet.</p>
   </section>
 
@@ -176,12 +184,17 @@
     <p class="muted small">Deleted files wait here before permanent removal. Permanent deletion requires the permanent-delete permission.</p>
     <p class="muted small" id="trashSize"></p>
     <div class="bulk-bar" id="trashBulkBar" hidden>
-      <label class="bulk-select-all"><input type="checkbox" id="trashSelectAll"> Select all</label>
+      <label class="bulk-select-all"><input type="checkbox" id="trashSelectAll" aria-label="Select all on this page"></label>
       <span class="muted small" id="trashSelectedCount"></span>
       <button type="button" class="btn small-btn" id="trashRestoreBtn">Restore</button>
-      <button type="button" class="btn small-btn danger" id="trashDeleteAllBtn">Delete forever</button>
+      <button type="button" class="btn small-btn danger" id="trashDeleteAllBtn">Expunge</button>
     </div>
     <div id="trashList"></div>
+    <div class="list-pager" id="trashPager" hidden>
+      <button type="button" class="btn small-btn" id="trashPrevBtn">Prev</button>
+      <span class="muted small" id="trashPageInfo"></span>
+      <button type="button" class="btn small-btn" id="trashNextBtn">Next</button>
+    </div>
   </section>
 
   <!-- ============ PROFILE ============ -->
@@ -289,10 +302,30 @@
   <div class="modal">
     <div class="modal-head">
       <strong id="notifTitle">Notifications</strong>
-      <button type="button" class="btn small-btn" id="notifMarkAll">Mark all read</button>
-      <button type="button" class="btn small-btn" id="notifClose">Close</button>
+      <button type="button" class="btn small-btn icon-btn" id="notifMarkAll" aria-label="Mark all read" title="Mark all read">&#x2713;&#x2713;</button>
+      <button type="button" class="btn small-btn danger icon-btn" id="notifClearRead" aria-label="Clear read notifications" title="Clear read notifications">&#x1F5D1;</button>
+      <button type="button" class="btn small-btn icon-btn" id="notifClose" aria-label="Close" title="Close">&#x2715;</button>
     </div>
     <div id="notifList"><p class="muted small">No notifications.</p></div>
+    <div class="list-pager" id="notifPager" hidden>
+      <button type="button" class="btn small-btn" id="notifPrevBtn">Prev</button>
+      <span class="muted small" id="notifPageInfo"></span>
+      <button type="button" class="btn small-btn" id="notifNextBtn">Next</button>
+    </div>
+  </div>
+</div>
+
+<!-- Notification detail popup (FR-4b UAT): open any notification, dustbin it here -->
+<div class="modal-backdrop" id="notifDetailBackdrop" role="dialog" aria-modal="true" aria-labelledby="notifDetailTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <strong id="notifDetailTitle"></strong>
+    </div>
+    <div id="notifDetailBody"></div>
+    <div class="row-actions notif-detail-actions">
+      <button type="button" class="btn small-btn danger" id="notifDetailDelete"><span class="lbl-text">Delete</span><span class="lbl-icon" aria-hidden="true">&#x1F5D1;</span></button>
+      <button type="button" class="btn small-btn" id="notifDetailClose"><span class="lbl-text">Cancel</span><span class="lbl-icon" aria-hidden="true">&#x2715;</span></button>
+    </div>
   </div>
 </div>
 

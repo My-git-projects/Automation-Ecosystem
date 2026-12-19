@@ -18,8 +18,8 @@ android {
         // Versioning (started 2026-12-15): semantic versionName MAJOR.MINOR.PATCH,
         // versionCode increments on every release build. Release APKs are named
         // home-server-v<versionName>.apk (live) / home-server-v<versionName>-staging.apk.
-        versionCode 10
-        versionName "1.0.9"
+        versionCode 11
+        versionName "1.0.10"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Defaults overridden per-flavor below (staging vs live, 2026-12-13).
         resValue "string", "app_name", "home-server"
@@ -59,7 +59,7 @@ android {
             dimension "env"
             resValue "string", "app_name", "home-server"
             resValue "string", "title_activity_main", "home-server"
-            buildConfigField "String", "SERVER_DEFAULT_URL", "\"https://alpine-home.tail8add60.ts.net\""
+            buildConfigField "String", "SERVER_DEFAULT_URL", "\"https://192.168.10.9\""
             buildConfigField "boolean", "FIRST_RUN_SERVER_DIALOG", "false"
             buildConfigField "long", "UNLOCK_WINDOW_MS", "86400000L"
         }

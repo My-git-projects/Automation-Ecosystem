@@ -22,6 +22,9 @@
     sysPollStarted: false,
     auditEntries: [],
     auditPage: 0,
+    notifPage: 0,
+    notesPage: 0,
+    trashPage: 0,
     sysVisibleToAll: false
   };
 
@@ -127,16 +130,13 @@
   });
 
   /* -------- update log (what's new) -------- */
-  var APP_UI_VERSION = '1.0.9';
+  var APP_UI_VERSION = '1.1.1';
   // Latest version only, by policy: What's New never accumulates history
   // (in the app or on the website). Replace this entry on each release.
   var UPDATE_LOG = [
-    { version: '1.0.9', date: '2026-12-16', changes: [
-      'Downloads now work in the app: single files and ZIP bulk downloads save to Downloads/HomeServer.',
-      'Fixed the file-card dropdown menu clipping on phones.',
-      'Thumbnails on later pages keep loading until they appear instead of failing silently.',
-      'Logout asks for confirmation, then lands on the sign-in screen with fingerprint unlock for the last user (switch user anytime below).',
-      'Fingerprint / face unlock on the sign-in screen (24-hour window from login).'
+    { version: '1.1.1', date: '2026-12-19', changes: [
+      'Opened folders no longer fail to load on the server: a crash in background preview generation was fixed.',
+      'After this update the site reloads its own files once, so an old cached page cannot stick around.'
     ]}
   ];
   function inAppShell() {
@@ -449,8 +449,50 @@
 
   
   /* -------- history navigation: Back traverses views/folders in-app -------- */
-  function navStateObj() { return { view: state.view, path: state.view === 'files' ? (state.path || '') : '' }; }
+  /* FR-1 (p7): stateful navigation — per-user device-session slice of
+     view + files path/page/query + admin tab, restored after reload.
+     D1 default: sessionStorage only (per browser tab session, per user),
+     validated/clamped on restore; server never sees it. */
+  function navSliceKey() { return 'hs-nav-v1:' + (state.me && state.me.username ? state.me.username : 'anon'); }
+  function navStateObj() {
+    return {
+      view: state.view,
+      path: state.view === 'files' ? (state.path || '') : '',
+      page: state.view === 'files' ? (state.filesPage || 0) : 0,
+      q: state.view === 'files' && $('fileSearch') ? $('fileSearch').value : '',
+      adminTab: state.adminTab || 'users'
+    };
+  }
+  function saveNavSlice() {
+    if (!state.me) return;
+    try { sessionStorage.setItem(navSliceKey(), JSON.stringify(navStateObj())); } catch (e) {}
+  }
+  function loadNavSlice() {
+    try {
+      var raw = sessionStorage.getItem(navSliceKey());
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      if (!s || typeof s !== 'object') return null;
+      var views = ['portal', 'files', 'notes', 'trash', 'admin', 'profile'];
+      if (views.indexOf(s.view) < 0) return null;
+      if (typeof s.path !== 'string') s.path = '';
+      s.page = Math.max(0, parseInt(s.page, 10) || 0);
+      if (typeof s.q !== 'string') s.q = '';
+      if (['users', 'roles', 'audit', 'notif'].indexOf(s.adminTab) < 0) s.adminTab = 'users';
+      return s;
+    } catch (e) { return null; }
+  }
+  function applyNavSlice(s) {
+    if (!s) return false;
+    if (!canAccessView(s.view)) return false;
+    state.path = s.path || '';
+    state.filesPage = s.page || 0;
+    state.adminTab = s.adminTab || state.adminTab;
+    if ($('fileSearch')) $('fileSearch').value = s.q || '';
+    return true;
+  }
   function pushNavState() {
+    saveNavSlice();
     try {
       if (JSON.stringify(history.state || {}) !== JSON.stringify(navStateObj())) {
         history.pushState(navStateObj(), '');
@@ -463,7 +505,11 @@
     if (bd && bd.classList.contains('open')) { $('previewBody').innerHTML = ''; closeModal(bd); }
     var st = e.state || { view: 'portal', path: '' };
     if (st.path != null) state.path = st.path || '';
+    if (st.page != null) state.filesPage = Math.max(0, parseInt(st.page, 10) || 0);
+    if (st.adminTab) state.adminTab = st.adminTab;
+    if (st.q != null && $('fileSearch')) $('fileSearch').value = st.q;
     showView(st.view || 'portal', true);
+    saveNavSlice();
   });
   function showView(name, fromPop) {
     if (!canAccessView(name)) {
@@ -480,7 +526,7 @@
     });
     if (name === 'portal') loadPortal();
     if (name === 'notes') loadNotesList();
-    if (name === 'files') { loadFiles(state.path); checkPendingUploadSession(); }
+    if (name === 'files') { loadFiles(state.path, false, true); checkPendingUploadSession(); }
     if (name === 'trash') loadTrash();
     if (name === 'admin') {
       if (state.adminTab === 'users' && !has('users.manage')) {
@@ -651,6 +697,21 @@
     if (wrap) wrap.classList.remove('open');
     if (btn) btn.setAttribute('aria-expanded', 'false');
   }
+  // Detached <input type=file> click() is unreliable in Android WebView /
+  // Chrome (chooser never opens — "steps open, nothing happens" UAT bug).
+  // Always attach hidden, click, then clean up on change or window refocus.
+  function clickFileInput(input) {
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    var done = false;
+    function cleanup() { if (!done) { done = true; if (input.parentNode) input.parentNode.removeChild(input); } }
+    input.addEventListener('change', cleanup);
+    window.addEventListener('focus', function onFocus() {
+      window.removeEventListener('focus', onFocus);
+      setTimeout(cleanup, 300);
+    });
+    input.click();
+  }
   function pickFiles(dest, accept) {
     var input = document.createElement('input');
     input.type = 'file';
@@ -663,7 +724,7 @@
         if (state.view === 'files') loadFiles(state.path); else loadPortal();
       });
     });
-    input.click();
+    clickFileInput(input);
   }
   function renderFabMenu() {
     var opts = [];
@@ -737,26 +798,87 @@
     }).catch(function () { /* bell stays as-is on transient errors */ });
   }
 
+  var NOTIF_PAGE_SIZE = 5; // UAT: notifications popup pagination, all platforms
+  var lastNotifs = [];
+  var detailNotifId = null;
+  function notifPageCount() { return Math.max(1, Math.ceil(lastNotifs.length / NOTIF_PAGE_SIZE)); }
   function renderNotifList(notifs) {
+    lastNotifs = notifs || [];
     var list = $('notifList');
-    if (!notifs.length) { list.innerHTML = '<p class="muted small">No notifications.</p>'; return; }
-    list.innerHTML = notifs.map(function (n) {
+    var pages = notifPageCount();
+    if (state.notifPage > pages - 1) state.notifPage = pages - 1;
+    if (state.notifPage < 0) state.notifPage = 0;
+    var pager = $('notifPager');
+    if (pager) {
+      pager.hidden = lastNotifs.length <= NOTIF_PAGE_SIZE;
+      $('notifPageInfo').textContent = 'Page ' + (state.notifPage + 1) + ' of ' + pages;
+      $('notifPrevBtn').disabled = state.notifPage <= 0;
+      $('notifNextBtn').disabled = state.notifPage >= pages - 1;
+    }
+    if (!lastNotifs.length) { list.innerHTML = '<p class="muted small">No notifications.</p>'; return; }
+    var pageItems = lastNotifs.slice(state.notifPage * NOTIF_PAGE_SIZE, (state.notifPage + 1) * NOTIF_PAGE_SIZE);
+    list.innerHTML = pageItems.map(function (n) {
+      var bin = n.read ? '<button type="button" class="btn small-btn danger" data-notif-dismiss="' + esc(n.id) + '" aria-label="Clear notification" title="Clear (dustbin)">🗑</button>' : '';
       return '<div class="notif-item level-' + esc(n.level) + (n.read ? '' : ' unread') + '" data-notif-id="' + esc(n.id) + '" tabindex="0" role="button" aria-label="' + esc(n.title) + '">' +
-        '<div class="notif-title">' + esc(n.title) + (n.read ? '' : ' <span class="muted small">(new)</span>') + '</div>' +
-        '<div>' + esc(n.body || '') + '</div>' +
+        '<div class="notif-title">' + esc(n.title) + (n.read ? '' : ' <span class="muted small">(new)</span>') + ' ' + bin + '</div>' +
+        '<div class="notif-body-clamp">' + esc(n.body || '') + '</div>' +
         '<div class="notif-meta">' + esc(n.level) + ' · from ' + esc(n.createdBy) + ' · ' + esc(fmtDate(n.createdAt)) + '</div></div>';
     }).join('');
+    list.querySelectorAll('[data-notif-dismiss]').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        dismissNotifWithUndo(b.dataset.notifDismiss, list);
+      });
+    });
     list.querySelectorAll('[data-notif-id]').forEach(function (el) {
       function act() {
-        api('/api/notifications/' + encodeURIComponent(el.dataset.notifId) + '/read', { method: 'POST' })
-          .then(function () { return api('/api/notifications'); })
-          .then(function (data) { renderNotifList(data.notifications || []); refreshBellAndBanner(); })
-          .catch(function (e) { toast(e.message, true); });
+        var found = lastNotifs.filter(function (x) { return x.id === el.dataset.notifId; })[0];
+        if (found) openNotifDetail(found);
       }
       el.addEventListener('click', act);
       el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); act(); } });
     });
   }
+  // UAT round 3: Delete = server-recorded soft delete (dismissedBy kept
+  // in backend, gone from this user's UI everywhere). No Undo/restore UI.
+  function dismissNotifWithUndo(id, list) {
+    api('/api/notifications/' + encodeURIComponent(id) + '/dismiss', { method: 'POST' })
+      .then(function () {
+        toast('Notification deleted.');
+        return api('/api/notifications');
+      })
+      .then(function (data) {
+        renderNotifList(data.notifications || []);
+        refreshBellAndBanner();
+      })
+      .catch(function (e) { toast(e.message, true); });
+  }
+  /* UAT: open any notification as a popup; opening marks it read, then the
+     dustbin action (mobile icon ✕/🗑, desktop Delete/Cancel) can clear it. */
+  function openNotifDetail(n) {
+    detailNotifId = n.id;
+    $('notifDetailTitle').textContent = n.title || '';
+    $('notifDetailBody').innerHTML =
+      '<p>' + esc(n.body || '') + '</p>' +
+      '<p class="muted small">' + esc(n.level) + ' · from ' + esc(n.createdBy) + ' · ' + esc(fmtDate(n.createdAt)) + '</p>';
+    openModal($('notifDetailBackdrop'), $('notifDetailClose'));
+    if (!n.read) {
+      api('/api/notifications/' + encodeURIComponent(n.id) + '/read', { method: 'POST' })
+        .then(function () { return api('/api/notifications'); })
+        .then(function (data) { renderNotifList(data.notifications || []); refreshBellAndBanner(); })
+        .catch(function () {});
+    }
+  }
+  $('notifDetailClose').addEventListener('click', function () { closeModal($('notifDetailBackdrop')); });
+  $('notifDetailBackdrop').addEventListener('click', function (e) { if (e.target === this) closeModal(this); });
+  $('notifDetailDelete').addEventListener('click', function () {
+    if (!detailNotifId) return;
+    var id = detailNotifId;
+    closeModal($('notifDetailBackdrop'));
+    dismissNotifWithUndo(id, $('notifList'));
+  });
+  $('notifPrevBtn').addEventListener('click', function () { if (state.notifPage > 0) { state.notifPage--; renderNotifList(lastNotifs); } });
+  $('notifNextBtn').addEventListener('click', function () { if (state.notifPage < notifPageCount() - 1) { state.notifPage++; renderNotifList(lastNotifs); } });
   function openNotifPanel() {
     api('/api/notifications').then(function (data) {
       renderNotifList(data.notifications || []);
@@ -771,6 +893,13 @@
     api('/api/notifications/read-all', { method: 'POST' })
       .then(function () { return api('/api/notifications'); })
       .then(function (data) { renderNotifList(data.notifications || []); refreshBellAndBanner(); })
+      .catch(function (e) { toast(e.message, true); });
+  });
+  var notifClearBtn = $('notifClearRead');
+  if (notifClearBtn) notifClearBtn.addEventListener('click', function () {
+    api('/api/notifications/dismiss-read', { method: 'POST' })
+      .then(function () { return api('/api/notifications'); })
+      .then(function (data) { renderNotifList(data.notifications || []); refreshBellAndBanner(); toast('Read notifications cleared.'); })
       .catch(function (e) { toast(e.message, true); });
   });
 
@@ -1080,8 +1209,21 @@
     var run = function () { cachedGet(filesCacheKey(path, '', page), url, 60000).catch(function () {}); };
     if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 3000 }); else setTimeout(run, 600);
   }
+  function renderFilesSkeleton() {
+    var grid = $('fileGrid');
+    if (!grid) return;
+    state._filesSig = '';
+    $('filesEmpty').hidden = true;
+    var html = '';
+    for (var i = 0; i < 6; i++) {
+      html += '<div class="card file-card skel" aria-hidden="true"><div class="thumb skel-block"></div><div class="fname skel-block skel-line"></div><div class="fmeta skel-block skel-line short"></div></div>';
+    }
+    grid.innerHTML = html;
+  }
+
   function loadFiles(p, push, keepPage, force) {
     var __lfSeq = (state._lfSeq = (state._lfSeq || 0) + 1);
+    var prevPath = state.path;
     state.path = p || '';
     if (!keepPage) state.filesPage = 0;
     if (push && state.view === 'files') pushNavState();
@@ -1090,7 +1232,11 @@
     var q = $('fileSearch').value.trim();
     var serverPaged = !q;
     var url = '/api/files?path=' + encodeURIComponent(state.path) + (q ? '&q=' + encodeURIComponent(q) : ('&limit=' + FILES_PAGE_SIZE + '&offset=' + ((state.filesPage || 0) * FILES_PAGE_SIZE)));
-    var __promise = cachedGet(filesCacheKey(state.path, q, state.filesPage || 0), url, 60000, force);
+    var __cacheKey = filesCacheKey(state.path, q, state.filesPage || 0);
+    var __hit = getCache[__cacheKey];
+    var __fresh = !force && __hit && (Date.now() - __hit.at) < 60000;
+    if (!__fresh && (prevPath !== state.path || !(state.entries && state.entries.length))) renderFilesSkeleton();
+    var __promise = cachedGet(__cacheKey, url, 60000, force);
     __promise.then(function (data) {
       if (__lfSeq !== state._lfSeq) return; // stale response (rapid paging) — a newer loadFiles already superseded this one
       state.entries = data.entries || [];
@@ -1099,7 +1245,11 @@
       if (q) $('filesTitle').textContent += ' — ' + state.entries.length + ' result(s)';
       renderFiles();
       if (serverPaged && state.filesTotal > (((state.filesPage || 0) + 1) * FILES_PAGE_SIZE)) prefetchFilesPage(state.path, (state.filesPage || 0) + 1);
-    }).catch(function (e) { toast(e.message, true); });
+    }).catch(function (e) {
+      var grid = $('fileGrid');
+      if (grid && grid.querySelector('.skel')) { grid.innerHTML = ''; $('filesEmpty').hidden = !(state.entries && state.entries.length); }
+      toast(e.message, true);
+    });
   }
 
   function closeFileMenus() {
@@ -1391,17 +1541,19 @@
   var searchTimer = null;
   $('fileSearch').addEventListener('input', function () {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(function () { loadFiles(state.path); }, 300);
+    searchTimer = setTimeout(function () { state.filesPage = 0; loadFiles(state.path); saveNavSlice(); }, 300);
   });
   var fpv = $('filesPagePrevBtn');
   if (fpv) fpv.addEventListener('click', function () {
     if ((state.filesPage || 0) <= 0) return;
     state.filesPage--;
+    saveNavSlice();
     if (state.filesServerPaged) loadFiles(state.path, false, true); else renderFiles();
   });
   var fnx = $('filesPageNextBtn');
   if (fnx) fnx.addEventListener('click', function () {
     state.filesPage = (state.filesPage || 0) + 1;
+    saveNavSlice();
     if (state.filesServerPaged) loadFiles(state.path, false, true); else renderFiles();
   });
   $('refreshFilesBtn').addEventListener('click', function () { loadFiles(state.path, false, false, true); });
@@ -1674,6 +1826,20 @@
     var pb = $('uploadPauseBtn'), rb = $('uploadResumeBtn');
     if (pb) pb.disabled = !running || uploadControl.paused;
     if (rb) rb.disabled = !(uploadControl.paused || (!running && sess));
+    // Connected progress steps, driven only by real session state:
+    // Upload = transfers running, Saved = session marks complete, Done = lot finished.
+    var allSaved = !!(sess && sess.items && sess.items.length && sess.done && sess.done.length >= sess.items.length);
+    var stepCls = {
+      upload: running ? (uploadControl.paused ? 'is-paused' : 'is-active') : (allSaved ? 'is-done' : ''),
+      saved: allSaved ? 'is-done' : '',
+      done: (!running && allSaved) ? 'is-done' : ''
+    };
+    document.querySelectorAll('.up-step').forEach(function (el) {
+      el.className = 'up-step' + (stepCls[el.dataset.step] ? ' ' + stepCls[el.dataset.step] : '');
+    });
+    var links = document.querySelectorAll('.up-link');
+    if (links[0]) links[0].classList.toggle('is-done', !!(running || allSaved));
+    if (links[1]) links[1].classList.toggle('is-done', allSaved);
   }
 function createUploadSession(destPath, items) {
     var sum = uploadSummary(destPath, items);
@@ -1771,7 +1937,7 @@ function resumeUploadSession() {
       if (missing.length) toast('Resuming: ' + remaining.length + ' file(s) to go, ' + missing.length + ' not found in the selected folder.', true);
       uploadFolderFiles(sess.dest, remaining, function () { loadFiles(sess.dest); }, sess);
     });
-    input.click();
+    clickFileInput(input);
   }
   document.addEventListener('click', function (e) {
     if (e.target && e.target.id === 'uploadPauseBtn') pauseUploads();
@@ -1819,7 +1985,49 @@ function resumeUploadSession() {
     });
   }
 
+  // At the Files root there is no valid upload destination (server rejects
+  // dest=""), so Upload Folder first asks which folder to upload into.
+  function pickUploadDest(onPick) {
+    var picker = { path: '' };
+    openActionModal({
+      title: 'Upload folder into',
+      confirmLabel: 'Choose folder',
+      build: function (body) {
+        body.innerHTML = '<p class="muted small">Destination folder: <strong id="uploadDestCurrent"></strong></p>' +
+          '<div id="uploadDestDirList" style="display:flex;flex-direction:column;gap:0.4rem;max-height:260px;overflow:auto"></div>';
+        renderUploadDestDirs();
+      },
+      onConfirm: function () {
+        if (!picker.path || picker.path === 'personal') { setActionError('Pick a folder inside an area.'); return false; }
+        onPick(picker.path);
+      }
+    });
+    function renderUploadDestDirs() {
+      var label = $('uploadDestCurrent');
+      var list = $('uploadDestDirList');
+      if (!label || !list) return;
+      label.textContent = picker.path || 'Home - choose an area';
+      $('actionConfirm').disabled = !picker.path || picker.path === 'personal';
+      api('/api/files?path=' + encodeURIComponent(picker.path)).then(function (data) {
+        var dirs = (data.entries || []).filter(function (en) { return en.type === 'dir'; });
+        var html = '';
+        if (picker.path) html += '<button type="button" class="btn small-btn" data-upload-dest-up="1" style="justify-content:flex-start">Up one level</button>';
+        html += dirs.map(function (d) {
+          return '<button type="button" class="btn small-btn" data-upload-dest-dir="' + esc(d.path) + '" style="justify-content:flex-start">' + svgIcon('folder') + esc(d.name) + '</button>';
+        }).join('');
+        if (!dirs.length) html += '<p class="muted small">No subfolders here.</p>';
+        list.innerHTML = html;
+        list.querySelectorAll('[data-upload-dest-dir]').forEach(function (b) {
+          b.addEventListener('click', function () { picker.path = b.dataset.uploadDestDir; renderUploadDestDirs(); });
+        });
+        var up = list.querySelector('[data-upload-dest-up]');
+        if (up) up.addEventListener('click', function () { picker.path = logicalParentStr(picker.path); renderUploadDestDirs(); });
+      }).catch(function (e) { setActionError(e.message); });
+    }
+  }
+
   function pickFolder(dest) {
+    if (!dest || dest === 'personal') { pickUploadDest(pickFolder); return; }
     var input = document.createElement('input');
     input.type = 'file';
     input.setAttribute('webkitdirectory', '');
@@ -1830,7 +2038,7 @@ function resumeUploadSession() {
       var items = files.map(function (f) { return { file: f, rel: (f.webkitRelativePath || f.name).replace(/\\/g, '/') }; });
       uploadFolderFiles(dest, items, function () { if (dest === state.path) loadFiles(state.path); });
     });
-    input.click();
+    clickFileInput(input);
   }
   var folderBtn = $('uploadFolderBtn');
   if (folderBtn) folderBtn.addEventListener('click', function () { pickFolder(state.path); });
@@ -2014,25 +2222,47 @@ function resumeUploadSession() {
     var q = $('noteSearch').value.trim();
     cachedGet('notes|' + state.notesScope + '|' + q, '/api/notes?scope=' + state.notesScope + (q ? '&q=' + encodeURIComponent(q) : ''), 30000).then(function (data) {
       var notes = data.notes || [];
+      var NOTES_PAGE = 5; // UAT: notepad pagination, all platforms
+      var npages = Math.max(1, Math.ceil(notes.length / NOTES_PAGE));
+      if (state.notesPage > npages - 1) state.notesPage = npages - 1;
+      if (state.notesPage < 0) state.notesPage = 0;
+      var pager = $('notesPager');
+      if (pager) {
+        pager.hidden = notes.length <= NOTES_PAGE;
+        $('notesPageInfo').textContent = 'Page ' + (state.notesPage + 1) + ' of ' + npages;
+        $('notesPrevBtn').disabled = state.notesPage <= 0;
+        $('notesNextBtn').disabled = state.notesPage >= npages - 1;
+      }
       $('notesEmpty').hidden = notes.length > 0;
-      $('notesList').innerHTML = notes.map(function (n) {
+      var pageNotes = notes.slice(state.notesPage * NOTES_PAGE, (state.notesPage + 1) * NOTES_PAGE);
+      $('notesList').innerHTML = pageNotes.map(function (n) {
         var canDelete = n.scope === 'personal' ? n.owner === state.me.username : (n.owner === state.me.username || state.me.role === 'admin');
-        return '<div class="card note-card">' +
+        return '<div class="card note-card" data-note-open="' + esc(n.id) + '" tabindex="0" role="button" aria-label="Open note ' + esc(n.title) + '">' +
           '<h3 class="note-title">' + esc(n.title) + '</h3>' +
           '<div class="note-body">' + esc(n.body || '') + '</div>' +
           '<div class="note-meta">Updated ' + esc(fmtDate(n.updatedAt)) + ' by ' + esc(n.updatedBy || n.owner) + (n.scope === 'shared' && n.owner !== n.updatedBy ? ' · by ' + esc(n.owner) : '') + '</div>' +
-          '<div class="row-actions"><button type="button" class="btn small-btn" data-note-edit="' + esc(n.id) + '">Edit</button>' +
-          (canDelete ? '<button type="button" class="btn small-btn danger" data-note-delete="' + esc(n.id) + '">Delete</button>' : '') +
+          '<div class="row-actions note-actions"><button type="button" class="btn small-btn" data-note-edit="' + esc(n.id) + '" aria-label="Edit note"><span class="lbl-text">Edit</span><span class="lbl-icon" aria-hidden="true">&#x270E;</span></button>' +
+          (canDelete ? '<button type="button" class="btn small-btn danger" data-note-delete="' + esc(n.id) + '" aria-label="Delete note"><span class="lbl-text">Delete</span><span class="lbl-icon" aria-hidden="true">&#x1F5D1;</span></button>' : '') +
           '</div></div>';
       }).join('');
+      $('notesList').querySelectorAll('[data-note-open]').forEach(function (card) {
+        function openIt() {
+          var found = notes.filter(function (x) { return x.id === card.dataset.noteOpen; })[0];
+          if (found) openNoteEditor(found);
+        }
+        card.addEventListener('click', openIt);
+        card.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target === card) { ev.preventDefault(); openIt(); } });
+      });
       $('notesList').querySelectorAll('[data-note-edit]').forEach(function (b) {
-        b.addEventListener('click', function () {
+        b.addEventListener('click', function (ev) {
+          ev.stopPropagation();
           var found = notes.filter(function (x) { return x.id === b.dataset.noteEdit; })[0];
           if (found) openNoteEditor(found);
         });
       });
       $('notesList').querySelectorAll('[data-note-delete]').forEach(function (b) {
-        b.addEventListener('click', function () {
+        b.addEventListener('click', function (ev) {
+          ev.stopPropagation();
           var found = notes.filter(function (x) { return x.id === b.dataset.noteDelete; })[0];
           confirmAction('Delete note?', found ? ('Delete “' + found.title + '”? This cannot be undone.') : 'This cannot be undone.', 'Delete note', true, function () {
             api('/api/notes/' + encodeURIComponent(b.dataset.noteDelete), { method: 'DELETE' })
@@ -2087,14 +2317,17 @@ function resumeUploadSession() {
   document.querySelectorAll('[data-notes-scope]').forEach(function (b) {
     b.addEventListener('click', function () {
       state.notesScope = b.dataset.notesScope;
+      state.notesPage = 0;
       loadNotesList();
     });
   });
   var noteSearchTimer = null;
   $('noteSearch').addEventListener('input', function () {
     clearTimeout(noteSearchTimer);
-    noteSearchTimer = setTimeout(loadNotesList, 300);
+    noteSearchTimer = setTimeout(function () { state.notesPage = 0; loadNotesList(); }, 300);
   });
+  $('notesPrevBtn').addEventListener('click', function () { if (state.notesPage > 0) { state.notesPage--; loadNotesList(); } });
+  $('notesNextBtn').addEventListener('click', function () { state.notesPage++; loadNotesList(); });
   $('newNoteBtn').addEventListener('click', function () { openNoteEditor(null); });
 
   /* ---------------- trash ---------------- */
@@ -2131,23 +2364,60 @@ function resumeUploadSession() {
   $('trashDeleteAllBtn').addEventListener('click', function () {
     var ids = Array.from(state.trashSelected);
     if (!ids.length) return;
-    confirmAction('Delete ' + ids.length + ' item(s) forever?', 'This permanently deletes the selected trash items. This cannot be undone.', 'Delete forever', true, function () {
-      var chain = Promise.resolve();
-      ids.forEach(function (id) {
-        chain = chain.then(function () { return api('/api/files/trash/' + encodeURIComponent(id), { method: 'DELETE' }); });
-      });
-      chain.then(function () { toast('Deleted ' + ids.length + ' item(s) forever'); state.trashSelected.clear(); loadTrash(); })
-        .catch(function (e) { toast(e.message, true); });
+    confirmAction('Expunge ' + ids.length + ' item(s)?', 'This permanently deletes the selected trash items. This cannot be undone.', 'Expunge', true, function () {
+      // Thanos dust-fade first (skipped under reduced-motion), then delete.
+      var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var delay = reduceMotion ? 0 : 650;
+      if (!reduceMotion) {
+        ids.forEach(function (id) {
+          var el = document.querySelector('.trash-item[data-trash-id="' + id + '"]');
+          if (el) el.classList.add('expunging');
+        });
+      }
+      setTimeout(function () {
+        var chain = Promise.resolve();
+        ids.forEach(function (id) {
+          chain = chain.then(function () { return api('/api/files/trash/' + encodeURIComponent(id), { method: 'DELETE' }); });
+        });
+        chain.then(function () { toast('Expunged ' + ids.length + ' item(s)'); state.trashSelected.clear(); loadTrash(); })
+          .catch(function (e) { toast(e.message, true); loadTrash(); });
+      }, delay);
     });
+  });
+  function trashPageSize() { return window.innerWidth <= 680 ? 10 : 15; } // UAT: mobile 10/page, Tab+Laptop 15/page
+  var trashBucket = null;
+  $('trashPrevBtn').addEventListener('click', function () { if (state.trashPage > 0) { state.trashPage--; loadTrash(); } });
+  $('trashNextBtn').addEventListener('click', function () { state.trashPage++; loadTrash(); });
+  var trashResizeTimer = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(trashResizeTimer);
+    trashResizeTimer = setTimeout(function () {
+      var b = trashPageSize();
+      if (trashBucket !== null && b !== trashBucket && state.view === 'trash') { state.trashPage = 0; loadTrash(); }
+      trashBucket = b;
+    }, 250);
   });
   function loadTrash() {
     cachedGet('trash|', '/api/files/trash', 30000).then(function (data) {
-      var items = data.items || [];
-      var trashTotal = items.reduce(function (a, it) { return a + (it.size || 0); }, 0);
-      $('trashSize').textContent = items.length ? ('Trash is using ' + fmtSize(trashTotal) + ' across ' + items.length + ' item(s) shown.') : '';
+      var allItems = data.items || [];
+      var pageSize = trashPageSize();
+      trashBucket = pageSize;
+      var tpages = Math.max(1, Math.ceil(allItems.length / pageSize));
+      if (state.trashPage > tpages - 1) state.trashPage = tpages - 1;
+      if (state.trashPage < 0) state.trashPage = 0;
+      var items = allItems.slice(state.trashPage * pageSize, (state.trashPage + 1) * pageSize);
+      var trashPager = $('trashPager');
+      if (trashPager) {
+        trashPager.hidden = allItems.length <= pageSize;
+        $('trashPageInfo').textContent = 'Page ' + (state.trashPage + 1) + ' of ' + tpages;
+        $('trashPrevBtn').disabled = state.trashPage <= 0;
+        $('trashNextBtn').disabled = state.trashPage >= tpages - 1;
+      }
+      var trashTotal = allItems.reduce(function (a, it) { return a + (it.size || 0); }, 0);
+      $('trashSize').textContent = allItems.length ? ('Trash is using ' + fmtSize(trashTotal) + ' across ' + allItems.length + ' item(s) shown.') : '';
       state.trashSelected.clear();
       var trashBar = $('trashBulkBar');
-      if (!items.length) {
+      if (!allItems.length) {
         trashBar.hidden = true;
         $('trashList').innerHTML = '<div class="card"><p class="muted">Trash is empty.</p></div>';
         return;
@@ -2162,35 +2432,15 @@ function resumeUploadSession() {
       $('trashSelectAll').checked = false;
       $('trashList').innerHTML = '<div class="trash-items">' +
         items.map(function (it) {
-          return '<article class="card trash-item">' +
+          return '<article class="card trash-item" data-trash-id="' + esc(it.id) + '">' +
             ((canRestore||canPurge) ? '<label class="trash-select"><input type="checkbox" data-trash-select="' + esc(it.id) + '" aria-label="Select ' + esc(it.name) + '"></label>' : '') +
             '<div class="trash-main"><strong>' + esc(it.name) + '</strong>' +
-            '<span class="muted small">' + esc(it.originalPath) + ' · ' + esc(it.owner) + ' · ' + fmtSize(it.size) + ' · ' + esc(fmtDate(it.trashedAt)) + '</span></div>' +
-            '<div class="trash-row-actions">' +
-            (canRestore ? '<button class="btn small-btn trash-action-btn" data-restore="' + esc(it.id) + '">Restore</button>' : '') +
-            (canPurge ? '<button class="btn small-btn danger trash-action-btn" data-purge="' + esc(it.id) + '">Delete forever</button>' : '') +
-            '</div></article>';
+            '<span class="muted small">' + esc(it.originalPath) + ' · ' + esc(it.owner) + ' · ' + fmtSize(it.size) + ' · ' + esc(fmtDate(it.trashedAt)) + '</span></div></article>';
         }).join('') + '</div>';
       $('trashList').querySelectorAll('[data-trash-select]').forEach(function (cb) {
         cb.addEventListener('change', function () {
           if (cb.checked) state.trashSelected.add(cb.dataset.trashSelect); else state.trashSelected.delete(cb.dataset.trashSelect);
           updateTrashBulk(items.length);
-        });
-      });
-      $('trashList').querySelectorAll('[data-restore]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          apiJSON('/api/files/trash/restore', 'POST', { id: b.dataset.restore })
-            .then(function () { toast('Restored'); loadTrash(); })
-            .catch(function (e) { toast(e.message, true); });
-        });
-      });
-      $('trashList').querySelectorAll('[data-purge]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          confirmAction('Delete forever?', 'This permanently deletes the file. This cannot be undone.', 'Delete forever', true, function () {
-            api('/api/files/trash/' + encodeURIComponent(b.dataset.purge), { method: 'DELETE' })
-              .then(function () { toast('Deleted forever'); loadTrash(); })
-              .catch(function (e) { toast(e.message, true); });
-          });
         });
       });
     }).catch(function (e) { toast(e.message, true); });
@@ -2603,7 +2853,12 @@ function resumeUploadSession() {
       showView('profile');
       toast('Welcome! Please set your own password to continue.', false);
     } else {
-      showView('portal');
+      var savedNav = loadNavSlice();
+      if (savedNav && savedNav.view !== 'portal' && applyNavSlice(savedNav)) {
+        showView(savedNav.view);
+      } else {
+        showView('portal');
+      }
       maybeShowWhatsNew();
       checkWebAppUpdate(true);
     }

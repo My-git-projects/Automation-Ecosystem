@@ -1006,3 +1006,64 @@ body{overflow-x:hidden}
 
 /* fix25: card menu must fit narrow tile cards without clipping off-viewport */
 .card-menu{min-width:150px;max-width:calc(100vw - 16px)}
+
+/* p7 UAT round 3 (identical both themes): toolbar/bulk alignment, notif header fit, card menu bounds, trash bulk */
+@media (max-width:680px){
+  #view-files .toolbar{align-items:stretch}
+  #view-files .toolbar #newFolderBtn,#view-files .toolbar #uploadFolderBtn{flex:1 1 0;min-height:48px;white-space:nowrap;font-size:.82rem;padding-left:.4rem;padding-right:.4rem}
+  #view-files .toolbar #refreshFilesBtn{flex:0 0 52px;min-height:48px}
+  #view-files .toolbar .refresh-text{display:none}
+  #fileBulkBar{flex-wrap:nowrap}
+  #fileBulkBar .btn{flex:0 0 44px;min-width:44px;min-height:44px;padding-left:.3rem;padding-right:.3rem}
+  #fileBulkBar .btn-label{display:none}
+  #fileBulkBar #fileSelectedCount{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #fileBulkBar .bulk-select-all{display:inline-flex;align-items:center;gap:.3rem}
+  #notifBackdrop .modal{padding:.8rem}
+  #notifBackdrop .icon-btn{width:40px;height:40px;min-width:40px}
+  .modal-head strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .notif-detail-actions .btn{flex:1 1 0;min-height:48px}
+  .file-card.menu-open{z-index:20}
+  .card-menu{min-width:150px;max-width:min(210px,calc(100vw - 24px));max-height:60vh;overflow-y:auto}
+  .card-menu button,.card-menu a{padding:.45rem .6rem;font-size:.8rem}
+  #trashBulkBar{flex-wrap:wrap}
+  #trashBulkBar .bulk-select-all{flex:0 0 auto}
+  #trashBulkBar #trashSelectedCount{flex:1 1 auto;min-width:0}
+  #trashBulkBar .btn{flex:1 1 45%;min-height:38px;padding-top:.3rem;padding-bottom:.3rem;white-space:nowrap}
+}
+
+/* p7 expunge dust-fade (identical both themes; reduced-motion kills via global rule + JS gate) */
+.trash-item.expunging{animation:expunge-dust .65s ease-in forwards}
+@keyframes expunge-dust{0%{opacity:1;transform:none;filter:none}55%{opacity:.45;transform:translateY(3px) scale(.98);filter:blur(1.5px)}100%{opacity:0;transform:translateY(8px) scale(.95);filter:blur(4px)}}
+
+/* p7 UAT layout slice (identical both themes): greeting parity+row, modal scroll, icon buttons */
+#greeting{font-size:1.85rem;line-height:1.2}
+.greeting-row{display:block}
+#whatsNewBtn{margin:-0.3rem 0 0.8rem}
+@media (min-width:681px){.greeting-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:0.8rem}.greeting-row #greeting{margin:0}#whatsNewBtn{margin:0;flex:0 0 auto}}
+#notifBackdrop .modal,#updateLogBackdrop .modal{display:flex;flex-direction:column;max-height:calc(100dvh - 3rem)}
+#notifList,#updateLogBody{overflow-y:auto;min-height:0}
+.icon-btn{width:44px;height:44px;min-width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:1.05rem;flex:0 0 auto}
+.lbl-icon{display:none}
+@media (max-width:680px){.lbl-icon{display:inline}.lbl-text{display:none}}
+.note-body{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.notif-body-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.note-card .note-actions{justify-content:flex-end;margin-left:auto}
+.notif-detail-actions{justify-content:flex-end;margin-top:0.8rem}
+.list-pager{display:flex;gap:.5rem;align-items:center;justify-content:center;margin:.6rem 0}
+#trashBulkBar .btn{flex:1 1 120px}
+
+/* p7 FR-10 Phase A animations (identical in both themes): skeleton, empty-state, connected progress */
+.skel{pointer-events:none}
+.skel-block{background:currentColor;border-radius:6px;animation:skel-pulse 1.1s ease-in-out infinite alternate}
+.skel .thumb.skel-block{height:100%;min-height:64px;border-radius:8px}
+.skel-line{height:.8rem;margin:.5rem .75rem}
+.skel-line.short{width:45%}
+@keyframes skel-pulse{from{opacity:.28}to{opacity:.55}}
+#filesEmpty:not([hidden]){animation:empty-in .22s ease-out}
+@keyframes empty-in{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+.up-steps{display:flex;align-items:center;gap:.35rem;margin:.35rem 0}
+.up-step{font-size:.72rem;font-weight:700;opacity:.45;padding:.1rem .45rem;border:2px solid currentColor;border-radius:999px;transition:opacity .2s ease-out}
+.up-step.is-active,.up-step.is-done{opacity:1}
+.up-step.is-paused{opacity:.75;text-decoration:underline}
+.up-link{flex:1;height:3px;background:currentColor;opacity:.25;transform:scaleX(.3);transform-origin:left;transition:transform .25s ease-out,opacity .25s ease-out}
+.up-link.is-done{opacity:.85;transform:scaleX(1)}
