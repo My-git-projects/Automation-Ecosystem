@@ -30,6 +30,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -110,7 +111,7 @@ type App struct {
 	thumbMu        sync.Mutex // guards thumbInflight only (not generation)
 	thumbSem       chan struct{}
 	thumbInflight  map[string]*thumbCall
-	thumbLastPrune int64      // atomic unixnano; prune throttle
+	thumbLastPrune atomic.Int64 // atomic unixnano; prune throttle
 	fsMu           sync.Mutex // filesystem check+rename critical sections
 
 	attempts map[string]*attemptRec
@@ -143,7 +144,7 @@ type App struct {
 	prevNet          [2]uint64
 	prevStatsAt      time.Time
 	statsHasPrev     bool
-	previewDemandGen uint64 // atomic: bumped on on-demand preview requests
+	previewDemandGen atomic.Uint64 // atomic: bumped on on-demand preview requests
 }
 
 func logf(format string, args ...any) {

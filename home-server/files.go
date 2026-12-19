@@ -27,7 +27,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 )
 
@@ -534,7 +533,7 @@ func (a *App) handleThumb(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if sizeClass == "preview" {
-		atomic.AddUint64(&a.previewDemandGen, 1)
+		a.previewDemandGen.Add(1)
 	}
 	cachePath, err := a.ensureThumb(abs, info, sizeClass)
 	if err != nil {
@@ -613,11 +612,11 @@ type thumbCall struct {
 
 func (a *App) maybePruneThumbCache() {
 	now := time.Now().UnixNano()
-	last := atomic.LoadInt64(&a.thumbLastPrune)
+	last := a.thumbLastPrune.Load()
 	if now-last < int64(time.Minute) {
 		return
 	}
-	if !atomic.CompareAndSwapInt64(&a.thumbLastPrune, last, now) {
+	if !a.thumbLastPrune.CompareAndSwap(last, now) {
 		return
 	}
 	go a.pruneThumbCache()
@@ -681,10 +680,10 @@ func (a *App) queuePrewarm(absPaths []string) {
 		return
 	}
 	paths := append([]string(nil), absPaths...)
-	startDemand := atomic.LoadUint64(&a.previewDemandGen)
+	startDemand := a.previewDemandGen.Load()
 	go func() {
 		for _, abs := range paths {
-			if atomic.LoadUint64(&a.previewDemandGen) != startDemand {
+			if a.previewDemandGen.Load() != startDemand {
 				return // user is opening previews; stop prewarming so they jump the queue
 			}
 			info, err := os.Stat(abs)

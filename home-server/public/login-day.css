@@ -69,7 +69,10 @@ input:focus { outline: 3px solid var(--acid); outline-offset: 2px; }
 .rules li { padding: 0.12rem 0; }
 .rules li::before { content: "○ "; }
 .rules li.met { color: var(--acid-dark); font-weight: 700; }
-.rules li.met::before { content: "✓ "; }
+.rules li.met::before { content: "✓ "; animation: rule-pop .18s ease-out; }
+.rules li { transition: color .18s ease-out; }
+@keyframes rule-pop { from { transform: scale(.5); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rules li.met::before { animation: none; } }
 
 .error { color: var(--rose); font-size: 0.9rem; margin: 0.4rem 0; font-weight: 700; }
 
