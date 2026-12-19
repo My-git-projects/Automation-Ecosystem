@@ -321,6 +321,14 @@ a.tile { text-decoration: none; color: var(--text); display: block; }
 
 .card-menu[hidden] { display: none; }
 
+/* Portaled menu (app.js moves it to <body>): a fixed overlay anchored to
+   the trigger button via inline left/top, so card overflow can never clip
+   it and it always paints above the grid. */
+.card-menu.card-menu-portal {
+  position: fixed; right: auto; bottom: auto; z-index: 1200;
+  max-height: calc(100vh - 16px); overflow-y: auto;
+}
+
 .card-menu {
   position: absolute; bottom: 3.1rem; right: 0.55rem; z-index: 30; min-width: 178px;
   background: rgba(16, 24, 42, 0.92); border: 1px solid var(--line); border-radius: 14px;

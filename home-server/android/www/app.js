@@ -1252,7 +1252,65 @@
     });
   }
 
+  /* Portal dropdown (UAT iPhone clipping): the card menu moves to body
+     level and is fixed-positioned from the button rect, so card
+     overflow clipping can never trap it. Item clicks are re-dispatched
+     into the owning card so the delegated grid handlers keep working. */
+  var portalMenuState = null; // {menu, card, parent, next}
+  function positionPortalMenu(menu, btn) {
+    var r = btn.getBoundingClientRect();
+    var mw = menu.offsetWidth || 200, mh = menu.offsetHeight || 160;
+    var x = Math.max(8, Math.min(r.right - mw, window.innerWidth - mw - 8));
+    var y = r.top - mh - 6;
+    if (y < 8) y = r.bottom + 6;
+    y = Math.max(8, Math.min(y, window.innerHeight - mh - 8));
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+  }
+  var portalOpenedAt = 0;
+  function openMenuPortal(card, menu, btn) {
+    portalMenuState = { menu: menu, card: card, parent: menu.parentNode, next: menu.nextSibling };
+    portalOpenedAt = Date.now();
+    document.body.appendChild(menu);
+    menu.classList.add('card-menu-portal');
+    menu.hidden = false;
+    positionPortalMenu(menu, btn);
+  }
+  function restoreMenuPortal() {
+    if (!portalMenuState) return;
+    var st = portalMenuState;
+    portalMenuState = null;
+    st.menu.classList.remove('card-menu-portal');
+    st.menu.style.left = st.menu.style.top = '';
+    st.menu.hidden = true;
+    if (st.next && st.next.parentNode === st.parent) st.parent.insertBefore(st.menu, st.next);
+    else if (st.parent) st.parent.appendChild(st.menu);
+  }
+  document.addEventListener('click', function (ev) {
+    if (!portalMenuState) return;
+    var item = ev.target.closest ? ev.target.closest('.card-menu-portal button, .card-menu-portal a') : null;
+    if (!item) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    var items = portalMenuState.menu.querySelectorAll('button, a');
+    var idx = Array.prototype.indexOf.call(items, item);
+    var card = portalMenuState.card;
+    restoreMenuPortal();
+    card.classList.remove('menu-open');
+    var btn = card.querySelector('[data-menu-btn]');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    setTimeout(function () {
+      var back = card.querySelectorAll('.card-menu button, .card-menu a');
+      if (back[idx]) back[idx].click();
+    }, 0);
+  }, true);
+  window.addEventListener('scroll', function () {
+    if (portalMenuState && Date.now() - portalOpenedAt > 300) closeFileMenus(); // ignore focus-induced scroll
+  }, true);
+  window.addEventListener('resize', function () { if (portalMenuState) closeFileMenus(); });
+
   function closeFileMenus() {
+    restoreMenuPortal();
     document.querySelectorAll('.file-card.menu-open').forEach(function (card) {
       card.classList.remove('menu-open');
       var menu = card.querySelector('.card-menu');
@@ -1414,7 +1472,7 @@
         var willOpen = menu.hidden;
         closeFileMenus();
         if (willOpen) {
-          menu.hidden = false;
+          openMenuPortal(card, menu, menuBtn);
           card.classList.add('menu-open');
           menuBtn.setAttribute('aria-expanded', 'true');
           var firstItem = menu.querySelector('button, a');
