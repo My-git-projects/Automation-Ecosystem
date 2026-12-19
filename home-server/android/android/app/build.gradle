@@ -18,8 +18,10 @@ android {
         // Versioning (started 2026-12-15): semantic versionName MAJOR.MINOR.PATCH,
         // versionCode increments on every release build. Release APKs are named
         // home-server-v<versionName>.apk (live) / home-server-v<versionName>-staging.apk.
-        versionCode 13
-        versionName "1.0.12"
+        versionCode 14
+        versionName "1.0.13"
+        // English-only UI: strip other locales bundled by AndroidX (smaller arsc).
+        resConfigs "en"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Defaults overridden per-flavor below (staging vs live, 2026-12-13).
         resValue "string", "app_name", "home-server"
@@ -78,8 +80,12 @@ android {
         release {
             debuggable false
             signingConfig signingConfigs.release
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // R8 shrinking/optimisation (2026-12-19): dex was 8.3 MB unshrunk;
+            // Capacitor keeps are in proguard-rules.pro. Resource shrink drops
+            // unused drawables/layouts; resConfigs("en" below) drops locales.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
